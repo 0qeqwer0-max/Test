@@ -21,3 +21,7 @@
 
 ## Mascot trial (scene 1)
 - `mk_job.st` option `mascot` draws the Lottie character on a light card (bottom left, clipped to the card, scale 0.5) because the character is a dark navy silhouette and vanishes on the dark backdrop. The character itself is unmodified.
+
+## Character engine v1
+- New: `MKChar`, `MKCharPlayer`, `MKCharData`, original `MKChar robo`, rim outline and glow for dark characters, procedural walk/point/nod/hop/idle/blink, cue API with word-timing cues. See DESIGN_CHARACTER_ENGINE.md.
+- `mk_chartrial.st` renders a 14s trial (mascot plus robot). The trial reads narr_words.txt (narration word timings, not included in the repo).
