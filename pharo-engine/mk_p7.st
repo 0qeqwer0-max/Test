@@ -1,0 +1,6 @@
+MKTool subclass: #MKAnimationTool instanceVariableNames: '' classVariableNames: '' package: 'MontageKit'.
+(Smalltalk globals at: #MKAnimationTool) class compile: 'toolName ^ ''animate''' classified: 'accessing'.
+(Smalltalk globals at: #MKAnimationTool) class compile: 'family ^ ''generation''' classified: 'accessing'.
+(Smalltalk globals at: #MKAnimationTool) class compile: 'description ^ ''Remotion animated scenes from JSON props (OpenMontage remotion-composer)''' classified: 'accessing'.
+(Smalltalk globals at: #MKAnimationTool) class compile: 'isConcrete ^ true' classified: 'testing'.
+(Smalltalk globals at: #MKAnimationTool) compile: 'run: params | comp propsFile out cmd h frames | comp := params at: ''composition'' ifAbsent: [ ''Explainer'' ]. out := params at: ''out''. propsFile := ''/tmp/mk_anim_props.json''. propsFile asFileReference deleteIfAbsent: [ ]. propsFile asFileReference writeStreamDo: [ :ws | ws nextPutAll: (params at: ''props'') ]. cmd := ''cd /downloads/OpenMontage/remotion-composer && npx remotion render src/index.tsx '', comp, '' '', out, '' --props='', propsFile. frames := params at: ''frames'' ifAbsent: [ nil ]. frames ifNotNil: [ cmd := cmd, '' --frames='', frames printString ]. h := self runner run: cmd. h succeeded ifFalse: [ Error signal: ''remotion failed: '', h errorTail ]. ^ out' classified: 'api'.
