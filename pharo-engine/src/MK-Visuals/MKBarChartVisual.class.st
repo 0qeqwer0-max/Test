@@ -14,7 +14,7 @@ Class {
 
 { #category : 'accessing' }
 MKBarChartVisual class >> home [
-	^ MKCharts
+	^ Smalltalk at: #MKCharts
 ]
 
 { #category : 'parameters' }
@@ -100,8 +100,8 @@ MKBarChartVisual >> addBar: aValue index: i [
 	bar at: top x @ ((self origin y + top y) / 2). bar stroke: (Color r: 0.45 g: 0.65 b: 1). bar fill: (Color r: 0.4 g: 0.6 b: 0.95 alpha: 0.9). bar width: 2.
 	tl add: bar.
 	tl play: ((MKGrow on: bar) from: top x @ self origin y; dur: 0.5; yourself) at: time.
-	label := MKDevVisuals label: (self numStr: aValue) size: 26 color: Color white at: top x @ (top y - 28).
-	tl add: label. MKDevVisuals fade: label tl: tl from: time + 0.4 to: nil.
-	label := MKDevVisuals label: (self labels at: i) size: 26 color: (Color r: 0.95 g: 0.78 b: 0.3) at: top x @ (self origin y + 70).
-	tl add: label. MKDevVisuals fade: label tl: tl from: self startTime to: nil
+	label := (Smalltalk at: #MKDevVisuals) label: (self numStr: aValue) size: 26 color: Color white at: top x @ (top y - 28).
+	tl add: label. (Smalltalk at: #MKDevVisuals) fade: label tl: tl from: time + 0.4 to: nil.
+	label := (Smalltalk at: #MKDevVisuals) label: (self labels at: i) size: 26 color: (Color r: 0.95 g: 0.78 b: 0.3) at: top x @ (self origin y + 70).
+	tl add: label. (Smalltalk at: #MKDevVisuals) fade: label tl: tl from: self startTime to: nil
 ]

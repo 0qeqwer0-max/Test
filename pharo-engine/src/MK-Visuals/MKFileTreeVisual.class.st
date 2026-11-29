@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKFileTreeVisual class >> home [
-	^ MKDevVisuals
+	^ Smalltalk at: #MKDevVisuals
 ]
 
 { #category : 'parameters' }

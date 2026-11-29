@@ -85,7 +85,7 @@ MKNarratedVideo >> renderTo: aPath [
 { #category : 'operations' }
 MKNarratedVideo >> renderTo: aPath fps: fps [
 	self build.
-	^ MKNRenderTool new render: ((Smalltalk globals at: #MKScenes) collect: [:x | x value ]) w: 1920 h: 1080 fps: fps to: aPath
+	^ (Smalltalk at: #MKNRenderTool) new render: ((Smalltalk globals at: #MKScenes) collect: [:x | x value ]) w: 1920 h: 1080 fps: fps to: aPath
 ]
 
 { #category : 'accessing' }

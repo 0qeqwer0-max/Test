@@ -14,7 +14,7 @@ Class {
 
 { #category : 'accessing' }
 MKTreeVisual class >> home [
-	^ MKDevVisuals
+	^ Smalltalk at: #MKDevVisuals
 ]
 
 { #category : 'parameters' }

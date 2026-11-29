@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKBadgeVisual class >> home [
-	^ MKCharts
+	^ Smalltalk at: #MKCharts
 ]
 
 { #category : 'parameters' }
@@ -43,6 +43,6 @@ MKBadgeVisual >> build [
 MKBadgeVisual >> badge: tl number: k at: p color: c start: t [
 	"numbered circle badge (1, 2, 3 ...) for step markers"
 	| d l |
-	d := MKMob circle: 24. d at: p. d stroke: c. d fill: (c alpha: 0.25). d width: 3. tl add: d. MKDevVisuals fade: d tl: tl from: t to: nil.
-	l := MKDevVisuals label: k printString size: 28 color: Color white at: p. tl add: l. MKDevVisuals fade: l tl: tl from: t to: nil. ^ d
+	d := MKMob circle: 24. d at: p. d stroke: c. d fill: (c alpha: 0.25). d width: 3. tl add: d. (Smalltalk at: #MKDevVisuals) fade: d tl: tl from: t to: nil.
+	l := (Smalltalk at: #MKDevVisuals) label: k printString size: 28 color: Color white at: p. tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: t to: nil. ^ d
 ]

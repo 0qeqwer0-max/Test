@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKTokenFlyVisual class >> home [
-	^ MKTransitions
+	^ Smalltalk at: #MKTransitions
 ]
 
 { #category : 'parameters' }
@@ -59,7 +59,7 @@ MKTokenFlyVisual >> tokenFly: tl text: s size: px from: p0 to: p1 color: c start
 	"copy of a code token that flies from its place in the code to a diagram box (code to diagram morph feel): label appears at p0, glides to p1 and changes to color c"
 	| m |
 	m := MKMob text: s size: px. m mono. m stroke: Color white. m fitAt: p0. tl add: m.
-	MKDevVisuals fade: m tl: tl from: t - 0.1 to: nil.
+	(Smalltalk at: #MKDevVisuals) fade: m tl: tl from: t - 0.1 to: nil.
 	tl play: ((MKShift on: m) by: p1 - p0; dur: du; rate: #smooth:; yourself) at: t.
 	tl play: ((MKRecolor on: m) to: c; dur: du; yourself) at: t. ^ m
 ]

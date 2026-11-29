@@ -12,7 +12,7 @@ Class {
 
 { #category : 'accessing' }
 MKSequenceVisual class >> home [
-	^ MKDevVisuals
+	^ Smalltalk at: #MKDevVisuals
 ]
 
 { #category : 'parameters' }

@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKChipVisual class >> home [
-	^ MKDiagrams
+	^ Smalltalk at: #MKDiagrams
 ]
 
 { #category : 'parameters' }
@@ -63,6 +63,6 @@ MKChipVisual >> build [
 MKChipVisual >> chip: tl text: s size: px color: c stroke: sc fill: f at: p from: t0 to: t1 [
 	"box that fits its text: width = real text width + 1.2*px padding, height = 1.55*px; text centred with real metrics. Returns {box. text}"
 	| tx bx |
-	tx := MKDevVisuals label: s size: px color: c at: p. bx := MKMob roundRect: tx textWidth + (px * 1.2) h: px * 1.55 r: px * 0.3. bx at: p. bx stroke: sc. bx fill: f. bx width: 2.
-	tl add: bx. tl add: tx. MKDevVisuals fade: bx tl: tl from: t0 to: t1. MKDevVisuals fade: tx tl: tl from: t0 to: t1. ^ { bx. tx }
+	tx := (Smalltalk at: #MKDevVisuals) label: s size: px color: c at: p. bx := MKMob roundRect: tx textWidth + (px * 1.2) h: px * 1.55 r: px * 0.3. bx at: p. bx stroke: sc. bx fill: f. bx width: 2.
+	tl add: bx. tl add: tx. (Smalltalk at: #MKDevVisuals) fade: bx tl: tl from: t0 to: t1. (Smalltalk at: #MKDevVisuals) fade: tx tl: tl from: t0 to: t1. ^ { bx. tx }
 ]

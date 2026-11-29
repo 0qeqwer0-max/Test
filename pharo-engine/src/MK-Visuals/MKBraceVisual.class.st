@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKBraceVisual class >> home [
-	^ MKCharts
+	^ Smalltalk at: #MKCharts
 ]
 
 { #category : 'parameters' }
@@ -72,5 +72,5 @@ MKBraceVisual >> brace: tl from: p to: q depth: dp side: sd color: c label: s si
 	pts addAll: (quad value: p + (u * (len - a)) + (n * (dp * 0.5)) value: q + (n * (dp * 0.5)) value: q).
 	m := MKMob polyline: pts asArray. m stroke: c. m width: 5. tl add: m. tl play: ((MKCreate on: m) dur: 0.7; yourself) at: t.
 	tip := p + (u * (len / 2)) + (n * dp).
-	lb := MKDevVisuals label: s size: px color: c at: tip. lb fitAt: tip + (n * (((n x abs > 0.7) ifTrue: [ (lb textWidth / 2) + 34 ] ifFalse: [ px * 1.4 ]))) + (0@0). tl add: lb. MKDevVisuals fade: lb tl: tl from: t + 0.5 to: nil. ^ m
+	lb := (Smalltalk at: #MKDevVisuals) label: s size: px color: c at: tip. lb fitAt: tip + (n * (((n x abs > 0.7) ifTrue: [ (lb textWidth / 2) + 34 ] ifFalse: [ px * 1.4 ]))) + (0@0). tl add: lb. (Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: t + 0.5 to: nil. ^ m
 ]

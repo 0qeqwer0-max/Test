@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKCellsVisual class >> home [
-	^ MKDevVisuals
+	^ Smalltalk at: #MKDevVisuals
 ]
 
 { #category : 'parameters' }

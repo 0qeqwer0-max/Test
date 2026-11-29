@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKGitAutoVisual class >> home [
-	^ MKDiagrams
+	^ Smalltalk at: #MKDiagrams
 ]
 
 { #category : 'parameters' }
@@ -57,7 +57,7 @@ MKGitAutoVisual >> gitAuto: tl commits: cs at: pos dx: dx dy: dy start: t gap: g
 	pal := { Color r: 0.4 g: 0.8 b: 1. Color r: 0.95 g: 0.78 b: 0.3. Color r: 0.5 g: 0.9 b: 0.6. Color r: 1 g: 0.5 b: 0.55. Color r: 0.75 g: 0.6 b: 1 }.
 	cs do: [:c | (lanes includes: (c at: 2)) ifFalse: [ lanes add: (c at: 2) ] ].
 	cs doWithIndex: [:c :i | pts at: c first put: (pos x + ((i - 1) * dx))@(pos y + (((lanes indexOf: (c at: 2)) - 1) * dy)) ].
-	lanes doWithIndex: [:b :i | | lb | lb := MKDevVisuals mono: b size: 26 color: (pal at: (i - 1) \\ pal size + 1) at: (pos x - 200)@(pos y + ((i - 1) * dy)). tl add: lb. MKDevVisuals fade: lb tl: tl from: t to: nil ].
+	lanes doWithIndex: [:b :i | | lb | lb := (Smalltalk at: #MKDevVisuals) mono: b size: 26 color: (pal at: (i - 1) \\ pal size + 1) at: (pos x - 200)@(pos y + ((i - 1) * dy)). tl add: lb. (Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: t to: nil ].
 	cs doWithIndex: [:c :i | | tt p col lb d |
 		tt := t + ((i - 1) * gp). p := pts at: c first. col := pal at: ((lanes indexOf: (c at: 2)) - 1) \\ pal size + 1.
 		(c at: 3) doWithIndex: [:par :pi | | q ec route |
@@ -65,7 +65,7 @@ MKGitAutoVisual >> gitAuto: tl commits: cs at: pos dx: dx dy: dy start: t gap: g
 			route := q y = p y ifTrue: [ { q. p } ]
 				ifFalse: [ pi = 1 ifTrue: [ self rounded: { q. q x@p y. p } radius: 20 ] ifFalse: [ self rounded: { q. p x@q y. p } radius: 20 ] ].
 			self path: tl pts: route color: ec width: 6 head: false from: tt ].
-		d := MKMob dot: 17. d at: p. d fill: col. d stroke: Color white. d width: 3. tl add: d. MKDevVisuals fade: d tl: tl from: tt to: nil.
-		lb := MKDevVisuals mono: c first size: 22 color: (Color r: 0.8 g: 0.85 b: 0.95) at: p x@(p y - 38). tl add: lb. MKDevVisuals fade: lb tl: tl from: tt to: nil ].
+		d := MKMob dot: 17. d at: p. d fill: col. d stroke: Color white. d width: 3. tl add: d. (Smalltalk at: #MKDevVisuals) fade: d tl: tl from: tt to: nil.
+		lb := (Smalltalk at: #MKDevVisuals) mono: c first size: 22 color: (Color r: 0.8 g: 0.85 b: 0.95) at: p x@(p y - 38). tl add: lb. (Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: tt to: nil ].
 	^ pts
 ]

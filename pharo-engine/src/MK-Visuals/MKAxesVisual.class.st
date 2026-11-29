@@ -10,7 +10,7 @@ Class {
 
 { #category : 'accessing' }
 MKAxesVisual class >> home [
-	^ MKCharts
+	^ Smalltalk at: #MKCharts
 ]
 
 { #category : 'parameters' }

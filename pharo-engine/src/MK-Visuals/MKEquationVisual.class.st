@@ -14,7 +14,7 @@ Class {
 
 { #category : 'accessing' }
 MKEquationVisual class >> home [
-	^ MKMathVisuals
+	^ Smalltalk at: #MKMathVisuals
 ]
 
 { #category : 'parameters' }
@@ -124,20 +124,20 @@ MKEquationVisual >> draw: q centreX: cx width: w at: tt [
 { #category : 'drawing' }
 MKEquationVisual >> show: aMob at: tt [
 	self timeline add: aMob.
-	MKDevVisuals fade: aMob tl: self timeline from: tt to: nil
+	(Smalltalk at: #MKDevVisuals) fade: aMob tl: self timeline from: tt to: nil
 ]
 
 { #category : 'drawing' }
 MKEquationVisual >> drawText: q centreX: cx at: tt [
-	self show: (MKDevVisuals label: q size: self fontSize color: Color white at: cx @ self position y) at: tt
+	self show: ((Smalltalk at: #MKDevVisuals) label: q size: self fontSize color: Color white at: cx @ self position y) at: tt
 ]
 
 { #category : 'drawing' }
 MKEquationVisual >> drawScript: q centreX: cx width: w at: tt [
 	| px bw base sc |
 	px := self fontSize. bw := (MKMob text: q first size: px) textWidth.
-	base := MKDevVisuals label: q first size: px color: Color white at: (cx - (w / 2) + (bw / 2)) @ self position y.
-	sc := MKDevVisuals label: q last size: px * 0.6 color: (Color r: 0.95 g: 0.78 b: 0.3) at: (cx + (w / 2) - ((MKMob text: q last size: px * 0.6) textWidth / 2)) @ (self position y + ((q at: 2) = #sup ifTrue: [ px * -0.42 ] ifFalse: [ px * 0.32 ])).
+	base := (Smalltalk at: #MKDevVisuals) label: q first size: px color: Color white at: (cx - (w / 2) + (bw / 2)) @ self position y.
+	sc := (Smalltalk at: #MKDevVisuals) label: q last size: px * 0.6 color: (Color r: 0.95 g: 0.78 b: 0.3) at: (cx + (w / 2) - ((MKMob text: q last size: px * 0.6) textWidth / 2)) @ (self position y + ((q at: 2) = #sup ifTrue: [ px * -0.42 ] ifFalse: [ px * 0.32 ])).
 	self show: base at: tt. self show: sc at: tt
 ]
 
@@ -145,8 +145,8 @@ MKEquationVisual >> drawScript: q centreX: cx width: w at: tt [
 MKEquationVisual >> drawFraction: q centreX: cx width: w at: tt [
 	| px y a b ln |
 	px := self fontSize. y := self position y.
-	a := MKDevVisuals label: q first size: px color: Color white at: cx @ (y - (px * 0.75)).
-	b := MKDevVisuals label: q last size: px color: Color white at: cx @ (y + (px * 0.75)).
+	a := (Smalltalk at: #MKDevVisuals) label: q first size: px color: Color white at: cx @ (y - (px * 0.75)).
+	b := (Smalltalk at: #MKDevVisuals) label: q last size: px color: Color white at: cx @ (y + (px * 0.75)).
 	ln := MKMob line: (cx - (w / 2)) @ y to: (cx + (w / 2)) @ y. ln stroke: Color white. ln width: 4.
 	self show: a at: tt. self show: b at: tt. self show: ln at: tt
 ]

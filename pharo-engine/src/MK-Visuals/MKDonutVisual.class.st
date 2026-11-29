@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKDonutVisual class >> home [
-	^ MKWidgets
+	^ Smalltalk at: #MKWidgets
 ]
 
 { #category : 'parameters' }
@@ -65,9 +65,9 @@ MKDonutVisual >> donut: tl values: vs labels: ls at: c outer: ro inner: ri start
 		pts := OrderedCollection new.
 		0 to: 24 do: [:j | | a | a := a0 + ((a1 - a0) * j / 24). pts add: c + ((ro * a cos)@(ro * a sin)) ].
 		24 to: 0 by: -1 do: [:j | | a | a := a0 + ((a1 - a0) * j / 24). pts add: c + ((ri * a cos)@(ri * a sin)) ].
-		sl := MKMob polygon: pts asArray. sl fill: col. sl stroke: col. sl width: 2. tl add: sl. MKDevVisuals fade: sl tl: tl from: tt to: nil.
+		sl := MKMob polygon: pts asArray. sl fill: col. sl stroke: col. sl width: 2. tl add: sl. (Smalltalk at: #MKDevVisuals) fade: sl tl: tl from: tt to: nil.
 		mid := (a0 + a1) / 2.
-		lb := MKDevVisuals label: (ls at: i), ' ', (v / tot * 100) rounded printString, '%' size: 28 color: Color white at: c + (((ro + 110) * mid cos)@((ro + 50) * mid sin)). tl add: lb. MKDevVisuals fade: lb tl: tl from: tt + 0.2 to: nil.
+		lb := (Smalltalk at: #MKDevVisuals) label: (ls at: i), ' ', (v / tot * 100) rounded printString, '%' size: 28 color: Color white at: c + (((ro + 110) * mid cos)@((ro + 50) * mid sin)). tl add: lb. (Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: tt + 0.2 to: nil.
 		a0 := a1 + pad ].
 	^ t + (vs size * gp) + 0.5
 ]

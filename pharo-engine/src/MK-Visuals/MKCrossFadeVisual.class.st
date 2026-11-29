@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKCrossFadeVisual class >> home [
-	^ MKTransitions
+	^ Smalltalk at: #MKTransitions
 ]
 
 { #category : 'parameters' }

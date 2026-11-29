@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKNetworkVisual class >> home [
-	^ MKCharts
+	^ Smalltalk at: #MKCharts
 ]
 
 { #category : 'parameters' }
@@ -55,8 +55,8 @@ MKNetworkVisual >> network: tl labels: ls edges: es at: c radius: r start: t gap
 	| snaps nodes now |
 	snaps := self forceLayout: ls size edges: es radius: r every: 4. nodes := OrderedCollection new.
 	ls doWithIndex: [:s :i | | d l g |
-		d := MKMob circle: 34. d stroke: (Color r: 0.4 g: 0.8 b: 1). d fill: (Color r: 0.1 g: 0.2 b: 0.35). d width: 3. d at: c + ((snaps first) at: i). tl add: d. MKDevVisuals fade: d tl: tl from: t to: nil.
-		l := MKDevVisuals label: s size: 26 color: Color white at: c + ((snaps first) at: i). tl add: l. MKDevVisuals fade: l tl: tl from: t to: nil. nodes add: { d. l } ].
+		d := MKMob circle: 34. d stroke: (Color r: 0.4 g: 0.8 b: 1). d fill: (Color r: 0.1 g: 0.2 b: 0.35). d width: 3. d at: c + ((snaps first) at: i). tl add: d. (Smalltalk at: #MKDevVisuals) fade: d tl: tl from: t to: nil.
+		l := (Smalltalk at: #MKDevVisuals) label: s size: 26 color: Color white at: c + ((snaps first) at: i). tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: t to: nil. nodes add: { d. l } ].
 	now := t + 0.6.
 	2 to: snaps size do: [:k | nodes doWithIndex: [:nd :i | | dl |
 		dl := ((snaps at: k) at: i) - ((snaps at: k - 1) at: i).
@@ -66,6 +66,6 @@ MKNetworkVisual >> network: tl labels: ls edges: es at: c radius: r start: t gap
 		sn := snaps at: (k min: snaps size). a := c + (sn at: e first). b := c + (sn at: (e at: 2)). u := (b - a) / ((b - a) r max: 0.01).
 		ln := MKMob line: a + (u * 34) to: b - (u * 34). ln stroke: (Color r: 0.6 g: 0.7 b: 0.9). ln width: 3. tl add: ln.
 		t0 := t + 0.6 + ((k - 2) * gp). t1 := k > snaps size ifTrue: [ t0 + 100 ] ifFalse: [ t0 + gp ].
-		MKWidgets show: ln tl: tl from: (k = 2 ifTrue: [ t ] ifFalse: [ t0 ]) to: (k > snaps size ifTrue: [ nil ] ifFalse: [ t1 ]) ] ].
+		(Smalltalk at: #MKWidgets) show: ln tl: tl from: (k = 2 ifTrue: [ t ] ifFalse: [ t0 ]) to: (k > snaps size ifTrue: [ nil ] ifFalse: [ t1 ]) ] ].
 	^ now + 1
 ]

@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKLineTrackerVisual class >> home [
-	^ MKWidgets
+	^ Smalltalk at: #MKWidgets
 ]
 
 { #category : 'parameters' }
@@ -54,7 +54,7 @@ MKLineTrackerVisual >> lineTracker: tl map: map fn: f x: xr color: c start: t du
 	"line plot plus a tracker dot that rides the curve, with a vertical guide line that follows it (guide is drawn as segments, hard cut)"
 	| pts dot n |
 	pts := (0 to: 120) collect: [:i | | x | x := xr first + ((xr last - xr first) * i / 120.0). map value: x value: (f value: x) ].
-	dot := MKMob dot: 14. dot at: pts first. dot fill: Color white. dot stroke: c. dot width: 3. tl add: dot. MKDevVisuals fade: dot tl: tl from: t to: nil.
+	dot := MKMob dot: 14. dot at: pts first. dot fill: Color white. dot stroke: c. dot width: 3. tl add: dot. (Smalltalk at: #MKDevVisuals) fade: dot tl: tl from: t to: nil.
 	tl play: ((MKFollowPath on: dot) path: pts closed: false; dur: d; rate: #linear:; yourself) at: t.
 	^ dot
 ]

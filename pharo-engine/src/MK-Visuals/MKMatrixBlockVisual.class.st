@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKMatrixBlockVisual class >> home [
-	^ MKMathVisuals
+	^ Smalltalk at: #MKMathVisuals
 ]
 
 { #category : 'parameters' }
@@ -51,5 +51,5 @@ MKMatrixBlockVisual >> matrixBlock: tl rows: rs at: p cw: cw ch: ch start: t [
 	nr := rs size. nc := (rs collect: [:r | r size ]) max. x0 := p x - (nc * cw / 2). y0 := p y - (nr * ch / 2).
 	self brackets: tl at: p w: nc * cw h: nr * ch start: t.
 	rs doWithIndex: [:r :i | r doWithIndex: [:v :j | | l |
-		l := MKDevVisuals label: v printString size: 40 color: Color white at: (x0 + ((j - 0.5) * cw))@(y0 + ((i - 0.5) * ch)). tl add: l. MKDevVisuals fade: l tl: tl from: t to: nil ] ]
+		l := (Smalltalk at: #MKDevVisuals) label: v printString size: 40 color: Color white at: (x0 + ((j - 0.5) * cw))@(y0 + ((i - 0.5) * ch)). tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: t to: nil ] ]
 ]

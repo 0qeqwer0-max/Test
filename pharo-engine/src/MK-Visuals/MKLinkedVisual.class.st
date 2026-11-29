@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKLinkedVisual class >> home [
-	^ MKDevVisuals
+	^ Smalltalk at: #MKDevVisuals
 ]
 
 { #category : 'parameters' }

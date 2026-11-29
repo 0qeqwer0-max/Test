@@ -10,7 +10,7 @@ Class {
 
 { #category : 'accessing' }
 MKRowBarVisual class >> home [
-	^ MKDevVisuals
+	^ Smalltalk at: #MKDevVisuals
 ]
 
 { #category : 'parameters' }

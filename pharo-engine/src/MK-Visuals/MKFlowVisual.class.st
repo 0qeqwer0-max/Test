@@ -21,7 +21,7 @@ Class {
 
 { #category : 'accessing' }
 MKFlowVisual class >> home [
-	^ MKDiagrams
+	^ Smalltalk at: #MKDiagrams
 ]
 
 { #category : 'parameters' }
@@ -189,8 +189,8 @@ MKFlowVisual >> drawNodes [
 	self nodes do: [:n | | f c b lb tt |
 		f := info at: n first. c := f first. tt := t + ((rank at: n first) * gp).
 		b := self shapeFor: n in: f.
-		tl add: b. MKDevVisuals fade: b tl: tl from: tt to: nil.
-		lb := MKDevVisuals label: (n at: 2) size: px color: Color white at: c. tl add: lb. MKDevVisuals fade: lb tl: tl from: tt to: nil ]
+		tl add: b. (Smalltalk at: #MKDevVisuals) fade: b tl: tl from: tt to: nil.
+		lb := (Smalltalk at: #MKDevVisuals) label: (n at: 2) size: px color: Color white at: c. tl add: lb. (Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: tt to: nil ]
 ]
 
 { #category : 'drawing' }
@@ -200,7 +200,7 @@ MKFlowVisual >> shapeFor: n in: f [
 	(n at: 3) = #diamond ifTrue: [ | d |
 		d := MKMob polyline: { c x @ (c y - ((f at: 3) / 2)). (c x + ((f at: 2) / 2)) @ c y. c x @ (c y + ((f at: 3) / 2)). (c x - ((f at: 2) / 2)) @ c y. c x @ (c y - ((f at: 3) / 2)) }.
 		d stroke: (Color r: 0.95 g: 0.78 b: 0.3). d width: 3. ^ d ].
-	^ MKDevVisuals box: (f at: 2) h: (f at: 3) at: c stroke: ((n at: 3) = #round ifTrue: [ Color r: 0.5 g: 0.9 b: 0.6 ] ifFalse: [ Color r: 0.4 g: 0.8 b: 1 ]) fill: (Color r: 0.07 g: 0.09 b: 0.15)
+	^ (Smalltalk at: #MKDevVisuals) box: (f at: 2) h: (f at: 3) at: c stroke: ((n at: 3) = #round ifTrue: [ Color r: 0.5 g: 0.9 b: 0.6 ] ifFalse: [ Color r: 0.4 g: 0.8 b: 1 ]) fill: (Color r: 0.07 g: 0.09 b: 0.15)
 ]
 
 { #category : 'drawing' }
@@ -254,6 +254,6 @@ MKFlowVisual >> placeLabel: text color: aColor at: aPoint from: tt [
 	tl := self timeline. sz := self fontSize * 0.75. w := (MKMob text: text size: sz) textWidth. p := aPoint.
 	[ placedLabels anySatisfy: [:r | ((r at: 3) ~= text) and: [ ((r first x - p x) abs < ((r at: 2) + w / 2 + 6)) and: [ (r first y - p y) abs < (sz * 1.1) ] ] ] ] whileTrue: [ p := (p x + 12) @ p y ].
 	placedLabels add: { p. w. text }.
-	l := MKDevVisuals label: text size: sz color: aColor at: p.
-	tl add: l. MKDevVisuals fade: l tl: tl from: tt to: nil
+	l := (Smalltalk at: #MKDevVisuals) label: text size: sz color: aColor at: p.
+	tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: tt to: nil
 ]

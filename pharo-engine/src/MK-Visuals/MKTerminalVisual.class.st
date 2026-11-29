@@ -15,7 +15,7 @@ Class {
 
 { #category : 'accessing' }
 MKTerminalVisual class >> home [
-	^ MKDevVisuals
+	^ Smalltalk at: #MKDevVisuals
 ]
 
 { #category : 'parameters' }

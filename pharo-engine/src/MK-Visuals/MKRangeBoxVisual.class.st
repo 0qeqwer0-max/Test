@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKRangeBoxVisual class >> home [
-	^ MKSheets
+	^ Smalltalk at: #MKSheets
 ]
 
 { #category : 'parameters' }
@@ -54,5 +54,5 @@ MKRangeBoxVisual >> rangeBox: tl sheet: sh from: a to: b color: c start: t until
 	"coloured box around a range of cells (a, b = {row. col}); hard cut in and out"
 	| p1 p2 cs bx |
 	cs := sh at: 2. p1 := self cellCentre: sh row: a first col: a last. p2 := self cellCentre: sh row: b first col: b last.
-	bx := MKDevVisuals box: ((p2 x - p1 x) abs + cs first - 8) h: ((p2 y - p1 y) abs + (cs at: 2) - 8) at: ((p1 x + p2 x) / 2)@((p1 y + p2 y) / 2) stroke: c fill: (Color r: c red g: c green b: c blue alpha: 0.2). bx width: 4. tl add: bx. (Smalltalk globals at: #MKWidgets) show: bx tl: tl from: t to: t1. ^ bx
+	bx := (Smalltalk at: #MKDevVisuals) box: ((p2 x - p1 x) abs + cs first - 8) h: ((p2 y - p1 y) abs + (cs at: 2) - 8) at: ((p1 x + p2 x) / 2)@((p1 y + p2 y) / 2) stroke: c fill: (Color r: c red g: c green b: c blue alpha: 0.2). bx width: 4. tl add: bx. (Smalltalk globals at: #MKWidgets) show: bx tl: tl from: t to: t1. ^ bx
 ]

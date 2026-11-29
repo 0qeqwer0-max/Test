@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKWipeVisual class >> home [
-	^ MKTransitions
+	^ Smalltalk at: #MKTransitions
 ]
 
 { #category : 'parameters' }
@@ -47,7 +47,7 @@ MKWipeVisual >> wipe: tl dir: d at: t dur: du color: c [
 	w := 1920. h := 1080. s := (v x abs > 0) ifTrue: [ w ] ifFalse: [ h ].
 	st := MKMob rect: w h: h. st at: 960@540 - (v * s). st stroke: c. st fill: c. st width: 1. tl addFixed: st.
 	ed := MKMob rect: (v x abs > 0 ifTrue: [ 30 ] ifFalse: [ w ]) h: (v x abs > 0 ifTrue: [ h ] ifFalse: [ 30 ]). ed at: (960@540 - (v * s)) + (v * ((s / 2) + 15)). ed stroke: (Color r: 0.95 g: 0.78 b: 0.3). ed fill: (Color r: 0.95 g: 0.78 b: 0.3). ed width: 1. tl addFixed: ed.
-	{ st. ed } do: [:m | MKWidgets show: m tl: tl from: t to: t + du + 0.05.
+	{ st. ed } do: [:m | (Smalltalk at: #MKWidgets) show: m tl: tl from: t to: t + du + 0.05.
 		tl play: ((MKShift on: m) by: v * (s * 2); dur: du; rate: #smooth:; yourself) at: t ].
 	^ t + (du / 2)
 ]

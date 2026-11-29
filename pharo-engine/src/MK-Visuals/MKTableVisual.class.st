@@ -12,7 +12,7 @@ Class {
 
 { #category : 'accessing' }
 MKTableVisual class >> home [
-	^ MKDiagrams
+	^ Smalltalk at: #MKDiagrams
 ]
 
 { #category : 'parameters' }
@@ -131,11 +131,11 @@ MKTableVisual >> drawRow: r index: i at: now [
 	pos := self position. cw := self columnWidth. px := self fontSize. rh := self rowHeight.
 	nc := (self rows collect: [:row | row size ]) max. w := cw * nc.
 	y := pos y + ((i - 1) * rh).
-	bar := MKDevVisuals box: w h: rh - 4 at: (pos x + (w / 2)) @ (y + (rh / 2)) stroke: (i = 1 ifTrue: [ Color r: 0.95 g: 0.78 b: 0.3 ] ifFalse: [ Color r: 0.25 g: 0.3 b: 0.42 ]) fill: (i = 1 ifTrue: [ Color r: 0.18 g: 0.15 b: 0.06 ] ifFalse: [ i even ifTrue: [ Color r: 0.07 g: 0.09 b: 0.14 ] ifFalse: [ Color r: 0.1 g: 0.12 b: 0.19 ] ]).
-	self timeline add: bar. MKDevVisuals fade: bar tl: self timeline from: now to: nil.
+	bar := (Smalltalk at: #MKDevVisuals) box: w h: rh - 4 at: (pos x + (w / 2)) @ (y + (rh / 2)) stroke: (i = 1 ifTrue: [ Color r: 0.95 g: 0.78 b: 0.3 ] ifFalse: [ Color r: 0.25 g: 0.3 b: 0.42 ]) fill: (i = 1 ifTrue: [ Color r: 0.18 g: 0.15 b: 0.06 ] ifFalse: [ i even ifTrue: [ Color r: 0.07 g: 0.09 b: 0.14 ] ifFalse: [ Color r: 0.1 g: 0.12 b: 0.19 ] ]).
+	self timeline add: bar. (Smalltalk at: #MKDevVisuals) fade: bar tl: self timeline from: now to: nil.
 	r doWithIndex: [:cell :j | | lb |
-		lb := MKDevVisuals label: cell asString size: px color: (i = 1 ifTrue: [ Color r: 0.95 g: 0.78 b: 0.3 ] ifFalse: [ Color white ]) at: (pos x + ((j - 0.5) * cw)) @ (y + (rh / 2)).
-		self timeline add: lb. MKDevVisuals fade: lb tl: self timeline from: now to: nil ]
+		lb := (Smalltalk at: #MKDevVisuals) label: cell asString size: px color: (i = 1 ifTrue: [ Color r: 0.95 g: 0.78 b: 0.3 ] ifFalse: [ Color white ]) at: (pos x + ((j - 0.5) * cw)) @ (y + (rh / 2)).
+		self timeline add: lb. (Smalltalk at: #MKDevVisuals) fade: lb tl: self timeline from: now to: nil ]
 ]
 
 { #category : 'private' }
@@ -145,7 +145,7 @@ MKTableVisual >> drawHighlights: now [
 	hl := self highlights. pos := self position. cw := self columnWidth. rh := self rowHeight.
 	hl isNil ifTrue: [ ^ now ].
 	hl doWithIndex: [:h :i | | c |
-		c := MKDevVisuals box: cw - 8 h: rh - 8 at: (pos x + (((h at: 2) - 0.5) * cw)) @ (pos y + (h first * rh) + (rh / 2)) stroke: (Color r: 1 g: 0.45 b: 0.45) fill: (Color r: 1 g: 0.3 b: 0.3 alpha: 0.2).
-		c width: 5. self timeline add: c. MKDevVisuals fade: c tl: self timeline from: now + ((i - 1) * 0.6) to: now + (i * 0.6) ].
+		c := (Smalltalk at: #MKDevVisuals) box: cw - 8 h: rh - 8 at: (pos x + (((h at: 2) - 0.5) * cw)) @ (pos y + (h first * rh) + (rh / 2)) stroke: (Color r: 1 g: 0.45 b: 0.45) fill: (Color r: 1 g: 0.3 b: 0.3 alpha: 0.2).
+		c width: 5. self timeline add: c. (Smalltalk at: #MKDevVisuals) fade: c tl: self timeline from: now + ((i - 1) * 0.6) to: now + (i * 0.6) ].
 	^ now + (hl size * 0.6)
 ]

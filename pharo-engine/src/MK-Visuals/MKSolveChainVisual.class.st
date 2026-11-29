@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKSolveChainVisual class >> home [
-	^ MKMathVisuals
+	^ Smalltalk at: #MKMathVisuals
 ]
 
 { #category : 'parameters' }
@@ -51,8 +51,8 @@ MKSolveChainVisual >> solveChain: tl steps: ss at: p size: px start: t gap: gp [
 	step := px * 1.9.
 	ss doWithIndex: [:s :i | | y tt l n |
 		y := p y + ((i - 1) * step). tt := t + ((i - 1) * gp).
-		l := MKDevVisuals label: s first size: px color: Color white at: p x@y. tl add: l. MKDevVisuals fade: l tl: tl from: tt to: nil.
-		i > 1 ifTrue: [ | c | c := MKMob line: p x@(y - step + (px * 0.7)) to: p x@(y - (px * 0.7)). c stroke: (Color r: 0.5 g: 0.55 b: 0.7). c width: 3. tl add: c. MKDevVisuals fade: c tl: tl from: tt to: nil ].
-		(s at: 2) notNil ifTrue: [ n := MKDevVisuals label: (s at: 2) size: px * 0.6 color: (Color r: 0.95 g: 0.78 b: 0.3) at: (p x + 330)@(y - (step / 2)). tl add: n. MKDevVisuals fade: n tl: tl from: tt - 0.1 to: nil ] ].
+		l := (Smalltalk at: #MKDevVisuals) label: s first size: px color: Color white at: p x@y. tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: tt to: nil.
+		i > 1 ifTrue: [ | c | c := MKMob line: p x@(y - step + (px * 0.7)) to: p x@(y - (px * 0.7)). c stroke: (Color r: 0.5 g: 0.55 b: 0.7). c width: 3. tl add: c. (Smalltalk at: #MKDevVisuals) fade: c tl: tl from: tt to: nil ].
+		(s at: 2) notNil ifTrue: [ n := (Smalltalk at: #MKDevVisuals) label: (s at: 2) size: px * 0.6 color: (Color r: 0.95 g: 0.78 b: 0.3) at: (p x + 330)@(y - (step / 2)). tl add: n. (Smalltalk at: #MKDevVisuals) fade: n tl: tl from: tt - 0.1 to: nil ] ].
 	^ t + (ss size * gp) + 0.8
 ]

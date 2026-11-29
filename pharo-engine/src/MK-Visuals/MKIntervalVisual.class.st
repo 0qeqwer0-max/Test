@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKIntervalVisual class >> home [
-	^ MKMathVisuals
+	^ Smalltalk at: #MKMathVisuals
 ]
 
 { #category : 'parameters' }
@@ -70,9 +70,9 @@ MKIntervalVisual >> interval: tl on: nl from: a to: b openLo: ol openHi: oh y: y
 	| xa xb sg bg |
 	xa := nl first + ((a - nl last) * (nl at: 2)). xb := nl first + ((b - nl last) * (nl at: 2)).
 	bg := Color r: 0.03 g: 0.05 b: 0.1.
-	sg := MKMob line: xa@y to: xb@y. sg stroke: c. sg width: 12. tl add: sg. MKDevVisuals fade: sg tl: tl from: t to: nil.
+	sg := MKMob line: xa@y to: xb@y. sg stroke: c. sg width: 12. tl add: sg. (Smalltalk at: #MKDevVisuals) fade: sg tl: tl from: t to: nil.
 	{ xa -> ol. xb -> oh } do: [:as | | d |
-		d := MKMob circle: 14. d at: as key@y. d stroke: c. d width: 5. d fill: (as value ifTrue: [ bg ] ifFalse: [ c ]). tl add: d. MKDevVisuals fade: d tl: tl from: t to: nil ].
-	s notNil ifTrue: [ | l | l := MKDevVisuals label: s size: 30 color: c at: ((xa + xb) / 2)@(y - 40). tl add: l. MKDevVisuals fade: l tl: tl from: t + 0.3 to: nil ].
+		d := MKMob circle: 14. d at: as key@y. d stroke: c. d width: 5. d fill: (as value ifTrue: [ bg ] ifFalse: [ c ]). tl add: d. (Smalltalk at: #MKDevVisuals) fade: d tl: tl from: t to: nil ].
+	s notNil ifTrue: [ | l | l := (Smalltalk at: #MKDevVisuals) label: s size: 30 color: c at: ((xa + xb) / 2)@(y - 40). tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: t + 0.3 to: nil ].
 	^ { xa. xb }
 ]

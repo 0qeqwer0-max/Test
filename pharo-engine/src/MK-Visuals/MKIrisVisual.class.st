@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKIrisVisual class >> home [
-	^ MKTransitions
+	^ Smalltalk at: #MKTransitions
 ]
 
 { #category : 'parameters' }
@@ -39,6 +39,6 @@ MKIrisVisual >> iris: tl at: t dur: du color: c [
 	"circle that grows from the centre to cover the frame (scale 40), then the panel disappears; cut at t + du/2"
 	| m |
 	m := MKMob circle: 50. m at: 960@540. m stroke: c. m fill: c. m width: 1. tl addFixed: m.
-	MKWidgets show: m tl: tl from: t to: t + (du * 0.6).
+	(Smalltalk at: #MKWidgets) show: m tl: tl from: t to: t + (du * 0.6).
 	tl play: ((MKScaleTo on: m) factor: 40; dur: du * 0.5; rate: #smooth:; yourself) at: t. ^ t + (du * 0.5)
 ]

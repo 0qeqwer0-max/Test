@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKCardVisual class >> home [
-	^ MKWidgets
+	^ Smalltalk at: #MKWidgets
 ]
 
 { #category : 'parameters' }
@@ -48,8 +48,8 @@ MKCardVisual >> build [
 MKCardVisual >> card: tl title: ti body: bd at: p size: sz start: t [
 	"card: rounded box, gold title, grey body line. sz = {w. h}"
 	| b l1 l2 |
-	b := MKDevVisuals box: sz first h: (sz at: 2) at: p stroke: (Color r: 0.35 g: 0.45 b: 0.7) fill: (Color r: 0.09 g: 0.12 b: 0.2). tl add: b. MKDevVisuals fade: b tl: tl from: t to: nil.
-	l1 := MKDevVisuals label: ti size: 34 color: (Color r: 0.95 g: 0.78 b: 0.3) at: p x@(p y - 26). tl add: l1. MKDevVisuals fade: l1 tl: tl from: t to: nil.
-	l2 := MKDevVisuals label: bd size: 26 color: (Color r: 0.8 g: 0.85 b: 0.95) at: p x@(p y + 30). tl add: l2. MKDevVisuals fade: l2 tl: tl from: t to: nil.
+	b := (Smalltalk at: #MKDevVisuals) box: sz first h: (sz at: 2) at: p stroke: (Color r: 0.35 g: 0.45 b: 0.7) fill: (Color r: 0.09 g: 0.12 b: 0.2). tl add: b. (Smalltalk at: #MKDevVisuals) fade: b tl: tl from: t to: nil.
+	l1 := (Smalltalk at: #MKDevVisuals) label: ti size: 34 color: (Color r: 0.95 g: 0.78 b: 0.3) at: p x@(p y - 26). tl add: l1. (Smalltalk at: #MKDevVisuals) fade: l1 tl: tl from: t to: nil.
+	l2 := (Smalltalk at: #MKDevVisuals) label: bd size: 26 color: (Color r: 0.8 g: 0.85 b: 0.95) at: p x@(p y + 30). tl add: l2. (Smalltalk at: #MKDevVisuals) fade: l2 tl: tl from: t to: nil.
 	l2 fitScale: sz first - 40. ^ b
 ]

@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKNumberLineVisual class >> home [
-	^ MKMathVisuals
+	^ Smalltalk at: #MKMathVisuals
 ]
 
 { #category : 'parameters' }
@@ -59,14 +59,14 @@ MKNumberLineVisual >> numberLine: tl lo: lo hi: hi at: p len: len step: st major
 	"number line (Manim NumberLine idea: ticks every st, longer ticks plus a label on multiples of mj, arrow tip at the right end). p = centre. Returns {x of lo. px per unit. lo}"
 	| x0 u ln v |
 	u := len / (hi - lo). x0 := p x - (len / 2).
-	ln := MKMob line: (x0 - 20)@p y to: (x0 + len + 24)@p y. ln stroke: Color white. ln width: 4. tl add: ln. MKDevVisuals fade: ln tl: tl from: t to: nil.
-	{ MKMob line: (x0 + len + 24)@p y to: (x0 + len + 4)@(p y - 10). MKMob line: (x0 + len + 24)@p y to: (x0 + len + 4)@(p y + 10) } do: [:h | h stroke: Color white. h width: 4. tl add: h. MKDevVisuals fade: h tl: tl from: t to: nil ].
+	ln := MKMob line: (x0 - 20)@p y to: (x0 + len + 24)@p y. ln stroke: Color white. ln width: 4. tl add: ln. (Smalltalk at: #MKDevVisuals) fade: ln tl: tl from: t to: nil.
+	{ MKMob line: (x0 + len + 24)@p y to: (x0 + len + 4)@(p y - 10). MKMob line: (x0 + len + 24)@p y to: (x0 + len + 4)@(p y + 10) } do: [:h | h stroke: Color white. h width: 4. tl add: h. (Smalltalk at: #MKDevVisuals) fade: h tl: tl from: t to: nil ].
 	v := lo.
 	[ v <= (hi + 0.0001) ] whileTrue: [ | r big x tk hh |
 		r := (v - lo) / mj. big := (r - r rounded) abs < 0.0001. hh := big ifTrue: [ 18 ] ifFalse: [ 9 ].
 		x := x0 + ((v - lo) * u).
-		tk := MKMob line: x@(p y - hh) to: x@(p y + hh). tk stroke: Color white. tk width: 3. tl add: tk. MKDevVisuals fade: tk tl: tl from: t to: nil.
-		big ifTrue: [ | l | l := MKDevVisuals label: (self numberText: v) size: 30 color: Color white at: x@(p y + 52). tl add: l. MKDevVisuals fade: l tl: tl from: t to: nil ].
+		tk := MKMob line: x@(p y - hh) to: x@(p y + hh). tk stroke: Color white. tk width: 3. tl add: tk. (Smalltalk at: #MKDevVisuals) fade: tk tl: tl from: t to: nil.
+		big ifTrue: [ | l | l := (Smalltalk at: #MKDevVisuals) label: (self numberText: v) size: 30 color: Color white at: x@(p y + 52). tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: t to: nil ].
 		v := v + st ].
 	^ { x0. u. lo }
 ]

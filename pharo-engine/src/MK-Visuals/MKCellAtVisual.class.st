@@ -10,7 +10,7 @@ Class {
 
 { #category : 'accessing' }
 MKCellAtVisual class >> home [
-	^ MKSheets
+	^ Smalltalk at: #MKSheets
 ]
 
 { #category : 'parameters' }
@@ -51,5 +51,5 @@ MKCellAtVisual >> build [
 { #category : 'private' }
 MKCellAtVisual >> cellAt: tl sheet: sh row: i col: j text: s color: c start: t [
 	| l |
-	l := MKDevVisuals label: s size: ((sh at: 2) at: 2) * 0.5 color: c at: (self cellCentre: sh row: i col: j). tl add: l. MKDevVisuals fade: l tl: tl from: t to: nil. ^ l
+	l := (Smalltalk at: #MKDevVisuals) label: s size: ((sh at: 2) at: 2) * 0.5 color: c at: (self cellCentre: sh row: i col: j). tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: t to: nil. ^ l
 ]

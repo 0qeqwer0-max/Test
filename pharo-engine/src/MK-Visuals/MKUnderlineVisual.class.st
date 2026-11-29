@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKUnderlineVisual class >> home [
-	^ MKCharts
+	^ Smalltalk at: #MKCharts
 ]
 
 { #category : 'parameters' }

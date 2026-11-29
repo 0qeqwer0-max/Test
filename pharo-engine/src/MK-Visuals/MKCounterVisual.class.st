@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKCounterVisual class >> home [
-	^ MKWidgets
+	^ Smalltalk at: #MKWidgets
 ]
 
 { #category : 'parameters' }
@@ -61,7 +61,7 @@ MKCounterVisual >> counter: tl to: v at: p size: px color: c start: t dur: d suf
 	n := (d * 20) ceiling max: 2. prev := nil.
 	1 to: n do: [:i | | k val l a b |
 		k := i / n. val := (v * (1 - ((1 - k) raisedTo: 3))) rounded.
-		l := MKDevVisuals label: val printString, sf size: px color: c at: p. tl add: l.
+		l := (Smalltalk at: #MKDevVisuals) label: val printString, sf size: px color: c at: p. tl add: l.
 		a := t + ((i - 1) * d / n). b := i = n ifTrue: [ nil ] ifFalse: [ t + (i * d / n) ].
 		self show: l tl: tl from: a to: b ].
 	^ t + d

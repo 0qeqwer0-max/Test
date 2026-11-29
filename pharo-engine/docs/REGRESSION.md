@@ -2,6 +2,8 @@
 
 Repo loaded into a fresh Pharo 12 image copy, one section at a time, 1920x1080, 20 fps. Sections 1-54 and 99: 55 of 55 DONE.
 
+Round 5: 55/55 DONE in fresh images, 50 tests pass, 0 Undeclared warnings at load. The first full run had 2 errors (sections 52 and 53: the Undeclared fix also rewrote three symbol literals such as #MKWidgets in MKFormulaBarVisual, MKMatVecVisual, MKRangeBoxVisual); fixed, and only 52 and 53 were re-rendered (DONE) after the fix, the other 53 sections come from the first run. Pixel-identical (psnr inf) to renders from before round 5 or earlier: sections 6, 9, 26, 34, 35, 36, 37, 38, 39, 40, 41, 43, 44, 45, 46, 47, 49, 51, 52, 99. Sections 29-32 differ on purpose (round 3 caption, 31-34 dB). git, diff, walk and venn are used in sections 37, 39 and 52 (identical).
+
 Round 4: 55/55 DONE in a fresh image, 46 tests pass; sections 35 (stack), 36 and 40 (sequence), 41 (table), 43 and 47 (plot) pixel-identical (psnr inf) to renders made with the code from before the change. Sections not using these builders were not pixel-compared in round 4 (they only have to render: DONE).
 
 Round 3: 55/55 DONE in a fresh image, 42 tests pass; sections 6, 9, 26, 34, 36, 38, 39, 41, 43, 44, 45, 46, 47, 49, 51, 52 pixel-identical to renders from before the change (psnr inf); section 29-32 (code tour) differ on purpose, the caption is bigger (psnr about 31-34 dB). Pixel comparison (ffmpeg psnr over the whole video = inf, identical frames) against renders made before the builder change (re-checked in round 2): sections 6, 9, 26, 34, 36, 38, 39, 41, 43, 44, 45, 46, 47, 52 (14 of 55). The others were not pixel-compared. Earlier rounds' contact sheet: docs/regression_sheet.png (from the previous round, not regenerated).

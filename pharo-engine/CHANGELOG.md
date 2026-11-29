@@ -1,5 +1,9 @@
 # Changelog
 
+## Authoring round 5
+- MKGitVisual, MKDiffVisual, MKWalkVisual, MKVennVisual rewritten as small objects with defaults and aliases (git: position/horizontalSpacing/verticalSpacing/stagger; diff: position/fontSize/stagger; walk: startTime/stagger; venn: stagger). Not split: MKGitAutoVisual.
+- Fixed the "Undeclared variable" load warnings: MK-Visuals builders and MKNarratedVideo no longer name MKDevVisuals, MKDiagrams, MKCharts, MKMathVisuals, MKSheets, MKTransitions, MKWidgets or MKNRenderTool directly. They look the class up at run time with Smalltalk at:. A fresh load now prints 0 Undeclared warnings (it printed 227).
+
 ## Authoring round 4
 - MKStackVisual, MKTableVisual, MKSequenceVisual, MKPlotVisual rewritten as small objects with defaults and alias setters (stack: position/fontSize; table: position/columnWidth/fontSize/stagger; sequence: position/stagger; plot: function/range/duration). MKDiagramSequenceVisual (with #call/#self/#return kinds) is not split.
 - docs/TECH_VERIFY.md: how a verifier ran SQL Server 2019 in an unprivileged chroot, as reported, run once, not a tested script.

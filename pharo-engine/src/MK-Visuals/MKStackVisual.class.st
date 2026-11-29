@@ -12,7 +12,7 @@ Class {
 
 { #category : 'accessing' }
 MKStackVisual class >> home [
-	^ MKDevVisuals
+	^ Smalltalk at: #MKDevVisuals
 ]
 
 { #category : 'parameters' }

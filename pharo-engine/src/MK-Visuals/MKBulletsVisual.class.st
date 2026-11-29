@@ -13,7 +13,7 @@ Class {
 
 { #category : 'accessing' }
 MKBulletsVisual class >> home [
-	^ MKDevVisuals
+	^ Smalltalk at: #MKDevVisuals
 ]
 
 { #category : 'parameters' }

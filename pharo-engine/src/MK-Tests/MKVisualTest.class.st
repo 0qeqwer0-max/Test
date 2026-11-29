@@ -198,3 +198,48 @@ MKVisualTest >> testPlotDefaultsAndMatchesClassSide [
 	self assert: tb endTime equals: ta endTime
 ]
 
+{ #category : 'tests' }
+MKVisualTest >> testGitDefaultsAndPoints [
+	| v pts tl |
+	v := MKGitVisual on: MKTimeline new.
+	self assert: v position equals: 130 @ 440.
+	self assert: v horizontalSpacing equals: 150.
+	tl := MKTimeline new.
+	pts := (MKGitVisual on: tl) commits: { {'a'. 0. 0. #()}. {'b'. 1. 1. #('a')} }; build.
+	self assert: (pts at: 'a') equals: 130 @ 440.
+	self assert: (pts at: 'b') equals: 280 @ 570.
+	self assert: (self mobCountOf: tl) equals: 2 * 2 + 1
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testDiffRowsAndEndTime [
+	| v tl end |
+	tl := MKTimeline new.
+	v := (MKDiffVisual on: tl) old: #('a' 'b'); new: #('a' 'c' 'd').
+	self assert: v diffRows asArray equals: { { $ . 'a' }. { $-. 'b' }. { $+. 'c' }. { $+. 'd' } }.
+	end := v build.
+	self assert: end equals: 2.
+	self assert: (self mobCountOf: tl) equals: 4 + 3
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testWalkDefaultsAndEndTime [
+	| tl info end |
+	self assert: (MKWalkVisual on: MKTimeline new) stepSeconds equals: 0.6.
+	tl := MKTimeline new.
+	info := { 'a' -> { 100 @ 100. 80. 40 }. 'b' -> { 300 @ 100. 80. 40 } } asDictionary.
+	end := (MKWalkVisual on: tl) nodes: #('a' 'b' 'a'); info: info; from: 1; build.
+	self assert: end equals: 1 + (3 * 0.6).
+	self assert: (self mobCountOf: tl) equals: 3
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testVennDefaultsAndEndTime [
+	| tl end |
+	self assert: (MKVennVisual on: MKTimeline new) stepSeconds equals: 0.6.
+	tl := MKTimeline new.
+	end := (MKVennVisual on: tl) sets: { {'A'. Color blue. 400 @ 300. 100}. {'B'. Color red. 500 @ 300. 100} }; notes: { {'x'. 450 @ 300. Color white} }; build.
+	self assert: end equals: (2 * 0.6) + 0.4 + 0.5.
+	self assert: (self mobCountOf: tl) equals: 2 * 2 + 1
+]
+

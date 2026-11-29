@@ -12,7 +12,7 @@ Class {
 
 { #category : 'accessing' }
 MKPlotVisual class >> home [
-	^ MKCharts
+	^ Smalltalk at: #MKCharts
 ]
 
 { #category : 'parameters' }

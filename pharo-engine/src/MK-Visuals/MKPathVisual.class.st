@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKPathVisual class >> home [
-	^ MKDiagrams
+	^ Smalltalk at: #MKDiagrams
 ]
 
 { #category : 'parameters' }
@@ -48,8 +48,8 @@ MKPathVisual >> build [
 MKPathVisual >> path: tl pts: pts color: c width: w head: hd from: t0 [
 	"draws a (rounded) path with optional arrowhead, revealed at t0"
 	| m h n d l |
-	m := MKMob polyline: pts. m stroke: c. m width: w. tl add: m. MKDevVisuals fade: m tl: tl from: t0 to: nil.
+	m := MKMob polyline: pts. m stroke: c. m width: w. tl add: m. (Smalltalk at: #MKDevVisuals) fade: m tl: tl from: t0 to: nil.
 	hd ifTrue: [ n := pts size. d := (pts at: n) - (pts at: n - 1). l := d r max: 0.001.
-		h := MKMob arrow: (pts last - (d / l * 24)) to: pts last. h stroke: c. h width: w. tl add: h. MKDevVisuals fade: h tl: tl from: t0 to: nil ].
+		h := MKMob arrow: (pts last - (d / l * 24)) to: pts last. h stroke: c. h width: w. tl add: h. (Smalltalk at: #MKDevVisuals) fade: h tl: tl from: t0 to: nil ].
 	^ m
 ]

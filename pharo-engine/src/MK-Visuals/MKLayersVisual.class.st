@@ -11,7 +11,7 @@ Class {
 
 { #category : 'accessing' }
 MKLayersVisual class >> home [
-	^ MKDiagrams
+	^ Smalltalk at: #MKDiagrams
 ]
 
 { #category : 'parameters' }
@@ -61,10 +61,10 @@ MKLayersVisual >> layers: tl names: ns notes: nts at: pos width: w size: px star
 	h := px * 2.6. now := t.
 	ns doWithIndex: [:n :i | | b l nt y |
 		y := pos y + ((i - 1) * (h + 12)) + (h / 2).
-		b := MKDevVisuals box: w h: h at: (pos x + (w / 2))@y stroke: (Color r: 0.4 g: 0.8 b: 1) fill: (Color r: 0.07 g: 0.12 b: 0.2). tl add: b. MKDevVisuals fade: b tl: tl from: t + ((i - 1) * 0.3) to: nil.
-		l := MKDevVisuals label: n size: px color: Color white at: (pos x + (w / 2))@y. tl add: l. MKDevVisuals fade: l tl: tl from: t + ((i - 1) * 0.3) to: nil.
-		nt := MKDevVisuals label: (nts at: i) size: px * 0.8 color: (Color r: 0.95 g: 0.78 b: 0.3) at: (pos x + w + 330)@y. tl add: nt. MKDevVisuals fade: nt tl: tl from: now + (ns size * 0.3) + ((i - 1) * gp) to: nil ].
-	dot := MKMob dot: 16. dot fill: Color white. dot stroke: Color white. dot at: (pos x + (w / 2))@(pos y + (h / 2)). tl add: dot. MKDevVisuals fade: dot tl: tl from: now + (ns size * 0.3) to: now + (ns size * 0.3) + (ns size * gp * 2).
+		b := (Smalltalk at: #MKDevVisuals) box: w h: h at: (pos x + (w / 2))@y stroke: (Color r: 0.4 g: 0.8 b: 1) fill: (Color r: 0.07 g: 0.12 b: 0.2). tl add: b. (Smalltalk at: #MKDevVisuals) fade: b tl: tl from: t + ((i - 1) * 0.3) to: nil.
+		l := (Smalltalk at: #MKDevVisuals) label: n size: px color: Color white at: (pos x + (w / 2))@y. tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: t + ((i - 1) * 0.3) to: nil.
+		nt := (Smalltalk at: #MKDevVisuals) label: (nts at: i) size: px * 0.8 color: (Color r: 0.95 g: 0.78 b: 0.3) at: (pos x + w + 330)@y. tl add: nt. (Smalltalk at: #MKDevVisuals) fade: nt tl: tl from: now + (ns size * 0.3) + ((i - 1) * gp) to: nil ].
+	dot := MKMob dot: 16. dot fill: Color white. dot stroke: Color white. dot at: (pos x + (w / 2))@(pos y + (h / 2)). tl add: dot. (Smalltalk at: #MKDevVisuals) fade: dot tl: tl from: now + (ns size * 0.3) to: now + (ns size * 0.3) + (ns size * gp * 2).
 	dn := (1 to: ns size) collect: [:i | (pos x + (w / 2))@(pos y + ((i - 1) * (h + 12)) + (h / 2)) ].
 	tl play: ((MKFollowPath on: dot) path: dn , dn reverse closed: false; dur: ns size * gp * 2; rate: #smooth:; yourself) at: now + (ns size * 0.3).
 	^ now + (ns size * 0.3) + (ns size * gp * 2) + 0.5
