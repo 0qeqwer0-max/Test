@@ -183,7 +183,7 @@ MKCodeTour >> step: d [
 		self fadeGroup: b from: t0 + 0.5 to: t1. self fadeGroup: bt from: t0 + 0.5 to: t1.
 		{ b. bt } do: [:q | | sk | sk := skeys at: q ifAbsentPut: [ OrderedCollection new ]. sk add: { 0. { 0.6 } }. sk add: { t0 + 0.5. { 0.6 } }. sk add: { t0 + 0.9. { 1.0 } } ] ].
 	"caption (narration text), fixed on screen"
-	say isEmpty ifFalse: [ | c2 | c2 := self label: say size: px * 0.85 color: (Color r: 0.82 g: 0.86 b: 0.95). c2 fitScale: 1800. c2 fitAt: 960@1010. tl addFixed: c2. self fadeGroup: c2 from: t0 to: t1 + 0.2 ].
+	say isEmpty ifFalse: [ | c2 | c2 := self label: say size: ((px * 0.85) max: 34) color: (Color r: 0.82 g: 0.86 b: 0.95). c2 fitScale: 1800. c2 fitAt: 960@1010. tl addFixed: c2. self fadeGroup: c2 from: t0 to: t1 + 0.2 ].
 	"camera"
 	zoom := d at: #zoom ifAbsent: [ 1 ].
 	fxp := (zoom = 1 and: [ view isNil ]) ifTrue: [ 960@540 ] ifFalse: [ (org x + (maxLen * cw / 2) + 190)@(((self lineY: first) + (self lineY: lastL)) / 2) ].

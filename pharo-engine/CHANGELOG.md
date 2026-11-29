@@ -1,5 +1,13 @@
 # Changelog
 
+## Authoring round 3
+- MKFlowVisual, MKTreeVisual, MKEquationVisual rewritten as small objects with defaults and alias setters (flow: position/fontSize/stagger, tree: position/horizontalSpacing/verticalSpacing/stagger, equation: position/fontSize/stagger).
+- General toolkit fixes found while making the T-SQL video: flow edge labels that would overlap move sideways until clear (MKFlowVisual); the code tour caption is at least 34 px (MKCodeTour). Gallery sections 29-32 (code tour with small text) and the state-machine flows (39, 45) change slightly on purpose.
+- T-SQL review video (examples/tsql_review.st, examples/tsql/*) built around the user's four notes plus the GO/batch finding, with the real SQL Server 2019 messages from the verification log: error 911 (USE in the same batch), reversed FK (no error, 2627/547 later), instructors typo (in the notes only), error 207 (result_id), error 2628 ('In Progress' 11 chars in nvarchar(10)). The trailing comma in CREATE TABLE is accepted by SQL Server 2019.
+
+## T-SQL review example
+- examples/tsql_review.st (+ examples/tsql/): a T-SQL explanation and debugging video built only from existing general tools (MKCodeTour, flow, table, code diff, terminal). No new toolkit class was needed. Run: scripts/fresh.sh scripts/load_repo.st examples/tsql_review.st (about 4 min render, 118 s video, on-screen Arabic, no narration audio).
+
 ## Authoring round 2
 - MKNarratedVideo scene DSL (MK-Script) with examples/narrated.st, examples/narrated_dsl.st and fixtures in examples/fixtures; the DSL output is pixel-identical to the plain MKBuilder example.
 - MKTerminalVisual, MKBulletsVisual, MKBarChartVisual rewritten as small objects with defaults and alias setters.

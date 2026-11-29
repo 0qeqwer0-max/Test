@@ -1,0 +1,222 @@
+T-SQL verification run - evidence log
+generated: 2026-11-29 18:14 UTC
+
+SERVER: 
+build: 15.0.4385.2 (SQL Server 2019 RTM-CU28, KB5039747)
+mssql.conf: memorylimitmb = 640 ; RSS observed 653 MB ; 116 threads
+startup lines:
+2026-11-29 20:11:27.36 spid22s     Server is listening on [ 'any' <ipv6> 1433].
+2026-11-29 20:11:27.37 spid22s     Server is listening on [ 'any' <ipv4> 1433].
+2026-11-29 20:11:27.38 Server      Server is listening on [ ::1 <ipv6> 1434].
+2026-11-29 20:11:27.39 Server      Server is listening on [ 127.0.0.1 <ipv4> 1434].
+2026-11-29 20:11:27.40 spid22s     Server is listening on [ ::1 <ipv6> 1431].
+2026-11-29 20:11:27.42 spid22s     Server is listening on [ 127.0.0.1 <ipv4> 1431].
+
+######## PASS 1: whole-file batch, statement-by-statement, truncation ########
+### 0. RESET
+tatabase exists before: False
+
+### 1. ORIGINAL script run AS ONE BATCH (the way SSMS/sqlcmd sends it, no GO in file)
+elapsed 0.00s
+RESULT: ERROR 911 (severity/state None)
+MESSAGE: Database 'tatabase' does not exist. Make sure that the name is entered correctly.DB-Lib error message 20018, severity 16:
+General SQL Server error: Check messages from the SQL Server
+
+tatabase created by that batch? -> False
+
+### 2. ORIGINAL script statement by statement (each its own batch)
+statements parsed: 15
+
+[01] create database tatabase ...
+     OK
+
+[02] use tatabase ...
+     OK
+
+[03] create table students( student_id int primary key, first_name varchar(60), last_name varchar(60), FullName AS  ...
+     OK
+
+[04] create table instructors( instructor_id int primary key, first_name varchar(60), last_name varchar(60), FullNa ...
+     OK
+
+[05] create table department( dep_id int primary key, instructor_id int foreign key references instructors(instruct ...
+     OK
+
+[06] create table course( c_id int primary key, Title NVARCHAR(150) NOT NULL, CreditHours INT NOT NULL ) ...
+     OK
+
+[07] create table result( result_id int primary key, grad nvarchar(10) ) ...
+     OK
+
+[08] create table enrollment( c_id int foreign key references course(c_id), student_id int foreign key references s ...
+     OK
+
+[09] -- 1. Insert Students (FullName is computed automatically) INSERT INTO students (student_id, first_name, last_ ...
+     OK
+
+[10] -- 2. Insert Instructors (FullName is computed automatically) INSERT INTO instructors (instructor_id, first_na ...
+     OK
+
+[11] -- 3. Insert Departments (References instructors) INSERT INTO department (dep_id, instructor_id) VALUES (10, 1 ...
+     OK
+
+[12] -- 4. Insert Courses INSERT INTO course (c_id, Title, CreditHours) VALUES (501, N'Introduction to Computer Sci ...
+     OK
+
+[13] -- 5. Insert Results (Grade lookup table) INSERT INTO result (result_id, grad) VALUES (1, N'A'), (2, N'A-'), ( ...
+     ERROR 2628 (state None): String or binary data would be truncated in table 'tatabase.dbo.result', column 'grad'. Truncated value: 'In Progres'.DB-Lib error message 20018, severity 16:
+General SQL Server error: Check messages from the SQL Server
+
+
+[14] -- 6. Insert Enrollments (References course, students, and result) INSERT INTO enrollment (c_id, student_id, r ...
+     ERROR 207 (state None): Invalid column name 'result_id'.DB-Lib error message 20018, severity 16:
+General SQL Server error: Check messages from the SQL Server
+DB-Lib error message 20018, severity 16:
+General SQL Server error: Check messages from the SQL Server
+
+
+[15] -- Ethan is taking OS (In Progress) SELECT s.student_id, s.FullName AS StudentName, c.Title AS CourseTitle, c. ...
+     ERROR 207 (state None): Invalid column name 'result_id'.DB-Lib error message 20018, severity 16:
+General SQL Server error: Check messages from the SQL Server
+
+
+### 3. Post-original schema as it actually exists
+students -> ['student_id int()', 'first_name varchar(60)', 'last_name varchar(60)', 'FullName varchar(121)', 'date_of_birth date()']
+instructors -> ['instructor_id int()', 'first_name varchar(60)', 'last_name varchar(60)', 'FullName varchar(121)']
+department -> ['dep_id int()', 'instructor_id int()']
+course -> ['c_id int()', 'Title nvarchar(150)', 'CreditHours int()']
+result -> ['result_id int()', 'grad nvarchar(10)']
+enrollment -> ['c_id int()', 'student_id int()']
+
+### 4. CORRECTED script run AS ONE BATCH
+elapsed 0.00s
+ERROR 911: Database 'tatabase' does not exist. Make sure that the name is entered correctly.DB-Lib error message 20018, severity 16:
+General SQL Server error: Check messages from the SQL Server
+
+
+### 5. Truncation behaviour: nvarchar(10) receiving 'In Progress'
+LEN('In Progress') = 11
+compat level of new db: 150
+INSERT 'In Progress' into nvarchar(10): ERROR 2628 state None: String or binary data would be truncated in table 'trunc_demo.dbo.t', column 'g'. Truncated value: 'In Progres'.DB-Lib error message 20018, severity 16:
+General SQL Server error: Check messages from the SQL Server
+
+rows actually stored: 0
+compat now: 140
+same INSERT at compat 140: ERROR 8152 state None: String or binary data would be truncated.DB-Lib error message 20018, severity 16:
+General SQL Server error: Check messages from the SQL Server
+
+repeat insert (should be a dup? no constraint) : ERROR 8152: String or binary data would be truncated.DB-Lib error message 20018, severity 16:
+General SQL Server error: Check messages from the SQL Server
+
+also: SET ANSI_WARNINGS OFF then insert ->
+    OK (no error)
+######## PASS 2: create/use batching, trailing comma, two-batch runs ########
+=== A. Why the whole file as one batch dies: CREATE DATABASE + USE in the same batch
+A1 'create database zz1; use zz1; create table t(a int);' -> ERROR 911: Database 'zz1' does not exist. Make sure that the name is entered correctly.
+   zz1 created? -> False
+A2 'create database zz2;' alone -> OK
+   then 'use zz2; create table t(a int);' as its own batch -> OK
+
+=== B. Trailing comma in a CREATE TABLE column list (the original's instructors table)
+build: Microsoft SQL Server 2019 (RTM-CU28) (KB5039747) - 15.0.4385.2 (X64) 
+new db compat level: 150
+  one trailing comma (a int,)            -> ACCEPTED (no error)
+  two columns trailing comma             -> ACCEPTED (no error)
+  exact instructors shape                -> ACCEPTED (no error)
+  trailing comma in SELECT list          -> ERROR 156: Incorrect syntax near the keyword 'from'.
+  same trailing comma at compat 140        -> ACCEPTED (no error)
+
+=== C. ORIGINAL: realistic two-batch run (batch 1 = create database, batch 2 = everything after it)
+batch1: OK
+batch2 (rest of file, one batch) -> ERROR 2628: String or binary data would be truncated in table 'tatabase.dbo.result', column 'grad'. Truncated value: 'In Progres'.
+result sets returned: 0
+   rows in students     -> 5
+   rows in instructors  -> 4
+   rows in department   -> 3
+   rows in course       -> 4
+   rows in result       -> 0
+   rows in enrollment   -> 0
+
+=== D. ORIGINAL design flaw made concrete: department->instructors FK direction
+adding a 2nd instructor to department 10 -> ERROR 2627: Violation of PRIMARY KEY constraint 'PK__departme__BB4BD8F803514DD2'. Cannot insert duplicate key in object 'dbo.department'. The duplicate key value is (10).
+instructors columns: ['instructor_id', 'first_name', 'last_name', 'FullName']
+FKs: [('FK__departmen__instr__286302EC', 'department -> instructors'), ('FK__enrollment__c_id__2F10007B', 'enrollment -> course'), ('FK__enrollmen__stude__300424B4', 'enrollment -> students')]
+
+=== E. CORRECTED: realistic two-batch run
+batch1 (create database): OK
+batch2 (rest of file, one batch) -> OK (clean, no errors)
+elapsed 0.03s
+ result set 1: cols=['student_id', 'StudentName', 'CourseTitle', 'CreditHours', 'Grade'] rows=9
+     (1, 'Alice Johnson', 'Introduction to Computer Science', 3, 'A')
+     (1, 'Alice Johnson', 'Database Management Systems', 4, 'A-')
+     (2, 'Bob Smith', 'Introduction to Computer Science', 3, 'B+')
+     (2, 'Bob Smith', 'Algorithms and Data Structures', 4, 'In Progress')
+     (3, 'Charlie Brown', 'Database Management Systems', 4, 'A')
+     (3, 'Charlie Brown', 'Operating Systems', 3, 'B')
+     (4, 'Diana Prince', 'Introduction to Computer Science', 3, 'C')
+     (4, 'Diana Prince', 'Algorithms and Data Structures', 4, 'F')
+     (5, 'Ethan Hunt', 'Operating Systems', 3, 'In Progress')
+
+row counts after corrected run:
+   rows in students     -> 5
+   rows in instructors  -> 4
+   rows in department   -> 3
+   rows in course       -> 4
+   rows in result       -> 7
+   rows in enrollment   -> 9
+
+result table: [(1, 'A', 1), (2, 'A-', 2), (3, 'B+', 2), (4, 'B', 1), (5, 'C', 1), (6, 'F', 1), (7, 'In Progress', 11)]
+FKs in corrected db: [('FK__instructo__dep_i__286302EC', 'instructors -> department'), ('FK__enrollment__c_id__2F10007B', 'enrollment -> course'), ('FK__enrollmen__stude__300424B4', 'enrollment -> students'), ('FK__enrollmen__resul__30F848ED', 'enrollment -> result')]
+######## PASS 3: controls, batch continuation, counts ########
+=== F. Control tests for the trailing-comma finding
+control: 'create table x(a int,,)' -> ERROR 102: Incorrect syntax near ','.
+'create table y(a int, b varchar(5),);' -> OK
+columns actually created: [('a',), ('b',)]
+same at compat 130 -> OK
+INSERT with trailing comma in column list -> ERROR 102: Incorrect syntax near ')'.
+
+=== G. Does the batch keep going after 2628? (severity 16, XACT_ABORT OFF)
+batch as a whole -> ERROR 2627: Violation of PRIMARY KEY constraint 'PK__enrollme__939DD71D54965B84'. Cannot insert duplicate key in object 'dbo.enrollment'. The duplicate key value is (501, 1).
+batchlog rows (proves which steps ran): [(1, 'start'), (2, 'after 2628'), (3, 'after enrollment ok')]
+
+=== H. Corrected script's own claim #4 (trailing comma) vs reality
+The corrected file's header says change 4 = 'trailing comma removed from the instructors table'.
+On this build the original instructors CREATE TABLE (with the trailing comma) executes without error:
+  instructors column count in the corrected db: 5
+
+=== I. What the original leaves behind vs corrected
+  tatabase.students     5
+  tatabase.instructors  4
+  tatabase.department   3
+  tatabase.course       4
+  tatabase.result       8
+  tatabase.enrollment   9
+######## PASS 4: continuation proof, FK 547, final clean corrected run ########
+=== G2. Batch continuation after the truncation error 2628 (nvarchar(10), XACT_ABORT OFF)
+client-visible outcome of that batch -> ERROR 2628: String or binary data would be truncated in table 'cont.dbo.r', column 'g'. Truncated value: 'In Progres'.
+batchlog (which steps actually ran): [(1, 'start'), (2, 'after 2628')]
+rows in r: 0
+TRY/CATCH capture -> [(2628, 16, 1, "String or binary data would be truncated in table 'cont.dbo.r', column 'g'. Truncated value: 'In Progres'.")]
+
+=== D2. Original FK direction: consequence when order is reversed (department before instructor)
+insert department(10,101) before the instructor exists -> ERROR 547: The INSERT statement conflicted with the FOREIGN KEY constraint "FK__departmen__instr__267ABA7A". The conflict occurred in database "fk1", table "dbo.instructors", column 'instructor_id'.
+
+=== J. FINAL CLEAN RUN of the corrected script (two batches, as it must be run)
+batch 1 '-- Corrected version. Changes: -- 1. instructors.dep_id references department (not the other way round), department is created and filled first -- 2. enrollment.result_id is a column with a foreign key to result -- 3. result.grad is nvarchar(20) because 'In Progress' has 11 characters -- 4. trailing comma removed from the instructors table create database tatabase' -> OK
+batch 2 (all remaining statements) -> OK (clean)
+final SELECT: cols=['student_id', 'StudentName', 'CourseTitle', 'CreditHours', 'Grade'] rows=9
+    (1, 'Alice Johnson', 'Introduction to Computer Science', 3, 'A')
+    (1, 'Alice Johnson', 'Database Management Systems', 4, 'A-')
+    (2, 'Bob Smith', 'Introduction to Computer Science', 3, 'B+')
+    (2, 'Bob Smith', 'Algorithms and Data Structures', 4, 'In Progress')
+    (3, 'Charlie Brown', 'Database Management Systems', 4, 'A')
+    (3, 'Charlie Brown', 'Operating Systems', 3, 'B')
+    (4, 'Diana Prince', 'Introduction to Computer Science', 3, 'C')
+    (4, 'Diana Prince', 'Algorithms and Data Structures', 4, 'F')
+    (5, 'Ethan Hunt', 'Operating Systems', 3, 'In Progress')
+counts: {'students': 5, 'instructors': 4, 'department': 3, 'course': 4, 'result': 7, 'enrollment': 9}
+result rows: [(1, 'A', 1, 2), (2, 'A-', 2, 4), (3, 'B+', 2, 4), (4, 'B', 1, 2), (5, 'C', 1, 2), (6, 'F', 1, 2), (7, 'In Progress', 11, 22)]
+instructors: [(101, 'Alan', 10), (102, 'Grace', 20), (103, 'Ada', 30), (104, 'Linus', None)]
+FKs: [('FK__instructo__dep_i__286302EC', 'instructors -> department'), ('FK__enrollment__c_id__2F10007B', 'enrollment -> course'), ('FK__enrollmen__stude__300424B4', 'enrollment -> students'), ('FK__enrollmen__resul__30F848ED', 'enrollment -> result')]
+######## ANSI_WARNINGS OFF silent truncation ########
+SET ANSI_WARNINGS OFF; insert N'In Progress' into nvarchar(10) -> no error, stored value 'In Progres' (LEN 10)

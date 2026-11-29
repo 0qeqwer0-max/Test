@@ -91,3 +91,49 @@ MKVisualTest >> testBarChartDefaultsAndMatchesClassSide [
 	(MKBarChartVisual on: tb) values: #(1 2 3); labels: #('a' 'b' 'c'); origin: 100 @ 800; build.
 	self assert: ta endTime equals: tb endTime
 ]
+
+{ #category : 'tests' }
+MKVisualTest >> testFlowDefaultsAndMatchesClassSide [
+	| v nodes edges a b |
+	v := MKFlowVisual on: MKTimeline new.
+	self assert: v position equals: 960 @ 200.
+	self assert: v fontSize equals: 30.
+	self assert: v stepSeconds equals: 0.5.
+	nodes := { {'a'. 'Start'. #round}. {'b'. 'Check'. #diamond}. {'c'. 'Done'. #box} }.
+	edges := { {'a'. 'b'}. {'b'. 'c'. 'yes'}. {'c'. 'a'. 'again'} }.
+	a := MKDiagrams flow: MKTimeline new nodes: nodes edges: edges at: 960 @ 200 size: 30 start: 0 gap: 0.5.
+	b := (MKFlowVisual on: MKTimeline new) nodes: nodes; edges: edges; build.
+	self assert: a keys asSortedCollection asArray equals: b keys asSortedCollection asArray.
+	a keysAndValuesDo: [:k :f | self assert: f first equals: (b at: k) first ]
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testFlowAliasesSetTheSameParameters [
+	| v |
+	v := (MKFlowVisual on: MKTimeline new) position: 5 @ 6; fontSize: 20; stagger: 0.1.
+	self assert: v position equals: 5 @ 6.
+	self assert: v fontSize equals: 20.
+	self assert: v stepSeconds equals: 0.1
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testTreeDefaultsAndMatchesClassSide [
+	| ch a b |
+	self assert: (MKTreeVisual on: MKTimeline new) horizontalSpacing equals: 120.
+	ch := { 1 -> #(2 3). 2 -> #(4 5) } asDictionary.
+	a := MKDevVisuals tree: MKTimeline new children: ch root: 1 at: 960 @ 200 dx: 120 dy: 120 start: 0 gap: 0.5.
+	b := (MKTreeVisual on: MKTimeline new) children: ch; root: 1; build.
+	self assert: a size equals: 5.
+	a keysAndValuesDo: [:k :pt | self assert: pt equals: (b at: k) ]
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testEquationDefaultsAndMatchesClassSide [
+	| parts a b |
+	self assert: (MKEquationVisual on: MKTimeline new) fontSize equals: 60.
+	parts := { 'x'. '='. { 'a'. 'b' }. '+'. { 'y'. #sup. '2' } }.
+	a := MKMathVisuals equation: MKTimeline new parts: parts at: 960 @ 540 size: 60 start: 0 gap: 0.6.
+	b := (MKEquationVisual on: MKTimeline new) parts: parts; build.
+	self assert: a equals: b.
+	self assert: b size equals: 5
+]

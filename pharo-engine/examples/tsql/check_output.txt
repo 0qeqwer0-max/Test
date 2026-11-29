@@ -1,0 +1,11 @@
+# excerpt of verification_log.txt, SQL Server 2019 15.0.4385.2
+original as one batch: ERROR 911 Database 'tatabase' does not exist.
+original in two batches (create database, then the rest):
+  result     ERROR 2628 String or binary data would be truncated
+             in table 'tatabase.dbo.result', column 'grad'.
+             Truncated value: 'In Progres'.
+  enrollment ERROR 207 Invalid column name 'result_id'.
+  final JOIN ERROR 207 Invalid column name 'result_id'.
+rows left: students 5, instructors 4, department 3, course 4
+           result 0, enrollment 0
+corrected in two batches: OK, the final JOIN returns 9 rows

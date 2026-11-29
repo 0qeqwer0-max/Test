@@ -36,6 +36,9 @@ MKTerminalVisual, MKBulletsVisual and MKBarChartVisual are real objects now: nam
 - barChart: origin 100@800, size #(600 300), start 0. Alias: origin:.
 Each has a test for defaults and for equality of timeline length with the old class-side call.
 
+## Round 3: flow, tree, equation
+MKFlowVisual, MKTreeVisual and MKEquationVisual are small objects too. Defaults: flow at 960@200, size 30, gap 0.5; tree at 960@200, dx 120, dy 120, gap 0.5; equation at 960@540, size 60, gap 0.6. Edge labels in flow charts that would overlap are moved sideways. Tests: defaults, aliases and equality with the class-side call.
+
 ## Narrated scene DSL (round 2)
 `MKNarratedVideo` sits on MKScript and MKBuilder. It writes the script text (`kind|numbered|narration|fields`), builds the scenes, and renders.
 ```smalltalk
@@ -51,7 +54,7 @@ Other scenes: claim:body:says:, numberedList:items:says:. `evenTimings: wordsPer
 Verified: `scripts/fresh.sh scripts/load_repo.st examples/narrated_dsl.st` runs headless; its output is pixel-identical (psnr inf) to the hand-written examples/narrated.st. Fixtures: examples/fixtures/script.txt and words.txt (tiny, made up, no audio).
 
 ## Limits
-- Only the three builders above were split into small objects. The other 54 are still the mechanical verbatim bodies, with the old keyword names and only `start:` defaulted.
+- Only six builders (terminal, bullets, barChart, flow, tree, equation) were split into small objects. The other 51 are still the mechanical verbatim bodies, with the old keyword names and only `start:` defaulted.
 - MKDirector (character scenes) is not wrapped by the DSL: it needs characters and word files and no verified command exists. The DSL covers narrated title, list, quote and claim scenes.
 - evenTimings was only exercised with Arabic narration. Real alignment needs a words file.
 - Not every builder has its own test: terminal, bullets and barChart do.

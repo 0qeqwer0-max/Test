@@ -1,8 +1,8 @@
-# Regression result (after authoring authoring round 2)
+# Regression result (after authoring round 3)
 
 Repo loaded into a fresh Pharo 12 image copy, one section at a time, 1920x1080, 20 fps. Sections 1-54 and 99: 55 of 55 DONE.
 
-Round 2: 55/55 DONE, 38 tests pass. Pixel comparison (ffmpeg psnr over the whole video = inf, identical frames) against renders made before the builder change (re-checked in round 2): sections 6, 9, 26, 34, 36, 38, 39, 41, 43, 44, 45, 46, 47, 52 (14 of 55). The others were not pixel-compared. Earlier rounds' contact sheet: docs/regression_sheet.png (from the previous round, not regenerated).
+Round 3: 55/55 DONE in a fresh image, 42 tests pass; sections 6, 9, 26, 34, 36, 38, 39, 41, 43, 44, 45, 46, 47, 49, 51, 52 pixel-identical to renders from before the change (psnr inf); section 29-32 (code tour) differ on purpose, the caption is bigger (psnr about 31-34 dB). Pixel comparison (ffmpeg psnr over the whole video = inf, identical frames) against renders made before the builder change (re-checked in round 2): sections 6, 9, 26, 34, 36, 38, 39, 41, 43, 44, 45, 46, 47, 52 (14 of 55). The others were not pixel-compared. Earlier rounds' contact sheet: docs/regression_sheet.png (from the previous round, not regenerated).
 
 | section | bytes | seconds |
 |---|---|---|
