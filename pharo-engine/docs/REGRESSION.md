@@ -1,10 +1,10 @@
-# Regression result (after deep OO redesign)
+# Regression result (after authoring round 1)
 
-Repo loaded into a fresh Pharo 12 image copy, one section at a time, 1920x1080, 20 fps. Sections 1-54 and 99: 55 of 55 DONE. Thumbnail sheet of mid-frames: docs/regression_sheet.png (viewed as thumbnails only; mid-frames of 15 and 48 fall inside transitions).
+Repo loaded into a fresh Pharo 12 image copy, one section at a time, 1920x1080, 20 fps. Sections 1-54 and 99: 55 of 55 DONE.
 
-Pixel comparison against the pre-redesign renders (same repo at the first refactor, rendered fresh): sections 6, 9, 26, 38, 39, 44, 46, 52, ffmpeg psnr over the whole video = inf (identical decoded frames) for all 8. These cover rate functions, springs, tree layout, flowchart rank, force layout, flex/grid. Comparison with the original pre-refactor renders (before the first refactor) was not done.
+Pixel comparison (ffmpeg psnr over the whole video = inf, identical frames) against renders made before the builder change: sections 6, 9, 26, 34, 36, 38, 39, 41, 43, 44, 45, 46, 47, 52 (14 of 55). The others were not pixel-compared. Earlier rounds' contact sheet: docs/regression_sheet.png (from the previous round, not regenerated).
 
-| section | bytes | seconds of video |
+| section | bytes | seconds |
 |---|---|---|
 | 1 | 94004 | 10.0 |
 | 2 | 158667 | 8.4 |

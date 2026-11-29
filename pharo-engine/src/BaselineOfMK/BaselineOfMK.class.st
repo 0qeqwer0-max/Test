@@ -15,6 +15,7 @@ BaselineOfMK >> baseline: spec [
 		spec
 			package: 'MK-Core';
 			package: 'MK-Layout';
+			package: 'MK-Visuals' with: [ spec requires: #('MK-Toolkit-Base' 'MK-Layout') ];
 			package: 'MK-Mobjects' with: [ spec requires: #('MK-Core') ];
 			package: 'MK-Animation' with: [ spec requires: #('MK-Mobjects') ];
 			package: 'MK-Filters' with: [ spec requires: #('MK-Mobjects') ];
@@ -31,7 +32,7 @@ BaselineOfMK >> baseline: spec [
 			package: 'MK-Toolkit-Widgets' with: [ spec requires: #('MK-Toolkit-Base' 'MK-Layout') ];
 			package: 'MK-Tests' with: [ spec requires: #('MK-Tech' 'MK-Toolkit-Widgets' 'MK-Core' 'MK-Animation') ].
 		spec
-			group: 'Core' with: #('MK-Core' 'MK-Layout' 'MK-Mobjects' 'MK-Animation' 'MK-Filters' 'MK-Native' 'MK-Props' 'MK-Characters' 'MK-Director' 'MK-Script' 'MK-Render' 'MK-Audio' 'MK-Toolkit-Base' 'MK-Toolkit-Code' 'MK-Tech' 'MK-Toolkit-Widgets');
+			group: 'Core' with: #('MK-Core' 'MK-Layout' 'MK-Visuals' 'MK-Mobjects' 'MK-Animation' 'MK-Filters' 'MK-Native' 'MK-Props' 'MK-Characters' 'MK-Director' 'MK-Script' 'MK-Render' 'MK-Audio' 'MK-Toolkit-Base' 'MK-Toolkit-Code' 'MK-Tech' 'MK-Toolkit-Widgets');
 			group: 'Tests' with: #('MK-Tests');
 			group: 'default' with: #('Core' 'Tests') ]
 ]

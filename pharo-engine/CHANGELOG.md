@@ -1,5 +1,9 @@
 # Changelog
 
+## Authoring round 1
+- New package MK-Visuals: abstract MKVisual (fluent builder: on:, setters, build, copyWith:, forwarding to the home toolkit) and 57 generated builders (MKTerminalVisual, MKTreeVisual, MKFlowVisual, MKBarChartVisual, MKEquationVisual, MKSheetVisual ...). The seven toolkit classes keep their old class-side calls, which now delegate to the builders.
+- docs/AUTHORING.md, examples/authoring.st, 6 new tests (32 total). scripts/gen_builders.py is the one-off generator.
+
 ## Deep OO redesign
 - Rate functions merged: MKEasing and MKEase removed, their curves moved into MKRate (hash: noise helper, smoothClamped:, dampedSpring: replace MKEase inOut:/spring:). New MKRateFunction hierarchy (MKSelectorRate, MKReversedRate, MKComposedRate, MKBlockRate); MKAnim rate accepts a symbol or an MKRateFunction; MKRate named:value: goes through MKRateFunction.
 - New package MK-Layout: MKLayout with MKFlexLayout, MKGridLayout, MKTreeLayout, MKRankLayout, MKForceLayout; the old class-side layout calls delegate to them.

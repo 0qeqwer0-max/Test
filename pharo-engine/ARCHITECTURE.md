@@ -107,13 +107,14 @@ Other classes inherit from Object (class-side tool sets such as MKStagger, MKPac
 - **Layouts.** `MKLayout` is an abstract strategy with `compute`. Subclasses: `MKFlexLayout`, `MKGridLayout`, `MKTreeLayout`, `MKRankLayout`, `MKForceLayout`, each built with a class-side constructor (for example `MKGridLayout count:cols:cell:gap:origin:`). The old class-side calls (`MKWidgets flexXs:...`, `MKCharts forceLayout:...`) delegate to them so the gallery is unchanged. Ivars of the layout classes reuse the old parameter names (`g`, `j`, `x0`, `cs`...), which are terse.
 - **Animations.** `MKAnim` is a template method: `applyAt:` (final flow: skip before start, compute eased alpha with the rate function and lag) calls the hook `apply:at:` (write mobject state) and `overlayOn:at:` (draw overlay). Hooks are in protocols 'animation hooks' and 'drawing hooks'. Subclasses `MKKeys` and `MKTrackTo` override `applyAt:` itself. Hooks still default to no-ops rather than `subclassResponsibility`, because overlay-only animations do not implement `apply:at:`; splitting MKAnim into state and overlay subclasses would be the next step.
 - **MKCameraMove** was an empty placeholder and was removed.
+- **Builders (MK-Visuals).** `MKVisual` is the abstract fluent builder; 57 subclasses, one per former class-side builder method (`MKTerminalVisual`, `MKFlowVisual`, `MKBarChartVisual` ...). Old class-side calls on the toolkits delegate to them. See docs/AUTHORING.md.
 - **Toolkits.** `MKToolkit` (abstract, class side) holds the shared helpers; `MKDevVisuals`, `MKDiagrams`, `MKCharts`, `MKWidgets`, `MKTransitions`, `MKMathVisuals`, `MKSheets` extend it. They were named MKTech..MKTech7 (MKTech=MKDevVisuals, 2=MKDiagrams, 3=MKCharts, 4=MKWidgets, 5=MKTransitions, 6=MKMathVisuals, 7=MKSheets).
 - **Props and scenes.** `MKProp` subclasses (19), `MKScene` and 4 subclasses.
 - **Protocols.** Assigned by a rule set (scripts/export_tonel.st), then refined: hook protocols, printing, initialization. They are consistent, not reviewed method by method.
 - **Tonel.** `src/` is now the source of truth.
 
 ## Known gaps
-- Toolkit builders (`MKDevVisuals`, `MKDiagrams`, `MKCharts` ...) are still large class-side methods with many arguments; a builder object per visual (terminal, flowchart, chart) is the next OO step, as is moving their drawing code out of one-method-per-visual.
+- Builder bodies were moved verbatim from the old class-side methods, so each builder's inner code is still one long method; splitting them into small collaborating objects is the next step.
 - Layout objects hold the algorithms verbatim from the earlier class-side code; they are not split into smaller steps.
 - Props and character code were only renamed and documented, not redesigned.
 - MKAnim hooks default to no-ops (see above).

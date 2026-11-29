@@ -2,7 +2,7 @@
 
 A Pharo 12 video engine and toolkit for technical and educational explainer videos. Scenes are built from mobjects (shapes, text, code, diagrams), animated on a timeline with Manim-style rate functions, and rendered to mp4 through Cairo, Pango and an ffmpeg-side native library. No mouth or face animation, by design.
 
-Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 26 SUnit tests pass.
+Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 32 SUnit tests pass.
 
 > Everything in the Usage section below was run in this repo unless it says **untested**.
 
@@ -35,7 +35,7 @@ Groups: `load: 'Core'` (engine and toolkit only) or default (Core plus Tests); g
 ```
 scripts/fresh.sh scripts/run_tests.st
 ```
-Prints `TESTS 26 failures 0 errors 0`.
+Prints `TESTS 32 failures 0 errors 0`.
 
 ### 3. Build and render your own scene
 `examples/hello.st` makes a title and a circle that draws itself, and renders 4 s at 1280x720:
@@ -55,6 +55,17 @@ MKNRenderTool new render: { tl sceneSeconds: 4 } w: 1280 h: 720 fps: 20 to: 'out
 Other animations to try: MKFadeIn, MKFadeOut, MKGrow, MKShift, MKRotate, MKTransform, MKWrite, MKTypewriter (see docs/packages/MK-Animation.md). Technical visuals (terminal, trees, stacks, flowcharts, charts, transitions) are class-side builders on MKDevVisuals, MKDiagrams, MKCharts, MKWidgets, MKTransitions, MKMathVisuals, MKSheets; the best working examples of each are the gallery sections in `gallery/mk_gallery.st`.
 
 The **script/director path** (MKScript parse, MKBuilder, MKDirector with characters, narration word timings) loads, but it was not exercised from this repo, so no verified command is given. It needs narration audio and word timing files that are not in the repo.
+
+### 3b. Fluent builders for technical visuals
+```
+scripts/fresh.sh scripts/load_repo.st examples/authoring.st      # out/authoring.mp4 (frame: docs/authoring.png)
+```
+```smalltalk
+(MKTerminalVisual on: tl)
+	lines: #('$ npm test' 'PASS'); at: 90 @ 230; size: 36; cps: 24; gap: 0.5;
+	build.                                  "start: defaults to 0"
+```
+Old calls such as `MKDevVisuals terminal: tl lines: ...` still work. Full guide: docs/AUTHORING.md.
 
 ### 4. Rate functions and layouts as objects
 ```
@@ -112,12 +123,14 @@ mk-repo/
     MK-Toolkit-Code/      MKCodeTour: pace-tuned code explanation (selection, diff, magic move)
     MK-Toolkit-Widgets/   Widgets (flex, grid, number line), transitions, math visuals (equations, matrices, probability trees), sheets
     MK-Layout/            Layout strategy objects: flex, grid, tree, rank, force
+    MK-Visuals/           MKVisual and 57 fluent builders (MKTerminalVisual ...), one per toolkit visual
     MK-Tests/             SUnit tests (rates, pace, layouts, diff, smoke)
   gallery/
     mk_gallery.st      the gallery: 55 sections that exercise every toolkit family
   examples/
     hello.st             minimal scene, renders out/hello.mp4
     rates_layouts.st     rate function and layout objects, prints values
+    authoring.st         fluent builders: terminal, bar chart, bullets; renders out/authoring.mp4
   scripts/
     fresh.sh             run a script in a throw-away copy of the Pharo 12 image
     load_repo.st         load the baseline from src/ (Metacello, tonel://)
@@ -132,6 +145,8 @@ mk-repo/
     REGRESSION.md        last regression result and pixel comparison
     regression_sheet.png one mid-frame per gallery section
     hello.png            frame of examples/hello.st
+    AUTHORING.md         authoring guide for the builder objects
+    authoring.png        frame of examples/authoring.st
   contrib/MKCharC.st   C character backend source, unverified, not in the baseline
   out/                 render output (not committed)
 ```
