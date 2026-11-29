@@ -1,4 +1,20 @@
-# Changelog (since v14)
+# Changelog
+
+## Deep OO redesign
+- Rate functions merged: MKEasing and MKEase removed, their curves moved into MKRate (hash: noise helper, smoothClamped:, dampedSpring: replace MKEase inOut:/spring:). New MKRateFunction hierarchy (MKSelectorRate, MKReversedRate, MKComposedRate, MKBlockRate); MKAnim rate accepts a symbol or an MKRateFunction; MKRate named:value: goes through MKRateFunction.
+- New package MK-Layout: MKLayout with MKFlexLayout, MKGridLayout, MKTreeLayout, MKRankLayout, MKForceLayout; the old class-side layout calls delegate to them.
+- MKAnim documented and organised as a template method with hook protocols; MKCameraMove removed.
+- Protocols refined (hooks, printing, initialization). New tests: MKRateFunctionTest, layout object tests (26 tests).
+
+## Refactor (Tonel repo)
+- Source moved to Tonel layout: src/<Package>/<Class>.class.st, 15 MK packages plus BaselineOfMK and MK-Tests. Generated from the loaded image (scripts/export_tonel.st); 128 classes.
+- Renamed the toolkit classes: MKTech->MKDevVisuals, MKTech2->MKDiagrams, MKTech3->MKCharts, MKTech4->MKWidgets, MKTech5->MKTransitions, MKTech6->MKMathVisuals, MKTech7->MKSheets; shared helpers (fade, label, mono, box, show) now live once in the abstract MKToolkit. Moved equation, matrix, probTree, edgeLabelFrom, solveChain to MKMathVisuals and stitch to MKTransitions.
+- Class comment on every class; method protocols normalised by heuristic.
+- Added SUnit package MK-Tests (18 tests), BaselineOfMK, loader and runner scripts, gallery script that loads from the repo.
+- Docs: README, ARCHITECTURE, LICENSE.md (licence undecided), per-package docs, inventory.
+- Added Number>>max:min: as a Tonel extension in MK-Core (it was missed by the first export; regression sections 23-27 failed because of it).
+- Not done: deep OO redesign (see ARCHITECTURE.md known gaps). Legacy scripts that reference missing classes (mk_p5_compile, mk_p6, mk_p7, mk_bridge_fix, mk_run_fix) and the v5 project build are excluded.
+
 
 ## Environment
 - Runs on Pharo 12 (64-bit, build 1599). Pharo 14 ("stable" at get.pharo.org) fails: `subclass:instanceVariableNames:classVariableNames:package:` was removed. On Pharo 12 it only prints deprecation notices.
@@ -25,3 +41,88 @@
 ## Character engine v1
 - New: `MKChar`, `MKCharPlayer`, `MKCharData`, original `MKChar robo`, rim outline and glow for dark characters, procedural walk/point/nod/hop/idle/blink, cue API with word-timing cues. See DESIGN_CHARACTER_ENGINE.md.
 - `mk_chartrial.st` renders a 14s trial (mascot plus robot). The trial reads narr_words.txt (narration word timings, not included in the repo).
+
+## Scene-with-characters trial
+- mk_charscene.st: v5 scene 1 with mascot (left) + robot (right), rim/glow, gestures cued to narr_words, audio muxed. Robot moved to the right edge to clear the caption pill.
+
+## Director layer
+- mk_director.cls (MKDirector), mk_dirscene.st (scene 1 driven by the director, no hand-placed cues), DESIGN_DIRECTOR.md.
+
+## Staging layer
+- mk_props.cls, mk_charplayer_x.cls (cover/flinch, MKChar stubborn), director v2 rule table, mk_propscene.st, finish_props.sh. Backend C: mk_charplayer_c.cls + mkc/MKCharC.st.
+
+## People + meaning gestures (v15)
+- mk_people.cls: narrator (thobe, beard, cap) and skeptic (hoodie, headphones). Same skeleton as robots.
+- mk_gestures.cls (gen_gestures.py, 2-link IK): chest, open, stop, weigh L/R, sorrow, cover, recoil, shrug, hips, cross, think, scratch, plead.
+- mk_director v3: phrase track from v5/cues.txt, phraseRules meaning->gesture.
+- mk_charplayer_x: standing legs straightened when still (no kick pose).
+- mk_propscene: scale 0.85, ground 1045.
+
+## Faceless front-facing characters + staged interactions (v16)
+- mk_people2.cls: narratorF / doubterF (faceless, front view, thobe+beard+cap, hoodie+red headphones).
+- gen_gestures.py: front-view shoulders (+-48), new gestures raise, receive, pointU, pointR, pointNU. Old table: backups/mk_gestures_v1.cls.
+- mk_props2.cls: beam (light from above), book (descending revelation), wall (bricks = stubbornness), qrise (question marks rising from head), glow (heart glow), check (false 'I am guided' bubble).
+- mk_scene2.st: hand-authored staging per scene (MKSCENE=1|2|4). sheet2.sh makes contact sheets.
+- mk_props3.cls: smoke (looping modulo puffs), ripple (phase-shifted rings), bolt (flash + jagged bolt); used in scene2 staging.
+
+## v17 effects arsenal
+- mk_easing.cls (ported from Motion Canvas easings, see NOTICE), mk_props4.cls: fire v2 (heat ramp+embers), smoke v2, rays (god rays+flash ring), burst, bolt v2 (branching+screen flash). Easings applied to book (bounce), wall bricks (bounce), question marks (elastic).
+
+## MKT general toolkit, round 1 (mkt/)
+- MKRate (Manim-style rate functions + MKEasing fallback), MKMob (mobject: polys, groups, text incl. Arabic), MKAnim families (Create/Uncreate/DrawBorderThenFill/Write/FadeIn/FadeOut/Grow/SpiralIn/Shift/Rotate/ScaleTo/Recolor/Transform/Indicate/Wiggle/ApplyWave/ShowPassingFlash/Circumscribe/Flash/FocusOn), MKTimeline (play/chain/all/sequence/laggedStart/delay/loop).
+- Mobject constructors: circle, rect, roundRect, polygon, regular, star, line, polyline, arrow, arc, brace, text, arText, group, numberLine, axes, graph, table; arrangeRight/Down/Grid.
+- Gallery: mkt/mk_tk_gallery.st (MKT_SECTION=1..7). Formulas written from memory of the Manim/Motion Canvas designs; Manim source not re-read this round.
+
+## MKT round 2
+- Verified against real sources (fetched this round): Manim rate_functions.py, indication.py, creation.py, animation.py; Motion Canvas flow chain/all/delay/sequence/loop.ts.
+- Rate functions already matched (smooth, rush_into/from, slow_into, double_smooth, there_and_back(+pause), running_start, not_quite_there, wiggle, lingering, exponential_decay). Added full Manim ease set, smoothstep family, squish.
+- Corrected from source: Indicate scale 1.2 (was 1.25) + PURE_YELLOW; Wiggle scale 1.1, rotation 0.01*TAU, 6 wiggles, run_time 2; ShowPassingFlash time_width 0.1 and bounds formula; Circumscribe buff 0.1u, time_width 0.3, run 1; Flash 12 lines, len 0.2u, radius 0.1u, time_width 1; FocusOn grey 0.2 opacity shrinking dot, run 2; DrawBorderThenFill rate double_smooth; MKTimeline loop index is 0-based like Motion Canvas.
+- New: flex row/column (gap, align), labeledNumberLine, labeledAxes, barChart, pieChart (mk_tk_ext.cls). Gallery sections 8, 9.
+
+## MKT round 3
+- New: MKShow (scene sequencing + transitions: slide, fade, zoomIn, zoomOut from Motion Canvas; slideIn, crossFade from MoviePy; wipe, iris), camera (pan/zoom, fixed HUD), MKTracker/MKTrackTo + mobject updaters, TransformMatchingShapes (timeline matchShapes:), MKParticles (sparks, smoke, confetti, snow, rain, burst), code block (tokenizer + colours, monospace via Pango), matrix mobject, glyph text, Typewriter + caret, BounceIn, WaveText, TextLerp.
+- Fixes found while reading Manim source: sub-animation lag formula (get_sub_alpha), ApplyWave homotopy, FadeIn shift sign/scale, Grow on groups, Write lag defaults.
+
+## MKT round 4 (mk_tk_r5.cls)
+- Radial/linear gradient glow (MKGfx glow:, linearFrom:), MKLight (rays + glow), MKLightning (recursive branching, flicker, flash), MKRipples, MKWaves, shadow:blur:color: on any mobject, wrapped:width:size:align: text wrapping (Latin + Arabic), timeline codeDiff:to:size:at:dur:.
+- Fixed: typewriter caret position on grouped text, matrix entries vs brackets.
+
+## MKT round 5 (mk_tk_r6/r7/r8.cls)
+- Rates: springAnime/Bouncy/Soft/Stiff, springMC, elasticAnime, bounceAnime, cssEase, cssEaseInOut, steps8, cubicX1:y1:x2:y2:t:.
+- MKFollowPath (arc-length, Catmull-Rom, orient), MKPhaseFlow, textAlong:, codeDiffTokens: (intra-line diff).
+- MKPostFx per-frame filters: blur (tilt-shift band), bloom, grade (sat/contrast/bright/tint), vignette. Render hook in MKNRenderTool>>render:.
+- MKCodeTour: typing at cps, dim others, selection bar, token marks, callouts+arrows, value badges, captions, camera zoom, narration-derived hold. MKKeys keyframe anim, MKPace.
+- Number>>max:min: clamp helper.
+
+## MKT round 6 (r7/r8 edits)
+- MKCodeTour: whole-token typing (no clip glitch), view: n (scrolling long files via camera + fade), evaluated value badges (blocks), squiggle:token:from:to:message:, panel:from:gap: (test/output panel), visibleFrom:to: (tabs, before/after), put:/allMobs, captions fixed on screen.
+- MKPostFx masks: rx0 ry0 rx1 ry1 + outside (filter only inside / only outside a rectangle). MKStagger delays (1D and grid).
+
+## MKT round 6 part 2 (mk_tk_r9.cls, MKTech)
+- terminal:lines:..., fileTree:..., rowBar:..., stack:frames:..., cells:..., pointer:..., linked:..., sequence:actors:messages:..., git:commits:..., bars:..., diff:old:new:..., treeLayout:/tree: (Manim/Sage tidy tree).
+
+## MKT round 7 (mk_tk_r10.cls, MKTech2)
+- Text-in-box fix: MKMob>>fitAt: centres text ink (Latin drawn 1.10*size above its anchor, Pango text 10px right), chips/callouts/badges/panel/gutter/captions sized from real textWidth, caption auto-shrinks to 1800px. MKTech label:/mono: use it.
+- flow:nodes:edges: (dagre-style layout, back edges), walk: (state machine), table:rows:, layers:names:notes:, timeline:milestones:, sequence: v2 (self calls, activation bars), gitAuto: (auto lanes, rounded branch/merge curves), rounded:radius:, chip:text:.
+- gallery: MKT_FPS / MKT_OUT env for quick check renders.
+
+## MKT round 8 (mk_tk_r11.cls, MKTech3)
+- niceTicks:to:count:, axes:x:y:at:size:count:start: (returns a map block), plot:map:fn:x:color:start:dur:, brace:from:to:depth:side:color:label:size:start:, badge:number:at:color:start:, underline:from:to:color:start:, barChart:values:labels:at:size:start:, bullets:items:at:width:size:start:gap: (Arabic right aligned), forceLayout:edges:radius:, network:labels:edges:at:radius:start:gap:.
+
+## MKT round 9 (mk_tk_r12.cls, MKTech4; fixes in r10/r11)
+- gridPoints:cols:cell:gap:at:, flexXs:in:gap:justify:at:, card:title:body:at:size:start:, counter:to:at:size:color:start:dur:suffix:, progress:at:width:value:start:dur:, donut:values:labels:at:outer:inner:start:gap:, lineTracker:map:fn:x:color:start:dur:, show:tl:from:to: (hard-cut visibility).
+- Fixes: bar chart hides index ticks (axes ... showX:), network edges follow nodes (per-snapshot segments, forceLayout ... every:), flowchart edges that skip ranks route along a side lane.
+
+## MKT round 10 (mk_tk_r13.cls, MKTech5)
+- wipe:dir:at:dur:color:, iris:at:dur:color:, titleCard:, lowerThird:, tokenFly:, equation:parts:at:size:start:gap: (text + fractions).
+
+## Round 11
+- MKTech5: pushSlide:out:in:dir:at:dur:, crossFade:out:in:at:dur:, matrix:rows:..., probTree:..., equation sup/sub parts. Gallery sections 50, 51.
+
+## Round 12
+- New mkt/mk_tk_r14.cls (MKTech6): numberLine, interval, venn, matVec (+brackets, matrixBlock). Section 52.
+- probTree: branch labels now sit beside the edge (edgeLabelFrom:to:), not on it.
+
+## Round 13 (built, NOT delivered in a report before the stop)
+- New mkt/mk_tk_r15.cls (MKTech7): sheet (spreadsheet grid), cellAt, rangeBox, formulaBar, solveChain (algebra steps with notes), stitch (scene stitcher, push and fade, Remotion TransitionSeries overlap timing). Sections 53, 54.
+- Sources read: Manim table.py (row/column labels, lines between rows, cell highlight idea), Remotion TransitionSeries.tsx (next scene starts at previous end minus transition time).

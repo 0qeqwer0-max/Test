@@ -1,0 +1,51 @@
+Note: after the refactor the toolkit classes were renamed. Older notes below use the old names: MKTech=MKDevVisuals, MKTech2=MKDiagrams, MKTech3=MKCharts, MKTech4=MKWidgets, MKTech5=MKTransitions, MKTech6=MKMathVisuals, MKTech7=MKSheets. The project's own-code licence is not chosen yet (see LICENSE.md).
+
+Third-party notices
+
+mk_easing.cls: the easing functions (sine, quad, cubic, expo, back, elastic, bounce) were ported to Pharo
+from motion-canvas packages/core/src/tweening/timingFunctions.ts, whose comment says the formulas are
+taken from https://easings.net/. thereAndBack: follows the idea of Manim's there_and_back rate function.
+
+Motion Canvas - MIT License
+Copyright (c) 2022 motion-canvas
+
+Manim (ManimCE) - MIT License
+Copyright (c) 2018 3Blue1Brown LLC
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and
+to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of
+the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO
+THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
+TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Other effects (fire heat ramp, rays, burst, bolt, smoke) are our own code written from general techniques; no
+Shadertoy, OpenProcessing or Pico-8 code was copied.
+
+MKT toolkit (mkt/): API and animation/rate-function design follow Manim Community (MIT, (c) 2018 3Blue1Brown LLC / Manim Community Developers) and Motion Canvas flow functions (MIT, (c) 2022 Motion Canvas). Code is an original Pharo implementation.
+
+MKT round 3 additions: transition math (slide/fade/zoomIn/zoomOut), tweening textLerp and flow semantics follow Motion Canvas (MIT, (c) 2022 Motion Canvas), read from packages/core/src/transitions and tweening/interpolationFunctions.ts. SlideIn/CrossFadeIn/Blink/Rotate/MirrorX semantics follow MoviePy (MIT, (c) Zulko), read from moviepy/video/fx. Manim (MIT) rate_functions, indication, creation, composition, fading, growing, transform_matching_parts read for fixes. All Pharo code is original.
+
+MKT round 4: gradient ColorGradient (linear/radial stops), ellipse-from-beziers, star(nbranches, radius, ratio) and element transform ideas follow Gizeh (MIT, (c) Zulko), read from gizeh/gizeh.py. Glow, lightning, ripples, waves, shadow, wrap, code diff are original implementations.
+
+MKT round 5: spring solver follows anime.js v3.2.2 (MIT, (c) Julian Garnier) formulas for spring, elastic, bounce and bezier-easing (read from src/index.js); Motion Canvas spring() Hooke simulation (MIT) read from tweening/spring.ts; Manim MoveAlongPath/PhaseFlow concepts read from animation/movement.py; code-explanation ideas (selection dim 0.2, tweened selection) from Motion Canvas Code.ts, window background idea from Manim code_mobject.py, magic-move idea from the shiki-magic-move README. Post filters (blur, bloom, grading, vignette) and all code are original.
+
+MKT round 6: stagger from/amount/ease distances follow the idea of GSAP distribute() (read from gsap-core.js; GSAP uses a custom "standard license", so no GSAP code was copied, the implementation is original). ray.so theme/frame ideas (gradient background, window frame, OpenAI-style dimming of non-highlighted lines) read from the DeepWiki page for raycast/ray-so, not from the source files. Code-explanation tools (MKCodeTour, MKKeys, MKPace, squiggle, output panel, tabs, region masks) are original.
+
+MKT round 6 part 2 (MKTech): tree layout follows Manim graph.py _tree_layout (itself from SageMath graph_plot.py tidy tree; read from the Manim source). Terminal, file tree, call stack, array/linked list, sequence diagram, git graph, diff view, sorting bars are original implementations. Mermaid, graphviz and git-graph renderers were not read.
+
+MKT round 7 (MKTech2): flowchart layout follows dagre ideas read in dagre.js (longestPath rank assignment, barycenter ordering, default nodesep 50 / ranksep 50). Rounded orthogonal edge routing follows mermaid gitGraphRenderer.ts drawArrow (radius 10-20 arcs). Sequence activation boxes follow mermaid svgDraw.js (activation rects, 10px nesting offset). Code is an original Smalltalk implementation; no JS was copied or run. Text centring uses measured glyph ink (see MKMob>>fitAt:).
+
+MKT round 8 (MKTech3): niceTicks follows d3-array ticks.js tickSpec (read); brace follows the Manim Brace idea (brace.py read: hooked ends, linear run, centre tip, sharpness) but with my own quadratic curves instead of its SVG path; forceLayout follows the d3-force simulation loop (simulation.js read: alpha decay 1-alphaMin^(1/300), velocityDecay) with simplified forces. All code original Smalltalk. Motion Canvas examples and graphviz were not read.
+
+MKT round 9 (MKTech4, flow long-edge lanes, network edges): gridPoints follows Manim Mobject.arrange_in_grid (mobject.py read: cols default ceil(sqrt n), rows = ceil(n/cols), buff). flexXs follows the Motion Canvas Layout props (Layout.ts read: direction, justifyContent, alignItems, gap are passed to browser CSS flexbox, so the justify maths is mine, CSS semantics). donut angles follow d3-shape pie.js (read: k = (da - n*pad)/sum, a1 = a0 + v*k + pad). All code original Smalltalk.
+
+MKT round 10 (MKTech5): wipe/slide ideas read in Remotion packages/transitions presentations/slide.tsx and wipe.tsx (progress-driven translate in percent; clip-path polygon swept by direction). Implemented as full-frame cover panels, original Smalltalk. Title card, lower third, token fly and equation layout are original designs; Manim tex mobjects and Motion Canvas examples were not read.
+Round 11: transition timing semantics (slide, fade) follow Remotion transitions (slide.tsx, fade.tsx, linear-timing.ts); matrix spacing follows Manim matrix.py. MIT; ported by hand.
+Round 12: number line (ticks, elongated ticks, labels, arrow tip) follows Manim number_line.py; tween chaining idea from Motion Canvas quickstart example. MIT; ported by hand.
+Round 13: spreadsheet grid and cell highlight follow the Manim table.py layout idea (read); scene stitcher timing follows Remotion TransitionSeries.tsx (read: each next scene starts at previous end plus the negative transition offset). MIT; original Smalltalk.
