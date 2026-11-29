@@ -48,6 +48,9 @@ Defaults: git at 130@440, dx 150, dy 130, gap 0.7; diff at 1050@380, size 28, ga
 ## Round 6: gitAuto, diagram sequence
 Defaults: gitAuto at 1130@420, dx 88, dy 120, gap 0.55; diagram sequence (messages with #call, #return, #self kinds) at 60@240, width 900, height 620, start 0, gap 0.9. The defaults are the values used in the gallery, not general-purpose choices.
 
+## Round 7: charts and widgets
+Defaults: axes (both classes) size #(1000 520), count 6, showX true; badge color light blue; underline dur 0.6; counter size 60, color white, dur 2, suffix empty; progress width 520, dur 2.5; card size #(300 130); donut outer 220, inner 120, gap 0.5; lineTracker x #(0 6.3), color white, dur 4. Required values without a natural default (positions, data) have none and raise a "missing parameter" error when you forget them. MKAxesVisual is a pass-through: its drawing lives in MKChartAxesVisual.
+
 ## Narrated scene DSL (round 2)
 `MKNarratedVideo` sits on MKScript and MKBuilder. It writes the script text (`kind|numbered|narration|fields`), builds the scenes, and renders.
 ```smalltalk
@@ -63,7 +66,7 @@ Other scenes: claim:body:says:, numberedList:items:says:. `evenTimings: wordsPer
 Verified: `scripts/fresh.sh scripts/load_repo.st examples/narrated_dsl.st` runs headless; its output is pixel-identical (psnr inf) to the hand-written examples/narrated.st. Fixtures: examples/fixtures/script.txt and words.txt (tiny, made up, no audio).
 
 ## Limits
-- Only sixteen builders (terminal, bullets, barChart, flow, tree, equation, stack, table, sequence, plot, git, diff, walk, venn, gitAuto, diagram sequence) were split into small objects. The other 41 are still the mechanical verbatim bodies, with the old keyword names and only `start:` defaulted.
+- Only 25 builders (terminal, bullets, barChart, flow, tree, equation, stack, table, sequence, plot, git, diff, walk, venn, gitAuto, diagram sequence, chartAxes, axes, badge, underline, counter, progress, card, donut, lineTracker) were split into small objects (axes is defaults only). The other 32 are still the mechanical verbatim bodies, with the old keyword names and only `start:` defaulted.
 - MKDirector (character scenes) is not wrapped by the DSL: it needs characters and word files and no verified command exists. The DSL covers narrated title, list, quote and claim scenes.
 - evenTimings was only exercised with Arabic narration. Real alignment needs a words file.
-- Not every builder has its own test: the sixteen split builders do; the others do not.
+- Not every builder has its own test: the split builders do, with a mix of value and count checks; the others do not.

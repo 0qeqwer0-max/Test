@@ -1,5 +1,6 @@
 "
 Fluent builder for the axes visual (the former class-side method MKCharts class>>axes:). Setters: x, y, at, size, count, start. start: defaults to 0.
+Round 7: defaults (size #(1000 520), count 6, start 0) and accessors; the drawing is in MKChartAxesVisual.
 "
 Class {
 	#name : 'MKAxesVisual',
@@ -43,9 +44,49 @@ MKAxesVisual >> start: aValue [
 	args at: #start put: aValue
 ]
 
+{ #category : 'accessing' }
+MKAxesVisual >> xRange [
+	^ self param: #x
+]
+
+{ #category : 'accessing' }
+MKAxesVisual >> yRange [
+	^ self param: #y
+]
+
+{ #category : 'accessing' }
+MKAxesVisual >> position [
+	^ self param: #at
+]
+
+{ #category : 'accessing' }
+MKAxesVisual >> plotSize [
+	^ self param: #size default: #(1000 520)
+]
+
+{ #category : 'accessing' }
+MKAxesVisual >> tickCount [
+	^ self param: #count default: 6
+]
+
+{ #category : 'accessing' }
+MKAxesVisual >> startTime [
+	^ self param: #start default: 0
+]
+
+{ #category : 'parameters' }
+MKAxesVisual >> position: aValue [
+	self at: aValue
+]
+
+{ #category : 'parameters' }
+MKAxesVisual >> tickCount: aValue [
+	self count: aValue
+]
+
 { #category : 'operations' }
 MKAxesVisual >> build [
-	^ self axes: (self param: #tl) x: (self param: #x) y: (self param: #y) at: (self param: #at) size: (self param: #size) count: (self param: #count) start: (self param: #start default: 0)
+	^ self axes: (self param: #tl) x: self xRange y: self yRange at: self position size: self plotSize count: self tickCount start: self startTime
 ]
 
 { #category : 'private' }

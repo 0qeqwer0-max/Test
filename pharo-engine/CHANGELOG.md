@@ -1,5 +1,9 @@
 # Changelog
 
+## Authoring round 7
+- Split into small objects with defaults and aliases: charts (MKChartAxesVisual: mapBlock, drawAxisArrows, drawXTicks:, drawYTicks:; MKAxesVisual defaults only; MKBadgeVisual; MKUnderlineVisual) and widgets (MKCounterVisual, MKProgressVisual, MKCardVisual, MKDonutVisual, MKLineTrackerVisual). 25 of 57 builders are split now.
+- Added 2 test groups (54 tests).
+
 ## Authoring round 6
 - MKGitAutoVisual (computeLayout, drawLaneLabels, drawCommit:index:) and MKDiagramSequenceVisual (drawActor:index:, drawMessage:index:at:, openOrCloseActivation:kind:y:at:) rewritten as small objects. Defaults: gitAuto at 1130@420, dx 88, dy 120, gap 0.55; diagram sequence at 60@240, width 900, height 620, gap 0.9.
 - Re-ran the full regression of the round 5 code: 55/55 DONE, 20 sections pixel-identical.

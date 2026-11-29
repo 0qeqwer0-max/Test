@@ -265,3 +265,43 @@ MKVisualTest >> testDiagramSequenceDefaultsAndEndTime [
 	self assert: (self mobCountOf: tl) >= 9
 ]
 
+{ #category : 'tests' }
+MKVisualTest >> testRound7ChartDefaults [
+	| tl map |
+	self assert: (MKChartAxesVisual on: MKTimeline new) tickCount equals: 6.
+	self assert: (MKAxesVisual on: MKTimeline new) plotSize equals: #(1000 520).
+	self assert: (MKUnderlineVisual on: MKTimeline new) duration equals: 0.6.
+	self assert: (MKBadgeVisual on: MKTimeline new) startTime equals: 0.
+	tl := MKTimeline new.
+	map := (MKChartAxesVisual on: tl) x: #(0 10); y: #(0 10); at: 100 @ 500; size: #(400 300); build.
+	self assert: (map value: 0 value: 0) equals: 100 @ 500.
+	self assert: (map value: 10 value: 10) equals: 500 @ 200.
+	tl := MKTimeline new.
+	(MKBadgeVisual on: tl) number: 3; at: 50 @ 50; build.
+	self assert: (self mobCountOf: tl) equals: 2.
+	tl := MKTimeline new.
+	(MKUnderlineVisual on: tl) from: 0 @ 0; to: 100 @ 0; build.
+	self assert: (self mobCountOf: tl) equals: 1
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testRound7WidgetDefaults [
+	| tl end |
+	self assert: (MKCounterVisual on: MKTimeline new) fontSize equals: 60.
+	self assert: (MKProgressVisual on: MKTimeline new) barWidth equals: 520.
+	self assert: (MKCardVisual on: MKTimeline new) cardSize equals: #(300 130).
+	self assert: (MKDonutVisual on: MKTimeline new) outerRadius equals: 220.
+	self assert: (MKLineTrackerVisual on: MKTimeline new) duration equals: 4.
+	tl := MKTimeline new.
+	end := (MKCounterVisual on: tl) to: 100; at: 0 @ 0; build.
+	self assert: end equals: 2.
+	self assert: (self mobCountOf: tl) equals: 40.
+	tl := MKTimeline new.
+	(MKCardVisual on: tl) title: 'T'; body: 'b'; at: 100 @ 100; build.
+	self assert: (self mobCountOf: tl) equals: 3.
+	tl := MKTimeline new.
+	end := (MKDonutVisual on: tl) values: #(1 1); labels: #('a' 'b'); at: 0 @ 0; build.
+	self assert: end equals: 1.5.
+	self assert: (self mobCountOf: tl) equals: 4
+]
+

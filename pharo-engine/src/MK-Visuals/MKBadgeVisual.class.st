@@ -1,6 +1,7 @@
 "
 numbered circle badge (1, 2, 3 ...) for step markers
 Fluent builder for the badge visual (the former class-side method MKCharts class>>badge:). Setters: number, at, color, start. start: defaults to 0.
+Round 7: split into drawDisc and drawNumber with defaults (color light blue, start 0) and alias position:.
 "
 Class {
 	#name : 'MKBadgeVisual',
@@ -34,15 +35,58 @@ MKBadgeVisual >> start: aValue [
 	args at: #start put: aValue
 ]
 
-{ #category : 'operations' }
-MKBadgeVisual >> build [
-	^ self badge: (self param: #tl) number: (self param: #number) at: (self param: #at) color: (self param: #color) start: (self param: #start default: 0)
+{ #category : 'accessing' }
+MKBadgeVisual >> number [
+	^ self param: #number
+]
+
+{ #category : 'accessing' }
+MKBadgeVisual >> position [
+	^ self param: #at
+]
+
+{ #category : 'accessing' }
+MKBadgeVisual >> color [
+	^ self param: #color default: (Color r: 0.4 g: 0.8 b: 1)
+]
+
+{ #category : 'accessing' }
+MKBadgeVisual >> startTime [
+	^ self param: #start default: 0
+]
+
+{ #category : 'accessing' }
+MKBadgeVisual >> timeline [
+	^ self param: #tl
+]
+
+{ #category : 'parameters' }
+MKBadgeVisual >> position: aValue [
+	self at: aValue
 ]
 
 { #category : 'private' }
-MKBadgeVisual >> badge: tl number: k at: p color: c start: t [
-	"numbered circle badge (1, 2, 3 ...) for step markers"
-	| d l |
-	d := MKMob circle: 24. d at: p. d stroke: c. d fill: (c alpha: 0.25). d width: 3. tl add: d. (Smalltalk at: #MKDevVisuals) fade: d tl: tl from: t to: nil.
-	l := (Smalltalk at: #MKDevVisuals) label: k printString size: 28 color: Color white at: p. tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: t to: nil. ^ d
+MKBadgeVisual >> dev [
+	^ Smalltalk at: #MKDevVisuals
+]
+
+{ #category : 'operations' }
+MKBadgeVisual >> build [
+	| disc |
+	disc := self drawDisc.
+	self drawNumber.
+	^ disc
+]
+
+{ #category : 'private' }
+MKBadgeVisual >> drawDisc [
+	| d |
+	d := MKMob circle: 24. d at: self position. d stroke: self color. d fill: (self color alpha: 0.25). d width: 3. self timeline add: d. self dev fade: d tl: self timeline from: self startTime to: nil.
+	^ d
+]
+
+{ #category : 'private' }
+MKBadgeVisual >> drawNumber [
+	| l |
+	l := self dev label: self number printString size: 28 color: Color white at: self position. self timeline add: l. self dev fade: l tl: self timeline from: self startTime to: nil
 ]

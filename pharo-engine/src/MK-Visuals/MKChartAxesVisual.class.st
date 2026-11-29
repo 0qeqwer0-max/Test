@@ -1,6 +1,7 @@
 "
 axes with d3-style nice ticks and tick labels. org = bottom-left corner, sz = {w. h}, xr / yr = {min. max}. Returns a block [:x :y | screen point]
 Fluent builder for the axes visual (the former class-side method MKCharts class>>axes:). Setters: x, y, at, size, count, start, showX. start: defaults to 0.
+Round 7: split into mapBlock, drawAxisArrows, drawXTicks: and drawYTicks: with defaults (size #(1000 520), count 6, start 0, showX true) and aliases origin:, tickCount:.
 "
 Class {
 	#name : 'MKChartAxesVisual',
@@ -49,27 +50,117 @@ MKChartAxesVisual >> showX: aValue [
 	args at: #showX put: aValue
 ]
 
-{ #category : 'operations' }
-MKChartAxesVisual >> build [
-	^ self axes: (self param: #tl) x: (self param: #x) y: (self param: #y) at: (self param: #at) size: (self param: #size) count: (self param: #count) start: (self param: #start default: 0) showX: (self param: #showX)
+{ #category : 'accessing' }
+MKChartAxesVisual >> xRange [
+	^ self param: #x
+]
+
+{ #category : 'accessing' }
+MKChartAxesVisual >> yRange [
+	^ self param: #y
+]
+
+{ #category : 'accessing' }
+MKChartAxesVisual >> origin [
+	^ self param: #at
+]
+
+{ #category : 'accessing' }
+MKChartAxesVisual >> plotSize [
+	^ self param: #size default: #(1000 520)
+]
+
+{ #category : 'accessing' }
+MKChartAxesVisual >> tickCount [
+	^ self param: #count default: 6
+]
+
+{ #category : 'accessing' }
+MKChartAxesVisual >> startTime [
+	^ self param: #start default: 0
+]
+
+{ #category : 'accessing' }
+MKChartAxesVisual >> showX [
+	^ self param: #showX default: true
+]
+
+{ #category : 'accessing' }
+MKChartAxesVisual >> timeline [
+	^ self param: #tl
+]
+
+{ #category : 'parameters' }
+MKChartAxesVisual >> origin: aValue [
+	self at: aValue
+]
+
+{ #category : 'parameters' }
+MKChartAxesVisual >> tickCount: aValue [
+	self count: aValue
 ]
 
 { #category : 'private' }
-MKChartAxesVisual >> axes: tl x: xr y: yr at: org size: sz count: cnt start: t showX: sx [
-	"axes with d3-style nice ticks and tick labels. org = bottom-left corner, sz = {w. h}, xr / yr = {min. max}. Returns a block [:x :y | screen point]"
-	| w h map ax ay now |
-	w := sz first. h := sz at: 2.
-	map := [:x :y | (org x + (((x - xr first) / (xr last - xr first)) * w))@(org y - (((y - yr first) / (yr last - yr first)) * h)) ].
-	ax := MKMob arrow: org to: (org x + w + 30)@org y. ax stroke: (Color r: 0.7 g: 0.75 b: 0.9). ax width: 3. tl add: ax. (Smalltalk at: #MKDevVisuals) fade: ax tl: tl from: t to: nil.
-	ay := MKMob arrow: org to: org x@(org y - h - 30). ay stroke: (Color r: 0.7 g: 0.75 b: 0.9). ay width: 3. tl add: ay. (Smalltalk at: #MKDevVisuals) fade: ay tl: tl from: t to: nil.
-	(sx ifTrue: [ self niceTicks: xr first to: xr last count: cnt ] ifFalse: [ #() ]) do: [:v | | p tk lb |
-		p := map value: v value: yr first.
-		tk := MKMob line: p to: p x@(p y + 10). tk stroke: (Color r: 0.7 g: 0.75 b: 0.9). tk width: 2. tl add: tk. (Smalltalk at: #MKDevVisuals) fade: tk tl: tl from: t to: nil.
-		lb := (Smalltalk at: #MKDevVisuals) label: (self numStr: v) size: 24 color: (Color r: 0.65 g: 0.7 b: 0.82) at: p x@(p y + 36). tl add: lb. (Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: t to: nil ].
-	(self niceTicks: yr first to: yr last count: cnt) do: [:v | | p tk lb gl |
-		p := map value: xr first value: v.
-		gl := MKMob line: p to: (p x + w)@p y. gl stroke: (Color r: 0.2 g: 0.24 b: 0.34). gl width: 1. tl add: gl. (Smalltalk at: #MKDevVisuals) fade: gl tl: tl from: t to: nil.
-		tk := MKMob line: p to: (p x - 10)@p y. tk stroke: (Color r: 0.7 g: 0.75 b: 0.9). tk width: 2. tl add: tk. (Smalltalk at: #MKDevVisuals) fade: tk tl: tl from: t to: nil.
-		lb := (Smalltalk at: #MKDevVisuals) label: (self numStr: v) size: 24 color: (Color r: 0.65 g: 0.7 b: 0.82) at: (p x - 16 - ((self numStr: v) size * 7))@p y. tl add: lb. (Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: t to: nil ].
+MKChartAxesVisual >> dev [
+	^ Smalltalk at: #MKDevVisuals
+]
+
+{ #category : 'private' }
+MKChartAxesVisual >> mapBlock [
+	"[:x :y | screen point]"
+	| org w h xr yr |
+	org := self origin. w := self plotSize first. h := self plotSize at: 2. xr := self xRange. yr := self yRange.
+	^ [:x :y | (org x + (((x - xr first) / (xr last - xr first)) * w)) @ (org y - (((y - yr first) / (yr last - yr first)) * h)) ]
+]
+
+{ #category : 'private' }
+MKChartAxesVisual >> axisColor [
+	^ Color r: 0.7 g: 0.75 b: 0.9
+]
+
+{ #category : 'private' }
+MKChartAxesVisual >> tickLabelColor [
+	^ Color r: 0.65 g: 0.7 b: 0.82
+]
+
+{ #category : 'private' }
+MKChartAxesVisual >> showMob: m [
+	self timeline add: m. self dev fade: m tl: self timeline from: self startTime to: nil
+]
+
+{ #category : 'operations' }
+MKChartAxesVisual >> build [
+	| map |
+	map := self mapBlock.
+	self drawAxisArrows.
+	self drawXTicks: map.
+	self drawYTicks: map.
 	^ map
+]
+
+{ #category : 'private' }
+MKChartAxesVisual >> drawAxisArrows [
+	| ax ay org w h |
+	org := self origin. w := self plotSize first. h := self plotSize at: 2.
+	ax := MKMob arrow: org to: (org x + w + 30) @ org y. ax stroke: self axisColor. ax width: 3. self showMob: ax.
+	ay := MKMob arrow: org to: org x @ (org y - h - 30). ay stroke: self axisColor. ay width: 3. self showMob: ay
+]
+
+{ #category : 'private' }
+MKChartAxesVisual >> drawXTicks: map [
+	(self showX ifTrue: [ self niceTicks: self xRange first to: self xRange last count: self tickCount ] ifFalse: [ #() ]) do: [:v | | p tk lb |
+		p := map value: v value: self yRange first.
+		tk := MKMob line: p to: p x @ (p y + 10). tk stroke: self axisColor. tk width: 2. self showMob: tk.
+		lb := self dev label: (self numStr: v) size: 24 color: self tickLabelColor at: p x @ (p y + 36). self showMob: lb ]
+]
+
+{ #category : 'private' }
+MKChartAxesVisual >> drawYTicks: map [
+	| w |
+	w := self plotSize first.
+	(self niceTicks: self yRange first to: self yRange last count: self tickCount) do: [:v | | p tk lb gl |
+		p := map value: self xRange first value: v.
+		gl := MKMob line: p to: (p x + w) @ p y. gl stroke: (Color r: 0.2 g: 0.24 b: 0.34). gl width: 1. self showMob: gl.
+		tk := MKMob line: p to: (p x - 10) @ p y. tk stroke: self axisColor. tk width: 2. self showMob: tk.
+		lb := self dev label: (self numStr: v) size: 24 color: self tickLabelColor at: (p x - 16 - ((self numStr: v) size * 7)) @ p y. self showMob: lb ]
 ]
