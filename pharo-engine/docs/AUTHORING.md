@@ -45,6 +45,9 @@ Defaults: stack at 330@900, width 360, size 30; table at 420@300, colW 440, size
 ## Round 5: git, diff, walk, venn
 Defaults: git at 130@440, dx 150, dy 130, gap 0.7; diff at 1050@380, size 28, gap 0.5; walk from 0, gap 0.6; venn start 0, gap 0.6. The diff is split into diffRows (the LCS) and drawRow:index:at:. Builders no longer name the toolkit classes directly (they use Smalltalk at:), which removed the load-time Undeclared warnings.
 
+## Round 6: gitAuto, diagram sequence
+Defaults: gitAuto at 1130@420, dx 88, dy 120, gap 0.55; diagram sequence (messages with #call, #return, #self kinds) at 60@240, width 900, height 620, start 0, gap 0.9. The defaults are the values used in the gallery, not general-purpose choices.
+
 ## Narrated scene DSL (round 2)
 `MKNarratedVideo` sits on MKScript and MKBuilder. It writes the script text (`kind|numbered|narration|fields`), builds the scenes, and renders.
 ```smalltalk
@@ -60,7 +63,7 @@ Other scenes: claim:body:says:, numberedList:items:says:. `evenTimings: wordsPer
 Verified: `scripts/fresh.sh scripts/load_repo.st examples/narrated_dsl.st` runs headless; its output is pixel-identical (psnr inf) to the hand-written examples/narrated.st. Fixtures: examples/fixtures/script.txt and words.txt (tiny, made up, no audio).
 
 ## Limits
-- Only fourteen builders (terminal, bullets, barChart, flow, tree, equation, stack, table, sequence, plot, git, diff, walk, venn) were split into small objects. The other 43 are still the mechanical verbatim bodies, with the old keyword names and only `start:` defaulted.
+- Only sixteen builders (terminal, bullets, barChart, flow, tree, equation, stack, table, sequence, plot, git, diff, walk, venn, gitAuto, diagram sequence) were split into small objects. The other 41 are still the mechanical verbatim bodies, with the old keyword names and only `start:` defaulted.
 - MKDirector (character scenes) is not wrapped by the DSL: it needs characters and word files and no verified command exists. The DSL covers narrated title, list, quote and claim scenes.
 - evenTimings was only exercised with Arabic narration. Real alignment needs a words file.
-- Not every builder has its own test: the fourteen split builders do; the others do not.
+- Not every builder has its own test: the sixteen split builders do; the others do not.

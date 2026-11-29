@@ -243,3 +243,25 @@ MKVisualTest >> testVennDefaultsAndEndTime [
 	self assert: (self mobCountOf: tl) equals: 2 * 2 + 1
 ]
 
+{ #category : 'tests' }
+MKVisualTest >> testGitAutoLayoutAndDefaults [
+	| tl pts |
+	self assert: (MKGitAutoVisual on: MKTimeline new) horizontalSpacing equals: 88.
+	tl := MKTimeline new.
+	pts := (MKGitAutoVisual on: tl) commits: { {'c1'. 'main'. #()}. {'f1'. 'feature'. #('c1')}. {'c2'. 'main'. #('c1' 'f1')} }; build.
+	self assert: (pts at: 'c1') equals: 1130 @ 420.
+	self assert: (pts at: 'f1') equals: (1130 + 88) @ 540.
+	self assert: (pts at: 'c2') equals: (1130 + 176) @ 420
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testDiagramSequenceDefaultsAndEndTime [
+	| tl end |
+	self assert: (MKDiagramSequenceVisual on: MKTimeline new) height equals: 620.
+	tl := MKTimeline new.
+	end := (MKDiagramSequenceVisual on: tl) actors: #('A' 'B'); messages: { {1. 2. 'call'. #call}. {2. 1. 'back'. #return} }; build.
+	self assert: end equals: 0.6 + (2 * 0.9) + 0.5.
+	"2 actors x 3 mobs + 2 labels + 1 activation rectangle (arrow paths are separate mobs)"
+	self assert: (self mobCountOf: tl) >= 9
+]
+

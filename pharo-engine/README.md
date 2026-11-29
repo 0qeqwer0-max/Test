@@ -2,7 +2,7 @@
 
 A Pharo 12 video engine and toolkit for technical and educational explainer videos. Scenes are built from mobjects (shapes, text, code, diagrams), animated on a timeline with Manim-style rate functions, and rendered to mp4 through Cairo, Pango and an ffmpeg-side native library. No mouth or face animation, by design.
 
-Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 50 SUnit tests pass.
+Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 52 SUnit tests pass.
 
 > Everything in the Usage section below was run in this repo unless it says **untested**.
 
@@ -129,7 +129,7 @@ mk-repo/
     MK-Toolkit-Code/      MKCodeTour: pace-tuned code explanation (selection, diff, magic move)
     MK-Toolkit-Widgets/   Widgets (flex, grid, number line), transitions, math visuals (equations, matrices, probability trees), sheets
     MK-Layout/            Layout strategy objects: flex, grid, tree, rank, force
-    MK-Visuals/           MKVisual and 57 fluent builders (MKTerminalVisual ...; terminal, bullets, barChart, flow, tree, equation, stack, table, sequence, plot, git, diff, walk, venn are small objects with defaults), one per toolkit visual
+    MK-Visuals/           MKVisual and 57 fluent builders (MKTerminalVisual ...; terminal, bullets, barChart, flow, tree, equation, stack, table, sequence, plot, git, diff, walk, venn, gitAuto, diagram sequence are small objects with defaults), one per toolkit visual
     MK-Tests/             SUnit tests (rates, pace, layouts, diff, smoke)
   gallery/
     mk_gallery.st      the gallery: 55 sections that exercise every toolkit family

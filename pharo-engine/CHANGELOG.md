@@ -1,5 +1,9 @@
 # Changelog
 
+## Authoring round 6
+- MKGitAutoVisual (computeLayout, drawLaneLabels, drawCommit:index:) and MKDiagramSequenceVisual (drawActor:index:, drawMessage:index:at:, openOrCloseActivation:kind:y:at:) rewritten as small objects. Defaults: gitAuto at 1130@420, dx 88, dy 120, gap 0.55; diagram sequence at 60@240, width 900, height 620, gap 0.9.
+- Re-ran the full regression of the round 5 code: 55/55 DONE, 20 sections pixel-identical.
+
 ## Authoring round 5
 - MKGitVisual, MKDiffVisual, MKWalkVisual, MKVennVisual rewritten as small objects with defaults and aliases (git: position/horizontalSpacing/verticalSpacing/stagger; diff: position/fontSize/stagger; walk: startTime/stagger; venn: stagger). Not split: MKGitAutoVisual.
 - Fixed the "Undeclared variable" load warnings: MK-Visuals builders and MKNarratedVideo no longer name MKDevVisuals, MKDiagrams, MKCharts, MKMathVisuals, MKSheets, MKTransitions, MKWidgets or MKNRenderTool directly. They look the class up at run time with Smalltalk at:. A fresh load now prints 0 Undeclared warnings (it printed 227).

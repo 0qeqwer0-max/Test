@@ -16,7 +16,7 @@ Script/gallery -> MKTimeline (animations over MKMob trees) -> MKNScene/MKNCanvas
 - **MK-Props** (19 classes): Prop classes for scenes (MKProp subclasses).
 - **MK-Render** (10 classes): Render pipeline: canvas, scene, render tool, encoder, mux and QA probes.
 - **MK-Script** (12 classes): Script, builder, text, scene classes and the Arabic video scene collection.
-- **Builders**: terminal, bullets, barChart, flow, tree, equation, stack, table, sequence, plot, git, diff, walk and venn are hand-written small objects (docs/AUTHORING.md); the other builders in MK-Visuals are mechanical bodies.
+- **Builders**: terminal, bullets, barChart, flow, tree, equation, stack, table, sequence, plot, git, diff, walk, venn, gitAuto and diagram sequence are hand-written small objects (docs/AUTHORING.md); the other builders in MK-Visuals are mechanical bodies.
 - **MK-Tech** (3 classes): Technical visuals: dev visuals (terminal, trees, stacks, git, diff), diagrams (flowchart, sequence), charts.
 - **MK-Toolkit-Base** (1 classes): MKToolkit: abstract base with the shared helpers of the class-side toolkits.
 - **MK-Toolkit-Code** (1 classes): MKCodeTour: pace-tuned code explanation (selection, diff, magic move).

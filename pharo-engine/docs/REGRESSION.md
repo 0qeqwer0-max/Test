@@ -2,6 +2,8 @@
 
 Repo loaded into a fresh Pharo 12 image copy, one section at a time, 1920x1080, 20 fps. Sections 1-54 and 99: 55 of 55 DONE.
 
+Round 6: the round 5 code was re-run in full: 55/55 DONE, 0 ERR (all 55 from one run after the regex fix), 20 sections pixel-identical (6, 9, 26, 34, 35, 36, 37, 38, 39, 40, 41, 43, 44, 45, 46, 47, 49, 51, 52, 99). After that, GitAuto and DiagramSequence were split and checked with 52 tests plus section 40 (uses both) pixel-identical; the full 55 run was not repeated after this last change.
+
 Round 5: 55/55 DONE in fresh images, 50 tests pass, 0 Undeclared warnings at load. The first full run had 2 errors (sections 52 and 53: the Undeclared fix also rewrote three symbol literals such as #MKWidgets in MKFormulaBarVisual, MKMatVecVisual, MKRangeBoxVisual); fixed, and only 52 and 53 were re-rendered (DONE) after the fix, the other 53 sections come from the first run. Pixel-identical (psnr inf) to renders from before round 5 or earlier: sections 6, 9, 26, 34, 35, 36, 37, 38, 39, 40, 41, 43, 44, 45, 46, 47, 49, 51, 52, 99. Sections 29-32 differ on purpose (round 3 caption, 31-34 dB). git, diff, walk and venn are used in sections 37, 39 and 52 (identical).
 
 Round 4: 55/55 DONE in a fresh image, 46 tests pass; sections 35 (stack), 36 and 40 (sequence), 41 (table), 43 and 47 (plot) pixel-identical (psnr inf) to renders made with the code from before the change. Sections not using these builders were not pixel-compared in round 4 (they only have to render: DONE).
