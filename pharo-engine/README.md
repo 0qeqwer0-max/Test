@@ -2,7 +2,7 @@
 
 A Pharo 12 video engine and toolkit for technical and educational explainer videos. Scenes are built from mobjects (shapes, text, code, diagrams), animated on a timeline with Manim-style rate functions, and rendered to mp4 through Cairo, Pango and an ffmpeg-side native library. No mouth or face animation, by design.
 
-Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 42 SUnit tests pass.
+Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 46 SUnit tests pass.
 
 > Everything in the Usage section below was run in this repo unless it says **untested**.
 
@@ -129,7 +129,7 @@ mk-repo/
     MK-Toolkit-Code/      MKCodeTour: pace-tuned code explanation (selection, diff, magic move)
     MK-Toolkit-Widgets/   Widgets (flex, grid, number line), transitions, math visuals (equations, matrices, probability trees), sheets
     MK-Layout/            Layout strategy objects: flex, grid, tree, rank, force
-    MK-Visuals/           MKVisual and 57 fluent builders (MKTerminalVisual ...; terminal, bullets, barChart, flow, tree, equation are small objects with defaults), one per toolkit visual
+    MK-Visuals/           MKVisual and 57 fluent builders (MKTerminalVisual ...; terminal, bullets, barChart, flow, tree, equation, stack, table, sequence, plot are small objects with defaults), one per toolkit visual
     MK-Tests/             SUnit tests (rates, pace, layouts, diff, smoke)
   gallery/
     mk_gallery.st      the gallery: 55 sections that exercise every toolkit family
@@ -155,6 +155,7 @@ mk-repo/
     tsql/                original.sql, corrected.sql, check_output.txt, verification_log.txt (SQL Server 2019 run)
     fixtures/            script.txt and words.txt (made-up narration fixtures)
     hello.png            frame of examples/hello.st
+    TECH_VERIFY.md       how SQL Server 2019 was run once in a chroot to check the T-SQL video (as reported, not a tested script)
     AUTHORING.md         authoring guide for the builder objects
     authoring.png        frame of examples/authoring.st
   contrib/MKCharC.st   C character backend source, unverified, not in the baseline

@@ -1,5 +1,9 @@
 # Changelog
 
+## Authoring round 4
+- MKStackVisual, MKTableVisual, MKSequenceVisual, MKPlotVisual rewritten as small objects with defaults and alias setters (stack: position/fontSize; table: position/columnWidth/fontSize/stagger; sequence: position/stagger; plot: function/range/duration). MKDiagramSequenceVisual (with #call/#self/#return kinds) is not split.
+- docs/TECH_VERIFY.md: how a verifier ran SQL Server 2019 in an unprivileged chroot, as reported, run once, not a tested script.
+
 ## Authoring round 3
 - MKFlowVisual, MKTreeVisual, MKEquationVisual rewritten as small objects with defaults and alias setters (flow: position/fontSize/stagger, tree: position/horizontalSpacing/verticalSpacing/stagger, equation: position/fontSize/stagger).
 - General toolkit fixes found while making the T-SQL video: flow edge labels that would overlap move sideways until clear (MKFlowVisual); the code tour caption is at least 34 px (MKCodeTour). Gallery sections 29-32 (code tour with small text) and the state-machine flows (39, 45) change slightly on purpose.

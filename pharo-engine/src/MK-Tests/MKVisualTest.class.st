@@ -137,3 +137,64 @@ MKVisualTest >> testEquationDefaultsAndMatchesClassSide [
 	self assert: a equals: b.
 	self assert: b size equals: 5
 ]
+
+{ #category : 'tests' }
+MKVisualTest >> mobCountOf: aTimeline [
+	^ (aTimeline instVarNamed: #mobs) size
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testStackDefaultsAndMatchesClassSide [
+	| ta tb |
+	self assert: (MKStackVisual on: MKTimeline new) position equals: 330 @ 900.
+	self assert: (MKStackVisual on: MKTimeline new) width equals: 360.
+	ta := MKTimeline new. tb := MKTimeline new.
+	MKDevVisuals stack: ta frames: #('a' 'b' 'c') at: 330 @ 900 width: 360 size: 30 push: #(0.5 1 1.5) pop: { nil. 3. nil }.
+	(MKStackVisual on: tb) frames: #('a' 'b' 'c'); push: #(0.5 1 1.5); pop: { nil. 3. nil }; build.
+	self assert: (self mobCountOf: tb) equals: 6.
+	self assert: (self mobCountOf: ta) equals: (self mobCountOf: tb)
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testTableDefaultsAliasesAndEndTime [
+	| rows ta tb ea eb v |
+	v := (MKTableVisual on: MKTimeline new) columnWidth: 100; fontSize: 20; stagger: 0.1; position: 1 @ 2.
+	self assert: v columnWidth equals: 100.
+	self assert: v fontSize equals: 20.
+	self assert: v stepSeconds equals: 0.1.
+	self assert: v position equals: 1 @ 2.
+	rows := #(#('x' 'y') #('1' '2') #('2' '4')).
+	ta := MKTimeline new. tb := MKTimeline new.
+	ea := MKDiagrams table: ta rows: rows at: 420 @ 300 colW: 440 size: 34 start: 0 gap: 0.5 highlight: { {1. 2} }.
+	eb := (MKTableVisual on: tb) rows: rows; highlight: { {1. 2} }; build.
+	self assert: eb equals: ea.
+	self assert: (self mobCountOf: tb) equals: (self mobCountOf: ta).
+	self assert: (self mobCountOf: tb) equals: 10
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testSequenceDefaultsAndMatchesClassSide [
+	| ta tb ea eb msgs |
+	self assert: (MKSequenceVisual on: MKTimeline new) height equals: 640.
+	msgs := { {1. 2. 'GET'}. {2. 1. 'OK'} }.
+	ta := MKTimeline new. tb := MKTimeline new.
+	ea := MKDevVisuals sequence: ta actors: #('A' 'B') messages: msgs at: 60 @ 230 width: 1100 height: 640 start: 0 gap: 1.
+	eb := (MKSequenceVisual on: tb) actors: #('A' 'B'); messages: msgs; build.
+	self assert: eb equals: ea.
+	self assert: (self mobCountOf: tb) equals: (self mobCountOf: ta).
+	self assert: (self mobCountOf: tb) equals: 12
+]
+
+{ #category : 'tests' }
+MKVisualTest >> testPlotDefaultsAndMatchesClassSide [
+	| ta tb ma mb map |
+	self assert: (MKPlotVisual on: MKTimeline new) duration equals: 2.
+	map := [:x :y | x @ y ].
+	ta := MKTimeline new. tb := MKTimeline new.
+	ma := MKCharts plot: ta map: map fn: [:x | x sin ] x: #(0 6.3) color: Color white start: 0 dur: 2.
+	mb := (MKPlotVisual on: tb) map: map; function: [:x | x sin ]; build.
+	self assert: (self mobCountOf: tb) equals: 1.
+	self assert: ma class equals: mb class.
+	self assert: tb endTime equals: ta endTime
+]
+
