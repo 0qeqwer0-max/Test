@@ -2,7 +2,7 @@
 
 A Pharo 12 video engine and toolkit for technical and educational explainer videos. Scenes are built from mobjects (shapes, text, code, diagrams), animated on a timeline with Manim-style rate functions, and rendered to mp4 through Cairo, Pango and an ffmpeg-side native library. No mouth or face animation, by design.
 
-Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 32 SUnit tests pass.
+Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 38 SUnit tests pass.
 
 > Everything in the Usage section below was run in this repo unless it says **untested**.
 
@@ -67,6 +67,12 @@ scripts/fresh.sh scripts/load_repo.st examples/authoring.st      # out/authoring
 ```
 Old calls such as `MKDevVisuals terminal: tl lines: ...` still work. Full guide: docs/AUTHORING.md.
 
+### 3c. Narrated scene DSL
+```
+scripts/fresh.sh scripts/load_repo.st examples/narrated_dsl.st   # out/narrated_dsl.mp4, 3 scenes, uses examples/fixtures
+```
+`MKNarratedVideo new title:sub:says:; list:items:says:; quote:source:says:; wordTimings:; total:; renderTo:fps:` (see docs/AUTHORING.md). Character scenes (MKDirector) are not covered.
+
 ### 4. Rate functions and layouts as objects
 ```
 scripts/fresh.sh scripts/load_repo.st examples/rates_layouts.st
@@ -123,7 +129,7 @@ mk-repo/
     MK-Toolkit-Code/      MKCodeTour: pace-tuned code explanation (selection, diff, magic move)
     MK-Toolkit-Widgets/   Widgets (flex, grid, number line), transitions, math visuals (equations, matrices, probability trees), sheets
     MK-Layout/            Layout strategy objects: flex, grid, tree, rank, force
-    MK-Visuals/           MKVisual and 57 fluent builders (MKTerminalVisual ...), one per toolkit visual
+    MK-Visuals/           MKVisual and 57 fluent builders (MKTerminalVisual ...; terminal, bullets, barChart are small objects with defaults), one per toolkit visual
     MK-Tests/             SUnit tests (rates, pace, layouts, diff, smoke)
   gallery/
     mk_gallery.st      the gallery: 55 sections that exercise every toolkit family
@@ -144,6 +150,8 @@ mk-repo/
     INVENTORY.md         pre-refactor inventory of tools, sources read/not read, limits
     REGRESSION.md        last regression result and pixel comparison
     regression_sheet.png one mid-frame per gallery section
+    narrated.st / narrated_dsl.st   narrated scene decks (plain MKBuilder, and the DSL)
+    fixtures/            script.txt and words.txt (made-up narration fixtures)
     hello.png            frame of examples/hello.st
     AUTHORING.md         authoring guide for the builder objects
     authoring.png        frame of examples/authoring.st
@@ -165,7 +173,7 @@ mk-repo/
 - **MK-Render** (10 classes): Render pipeline: canvas, scene, render tool, encoder, mux and QA probes.
 - **MK-Script** (12 classes): Script, builder, text, scene classes and the Arabic video scene collection.
 - **MK-Tech** (3 classes): Technical visuals: dev visuals (terminal, trees, stacks, git, diff), diagrams (flowchart, sequence), charts.
-- **MK-Tests** (6 classes): SUnit tests.
+- **MK-Tests** (8 classes): SUnit tests.
 - **MK-Toolkit-Base** (1 classes): MKToolkit: abstract base with shared helpers for the class-side toolkits.
 - **MK-Toolkit-Code** (1 classes): MKCodeTour: pace-tuned code explanation (selection, diff, magic move).
 - **MK-Toolkit-Widgets** (4 classes): Widgets (flex, grid, number line), transitions, math visuals (equations, matrices, probability trees), sheets.

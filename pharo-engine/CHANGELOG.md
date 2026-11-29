@@ -1,5 +1,10 @@
 # Changelog
 
+## Authoring round 2
+- MKNarratedVideo scene DSL (MK-Script) with examples/narrated.st, examples/narrated_dsl.st and fixtures in examples/fixtures; the DSL output is pixel-identical to the plain MKBuilder example.
+- MKTerminalVisual, MKBulletsVisual, MKBarChartVisual rewritten as small objects with defaults and alias setters.
+- 9 new tests (38 total). MKDirector not wrapped; the other 54 builders unchanged.
+
 ## Authoring round 1
 - New package MK-Visuals: abstract MKVisual (fluent builder: on:, setters, build, copyWith:, forwarding to the home toolkit) and 57 generated builders (MKTerminalVisual, MKTreeVisual, MKFlowVisual, MKBarChartVisual, MKEquationVisual, MKSheetVisual ...). The seven toolkit classes keep their old class-side calls, which now delegate to the builders.
 - docs/AUTHORING.md, examples/authoring.st, 6 new tests (32 total). scripts/gen_builders.py is the one-off generator.

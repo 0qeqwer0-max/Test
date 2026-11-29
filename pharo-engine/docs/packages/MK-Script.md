@@ -8,7 +8,8 @@ Script, builder, text, scene classes and the Arabic video scene collection.
 | `MKAlign` | `Object` | Aligns script words to recognised words and spreads times over scenes. |
 | `MKBackdrop` | `Object` | Paints the background and the caption pill for narrated scenes. |
 | `MKBuilder` | `Object` | Builds MKScene objects from script text and word timings. |
-| `MKClaimScene` | `MKScene` | Narrated claim scene. |
+| `MKClaimScene` | `MKNarratedVideo` | `Object` | Scene DSL over MKScript/MKBuilder for narrated decks (title, claim, list, numberedList, quote). Tested with Arabic narration. |
+| `MKScene` | Narrated claim scene. |
 | `MKListScene` | `MKScene` | Narrated list scene. |
 | `MKQuoteScene` | `MKScene` | Narrated quote scene. |
 | `MKScene` | `Object` | Abstract narrated scene. Subclasses paint their body in paintBody:nc:t:. |

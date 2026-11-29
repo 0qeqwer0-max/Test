@@ -29,9 +29,29 @@ end := (MKTerminalVisual on: tl)
 
 Parameter names are the old keywords; see docs/packages/MK-Visuals.md and each class comment (the original method comments were kept).
 
-## Limits of round 1
-- The builders were generated mechanically: the body of each old method was moved verbatim into its builder. The surface is fluent, the inside is still one long method per visual. Splitting those bodies into small objects is later work.
-- Parameter names are the old keywords, not always descriptive (`gap:` is seconds between steps).
-- Only `start:` has a default.
-- Tested: builder versus class-side call give the same result for a terminal; the gallery renders unchanged. Not every builder has its own test.
-- Not done yet: a scene DSL on top of MKScript/MKDirector.
+## Rewritten builders (round 2)
+MKTerminalVisual, MKBulletsVisual and MKBarChartVisual are real objects now: named accessors, defaults, alias setters and small private methods (addWindow, typeCommand:at:, addBar:index: ...). Numeric logic is unchanged.
+- terminal: position 40@40, fontSize 36, start 0, typingSpeed 24, lineGap 0.5. Aliases: position:, fontSize:, typingSpeed:, lineGap:.
+- bullets: position 40@40, width 700, size 42, gap 0.8, start 0.
+- barChart: origin 100@800, size #(600 300), start 0. Alias: origin:.
+Each has a test for defaults and for equality of timeline length with the old class-side call.
+
+## Narrated scene DSL (round 2)
+`MKNarratedVideo` sits on MKScript and MKBuilder. It writes the script text (`kind|numbered|narration|fields`), builds the scenes, and renders.
+```smalltalk
+MKNarratedVideo new
+	title: 'العلم نور' sub: '...' says: 'narration text';
+	list: 'ثلاث خطوات' items: #('a' 'b' 'c') says: '...';
+	quote: '...' source: '...' says: '...';
+	wordTimings: 'examples/fixtures/words.txt';   "start|end|word per line"
+	total: 12.0;
+	renderTo: 'out/narrated_dsl.mp4' fps: 10
+```
+Other scenes: claim:body:says:, numberedList:items:says:. `evenTimings: wordsPerSecond` makes an estimated timing when no words file exists (not a real alignment).
+Verified: `scripts/fresh.sh scripts/load_repo.st examples/narrated_dsl.st` runs headless; its output is pixel-identical (psnr inf) to the hand-written examples/narrated.st. Fixtures: examples/fixtures/script.txt and words.txt (tiny, made up, no audio).
+
+## Limits
+- Only the three builders above were split into small objects. The other 54 are still the mechanical verbatim bodies, with the old keyword names and only `start:` defaulted.
+- MKDirector (character scenes) is not wrapped by the DSL: it needs characters and word files and no verified command exists. The DSL covers narrated title, list, quote and claim scenes.
+- evenTimings was only exercised with Arabic narration. Real alignment needs a words file.
+- Not every builder has its own test: terminal, bullets and barChart do.
