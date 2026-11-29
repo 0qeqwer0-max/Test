@@ -18,3 +18,6 @@
 
 ## Not included
 - Videos, VM/image, audio, and mascot/mascot.json (third-party asset from the hyperframes repo: registry/blocks/lottie-character-walk/assets/mascot.json; fetch it yourself and check its license).
+
+## Mascot trial (scene 1)
+- `mk_job.st` option `mascot` draws the Lottie character on a light card (bottom left, clipped to the card, scale 0.5) because the character is a dark navy silhouette and vanishes on the dark backdrop. The character itself is unmodified.
