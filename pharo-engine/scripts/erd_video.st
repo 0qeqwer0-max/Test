@@ -29,5 +29,5 @@ Stdio stdout nextPutAll: spec describe; nextPut: Character lf; flush.
 only
 	ifTrue: [ Stdio stdout nextPutAll: 'SPEC-ONLY'; nextPut: Character lf; flush ]
 	ifFalse: [ spec outputPath: out. spec render. Stdio stdout nextPutAll: 'DONE ', out; nextPut: Character lf; flush ] ] on: Error do: [:e |
-		Stdio stdout nextPutAll: 'ERR ', e messageText printString; nextPut: Character lf; nextPutAll: (e signalerContext shortStack first: 1200); nextPut: Character lf; flush ].
+		Stdio stdout nextPutAll: 'ERR ', e messageText printString; nextPut: Character lf; nextPutAll: ((e signalerContext shortStack) first: ((e signalerContext shortStack) size min: 1200)); nextPut: Character lf; flush ].
 Smalltalk snapshot: false andQuit: true.

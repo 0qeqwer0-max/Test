@@ -76,9 +76,34 @@ Everything not given is filled from the model: caption, heading, durations, node
 
 ## What this does not automate yet (limits)
 
-- **Only ER scenes have templates.** The T-SQL review video's scenes (code tour, flow diagram, code diff, terminal, summary table) use `MKCodeTour`, `MKDiagrams` and the other builders directly; they have no `MKSceneTemplate` subclasses, so `examples/tsql_review.st` still needs its own 149 lines. The mechanism is general (one subclass per kind), the templates are not written.
+- **(Superseded by round 8c for the scene kinds listed below.) ER-only templates in 8b.** The T-SQL review video's scenes (code tour, flow diagram, code diff, terminal, summary table) use `MKCodeTour`, `MKDiagrams` and the other builders directly; they have no `MKSceneTemplate` subclasses, so `examples/tsql_review.st` still needs its own 149 lines. The mechanism is general (one subclass per kind), the templates are not written.
 - **A spec needs a model.** `MKVideoSpec` carries an `MKErdModel`, so it describes ER-diagram videos. Videos that are not about a model (a code tour of a SQL file, a chart) need a scene kind that reads its own parameters, not a model.
 - **The spec round trip keeps the data, not the key order** inside scene dictionaries (JSON objects come back unordered). `describe` and the render do not depend on that order.
 - **`MKSqlSchemaImporter` is a small scanner, not a SQL parser.** It understands `CREATE TABLE` with columns, inline or table-level primary keys, inline / table-level / `CONSTRAINT` foreign keys, and computed columns; it skips `ALTER`, `INSERT`, `CHECK`, `UNIQUE`, indexes, `GO` and `USE`, and lists references to tables it never saw in `warnings`. Nested types, schemas beyond a `dbo.` prefix and quoted identifiers beyond `[ ]` / `"` / backtick are not handled.
 - **Timing is a rule, not a judgement.** `MKAutoTiming` gives 14 characters per second plus 1.2 s for a caption (at least 2.5 s) and 6 s spread over the shapes (clamped 0.08..0.3 s). A scene can always override it with a `seconds` key.
 - **Positions still come from the layout layer** (`MKGraphvizLayout` / `MKNativeLayout`), and a positions file wins over the auto layout. The Roassal editor window is still untested (no display on this machine).
+
+## Round 8c: the T-SQL review as a spec
+
+`examples/tsql_review.st` (Smalltalk, 148 lines, 13,838 characters, 13 scenes) and `examples/tsql/tsql_review_spec.json` (51 lines, 8,306 characters, the same 13 scenes) produce the same kind of video. The spec is rendered by the shared `scripts/spec_video.st` (14 lines, written once for every spec).
+
+| in the script | Smalltalk | spec |
+| --- | --- | --- |
+| lines | 148 | 51 (-66%) |
+| characters | 13,838 | 8,306 (-40%) |
+| `MKTimeline new` | 11 | 0 |
+| `sceneSeconds:` typed | 6 | 0 for scenes that follow their content; 6 typed `seconds` where the user wants a fixed length |
+| local helper blocks (`ar`, `lt`, `titleOn`, `diffScene`, `ln`, `rng`, `readLines`) | 7 | 0 |
+| class look-ups, repo preamble, error wrapper, render call | 4 + 1 + 1 + 1 | 0 |
+| line-number arithmetic (`ln value:`, `rng value:`) | 27 | 0 (lines are chosen by text or `{block}`) |
+
+What is left in the spec is content: the Arabic sentences, the code, the error messages, the table cells, the positions of the few free texts and the hold times. That is why the characters fall less than the lines.
+
+Rendered once: 213.1 s, 13 scenes, 1920x1080, 20 fps (`out/tsql_review_spec.mp4`, not in the zip). Checked by eye on 9 frames. It is NOT pixel-identical to the Smalltalk version: the heading, the captions and a few text positions use template defaults (heading size 52 at y 90, caption size 40 at y 920 unless `captionY` is given, centred title), and values panels show fixed text. I did not render the Smalltalk version again to compare frame by frame.
+
+### Limits of 8c
+- codeTour `values` take fixed text; the Smalltalk version computed `LEN = 11` with a block.
+- Scene length of a codeTour is the built length plus 1 s, as in the script; describe builds the tour to know it.
+- Scenes not covered by a kind (any builder other than codeTour, diff, flow, table, terminal, title, outro, ER kinds) still need Smalltalk. There are about 50 other builders; each needs a small template class.
+- No transitions between scenes and no audio kind in the spec.
+- Spec errors (a missing text, a wrong key) are reported by the first scene that hits them, with the text or key in the message; there is no schema check of the whole file up front.

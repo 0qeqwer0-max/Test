@@ -14,7 +14,8 @@ Class {
 		'width',
 		'height',
 		'fps',
-		'scenes'
+		'scenes',
+		'sourceDir'
 	],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
@@ -48,7 +49,7 @@ MKVideoSpec >> initSpec [
 	sc := OrderedCollection new.
 	sc add: (OrderedDictionary new at: 'kind' put: 'title'; yourself).
 	sc add: (OrderedDictionary new at: 'kind' put: 'erdBuildUp'; yourself).
-	scenes := sc
+	scenes := sc. sourceDir := ''
 ]
 
 { #category : 'accessing' }
@@ -189,13 +190,14 @@ MKVideoSpec >> render [
 	| tls |
 	tls := self timelines.
 	Stdio stdout nextPutAll: self describe; nextPut: Character lf; flush.
-	MKNRenderTool new render: tls asArray w: width h: height fps: fps to: outPath.
+	MKNRenderTool new render: tls asArray w: width h: height fps: fps to: (self resolvePath: outPath).
 	^ outPath
 ]
 
 { #category : 'json' }
 MKVideoSpec >> asDictionary [
-	^ OrderedDictionary new
+	| d |
+	d := OrderedDictionary new
 		at: 'format' put: 'mk-video-spec'; at: 'version' put: 1;
 		at: 'title' put: title;
 		at: 'layout' put: layout asString;
@@ -203,9 +205,10 @@ MKVideoSpec >> asDictionary [
 		at: 'pinned' put: pinnedPath;
 		at: 'output' put: outPath;
 		at: 'width' put: width; at: 'height' put: height; at: 'fps' put: fps;
-		at: 'model' put: model asDictionary;
-		at: 'scenes' put: scenes asArray;
-		yourself
+		yourself.
+	model ifNotNil: [ d at: 'model' put: model asDictionary ].
+	d at: 'scenes' put: scenes asArray.
+	^ d
 ]
 
 { #category : 'json' }
@@ -232,12 +235,53 @@ MKVideoSpec class >> fromDictionary: d [
 	s basePositionsPath: (d at: 'positions' ifAbsent: [ 'erd_positions.json' ]).
 	s pinnedPositionsPath: (d at: 'pinned' ifAbsent: [ 'erd_positions_pinned.json' ]).
 	s outputPath: (d at: 'output' ifAbsent: [ 'erd_video.mp4' ]).
-	s model: (MKErdModel fromDictionary: (d at: 'model' ifAbsent: [ self error: 'mk-video-spec has no model' ])).
+	(d at: 'model' ifAbsent: [ nil ]) ifNotNil: [:md | s model: (MKErdModel fromDictionary: md) ].
+	s width: (d at: 'width' ifAbsent: [ 1920 ]); height: (d at: 'height' ifAbsent: [ 1080 ]); fps: (d at: 'fps' ifAbsent: [ 20 ]).
 	s scenes: (d at: 'scenes' ifAbsent: [ #() ]).
 	^ s
 ]
 
 { #category : 'json' }
 MKVideoSpec class >> readFrom: aPath [
-	^ self fromDictionary: (STON fromString: aPath asFileReference contents)
+	| s |
+	s := self fromDictionary: (STON fromString: aPath asFileReference contents).
+	s sourceDir: aPath asFileReference parent fullName.
+	^ s
+]
+
+{ #category : 'files' }
+MKVideoSpec >> sourceDir [
+	^ sourceDir
+]
+
+{ #category : 'files' }
+MKVideoSpec >> sourceDir: aString [
+	sourceDir := aString
+]
+
+{ #category : 'files' }
+MKVideoSpec >> resolvePath: aString [
+	"a relative path in the spec is relative to the folder of the spec file; an absolute one stays"
+	^ (aString beginsWith: '/') | sourceDir isEmpty ifTrue: [ aString ] ifFalse: [ (sourceDir asFileReference resolve: aString) fullName ]
+]
+
+{ #category : 'instance creation' }
+MKVideoSpec class >> forScenes: aCollection [
+	"a video with no model: only the scenes that need none (title, outro, codeTour, diff, flow, table, terminal)"
+	^ self new scenes: aCollection; yourself
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> width: n [
+	width := n
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> height: n [
+	height := n
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> fps: n [
+	fps := n
 ]

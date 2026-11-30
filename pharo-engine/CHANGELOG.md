@@ -1,5 +1,13 @@
 # Changelog
 
+## Authoring round 8c: spec-driven scenes without a model
+- Five new scene kinds in MK-Pipeline, all read from a spec file and needing no ER model: codeTour (MKCodeTourTemplate: code from a file or inline, cut with from/until; steps with lines, say, hold, marks, note, values; squiggles; error panels; lines chosen by number, {block}, {find} or {from, toEnd}), diff (MKCodeDiffTemplate), flow (MKFlowSceneTemplate), table (MKTableSceneTemplate), terminal (MKTerminalSceneTemplate). title and outro now work without a model. Common parts on every generic scene: heading, texts (text, size, colour name, position, start), caption.
+- Arabic text is detected and drawn with MKMob arText: automatically (no per-script helper).
+- MKVideoSpec: model is optional (`forScenes:`), width/height/fps are read from and written to the file, relative paths (source files, output) resolve against the spec file's folder (`resolvePath:`).
+- `scripts/spec_video.st`: renders any spec (MK_SPEC, MK_OUT, MK_SPEC_ONLY=1).
+- `examples/tsql/tsql_review_spec.json`: the T-SQL review video as a spec, 13 scenes, 213.1 s (same scene list as examples/tsql_review.st). 51 lines against 148 lines of Smalltalk; numbers and limits in docs/AUTHORING_COST.md.
+- 7 new tests (MKPipelineTest): 95 tests pass. No engine code changed in 8c (only MK-Pipeline), so the 8b gallery regression (55/55 DONE, pixel identical to round 7) still describes the engine.
+
 ## Authoring round 8b: repetition measured, spec -> video
 - `scripts/measure_repetition.py` counts the authoring boilerplate over every video script outside `src/` (examples/*.st, examples/erd/*.st, gallery/mk_gallery.st): 20 timelines, 15 typed scene lengths, 134 `tl add:`, 66 title/caption helper calls, 198 literal coordinates, 482 typed timing numbers, 72 run-time class look-ups, 13 repo preambles, 10 error wrappers, 9 render calls, over 1039 lines in 10 scripts. Numbers and per-script breakdown in docs/AUTHORING_COST.md.
 - New package **MK-Pipeline** (13 classes): MKErdModel (ER model as an object: entities, attribute kinds, relationships, captions, summary), MKSqlSchemaImporter (`MKErdModel fromSql:`: tables, primary keys, computed columns, foreign keys, link tables with M/N cardinalities, warnings), MKAutoTiming (scene lengths and gaps from content), MKSceneTemplate plus the scene kinds title / erdBuildUp / erdHighlight / erdMove / erdPinned / outro, MKVideoSpec (a whole video as JSON, format mk-video-spec v1: writeTo:, readFrom:, describe, timelines, render) and MKJsonSafe.

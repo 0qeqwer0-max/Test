@@ -225,3 +225,88 @@ MKPipelineTest >> testPinnedLinesComeFromTheFile [
 	self assert: (lines anySatisfy: [:l | l includesSubstring: 'pinned": true' ]).
 	self assert: (lines anySatisfy: [:l | l includesSubstring: 'more nodes' ])
 ]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> sqlLines [
+	^ #('create table a(' 'x int primary key' ');' '' 'create table b(' 'y int' ');' '' '-- end' 'select 1')
+]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> genericSpec [
+	^ MKVideoSpec forScenes: {
+		OrderedDictionary new at: 'kind' put: 'title'; at: 'text' put: 'T'; yourself.
+		OrderedDictionary new at: 'kind' put: 'diff'; at: 'old' put: #('a'); at: 'new' put: #('b'); at: 'heading' put: 'Diff'; yourself.
+		OrderedDictionary new at: 'kind' put: 'table'; at: 'rows' put: #(#('h' 'k') #(1 2)); yourself.
+		OrderedDictionary new at: 'kind' put: 'flow'; at: 'flows' put: { OrderedDictionary new at: 'nodes' put: #(#('a' 'A' 'box') #('b' 'B' 'box')); at: 'edges' put: #(#('a' 'b' 'x')); yourself }; yourself.
+		OrderedDictionary new at: 'kind' put: 'terminal'; at: 'code' put: #('$ ls' 'ok'); yourself.
+		OrderedDictionary new at: 'kind' put: 'codeTour'; at: 'code' put: self sqlLines; at: 'steps' put: { OrderedDictionary new at: 'lines' put: (OrderedDictionary new at: 'block' put: 'b'; yourself); at: 'say' put: 'say'; at: 'hold' put: 1; yourself }; yourself.
+		OrderedDictionary new at: 'kind' put: 'outro'; yourself }
+]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> testGenericScenesBuildWithoutModel [
+	| spec tls |
+	spec := self genericSpec.
+	self assert: spec model isNil.
+	tls := spec timelines.
+	self assert: tls size equals: 7.
+	tls do: [:t | self assert: t seconds > 0 ].
+	self assert: (spec describe includesSubstring: '7 scenes')
+]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> testKindsAreRegistered [
+	#(#codeTour #diff #flow #table #terminal #title #outro) do: [:k | self assert: (MKSceneTemplate forKind: k) notNil ]
+]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> testSelectionByBlockFindAndFrom [
+	| t lines |
+	t := (self genericSpec templateFor: (self genericSpec scenes at: 6)).
+	lines := self sqlLines.
+	self assert: (t selection: (OrderedDictionary new at: 'block' put: 'b'; yourself) in: lines) equals: #(5 6 7).
+	self assert: (t selection: (OrderedDictionary new at: 'find' put: 'y int'; yourself) in: lines) equals: #(6).
+	self assert: (t selection: (OrderedDictionary new at: 'from' put: 'select'; at: 'toEnd' put: true; yourself) in: lines) equals: #(10).
+	self assert: (t selection: #(1 3) in: lines) equals: #(1 3).
+	self should: [ t lineRef: 'nothing like this' in: lines ] raise: Error
+]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> testSourceCutDropsTrailingBlankLines [
+	| spec d t |
+	spec := MKVideoSpec forScenes: #().
+	t := MKCodeTourTemplate spec: spec scene: (OrderedDictionary new at: 'code' put: self sqlLines; at: 'from' put: 'create table a'; at: 'until' put: 'create table b'; yourself).
+	self assert: t sourceLines equals: #('create table a(' 'x int primary key' ');')
+]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> testArabicTextIsDetected [
+	| t |
+	t := MKTitleTemplate spec: (MKVideoSpec forScenes: #()) scene: Dictionary new.
+	self assert: (t hasArabic: 'خطأ').
+	self deny: (t hasArabic: 'error')
+]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> testUnknownColourIsAnError [
+	| t |
+	t := MKTitleTemplate spec: (MKVideoSpec forScenes: #()) scene: Dictionary new.
+	self should: [ t colorNamed: 'mauve' ] raise: Error.
+	self assert: (t colorNamed: #(1 0 0)) equals: (Color r: 1 g: 0 b: 0)
+]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> testModelFreeSpecRoundTripKeepsSizeAndPaths [
+	| dir spec back |
+	dir := self tempDir.
+	spec := self genericSpec.
+	spec width: 1280; height: 720; fps: 24.
+	spec writeTo: (dir / 'g.json') fullName.
+	back := MKVideoSpec readFrom: (dir / 'g.json') fullName.
+	self assert: back model isNil.
+	self assert: back width equals: 1280.
+	self assert: back fps equals: 24.
+	self assert: back scenes size equals: 7.
+	self assert: (back resolvePath: 'x.sql') equals: (dir / 'x.sql') fullName.
+	self assert: (back resolvePath: '/abs/x.sql') equals: '/abs/x.sql'
+]

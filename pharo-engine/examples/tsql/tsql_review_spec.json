@@ -1,0 +1,51 @@
+{ "format": "mk-video-spec", "version": 1, "title": "أخطاء كود T-SQL", "output": "../../out/tsql_review_spec.mp4", "width": 1920, "height": 1080, "fps": 20,
+  "scenes": [
+    {"kind": "title", "text": "أخطاء كود T-SQL", "subtitle": "أخطاء حقيقية في قاعدة بيانات tatabase، جُرّبت على SQL Server 2019", "seconds": 4},
+    {"kind": "codeTour", "file": "original.sql", "until": "create table students", "size": 36, "at": [300, 330],
+      "steps": [
+        {"lines": [1, 3], "say": "create database و use في دفعة واحدة: الخادم لا يجد القاعدة بعد", "hold": 5},
+        {"panel": ["FAIL ERROR 911: Database 'tatabase' does not exist", "nothing in the file runs, the database is not created", "run on SQL Server 2019 (15.0.4385.2)"]},
+        {"say": "الحل: كلمة GO بعد create database لتفصل الدفعتين", "hold": 5}
+      ]},
+    {"kind": "codeTour", "file": "original.sql", "from": "create table instructors", "until": "create table course", "yOffset": 6,
+      "steps": [
+        {"lines": {"block": "instructors"}, "say": "جدول المدرسين لا يحتوي على أي إشارة إلى القسم", "hold": 4},
+        {"squiggle": {"line": "instructor_id int foreign", "token": "references instructors", "message": "الاتجاه معكوس"}},
+        {"lines": {"block": "department"}, "say": "بل القسم هو الذي يشير إلى المدرس، فكل قسم له مدرس واحد فقط", "marks": [["instructor_id int foreign", "references instructors"]], "note": "department يشير إلى instructors", "hold": 5.5},
+        {"say": "لا يظهر خطأ عند الإنشاء، لكن النتائج على SQL Server حقيقية", "hold": 4},
+        {"panel": ["FAIL ERROR 2627: duplicate key (10), second instructor in dept 10", "FAIL ERROR 547: department inserted before its instructor", "both seen on SQL Server 2019"]},
+        {"say": "الصحيح: المدرس ينتمي إلى قسم، فيحمل instructors عمود dep_id", "hold": 5}
+      ]},
+    {"kind": "flow", "heading": "اتجاه المفتاح الأجنبي", "seconds": 7, "texts": [{"text": "قبل (خطأ)", "size": 48, "color": "red", "at": [520, 220]}, {"text": "بعد (صحيح)", "size": 48, "color": "green", "at": [1400, 220]}], "flows": [{"nodes": [["d", "department", "box"], ["i", "instructors", "box"]], "edges": [["d", "i", "instructor_id"]], "at": [520, 330]}, {"nodes": [["d", "department", "box"], ["i", "instructors", "box"]], "edges": [["i", "d", "dep_id"]], "at": [1400, 330], "start": 2.4}], "caption": "السهم يخرج من الجدول الذي يحمل المفتاح الأجنبي"},
+    {"kind": "diff", "heading": "الخطأ الإملائي في INSERT", "caption": "كما في ملاحظاتك: الكتابة instractors. النص الذي أرسلته مكتوب صحيحا ولا يحتوي هذا الخطأ", "old": ["INSERT INTO instractors", "(instructor_id, first_name, last_name)", "VALUES (101, 'Alan', 'Turing')"], "new": ["INSERT INTO instructors", "(instructor_id, first_name, last_name)", "VALUES (101, 'Alan', 'Turing')"]},
+    {"kind": "diff", "heading": "عمود result_id في enrollment", "caption": "يجب أن يكون عمودا له مفتاح أجنبي (reference) إلى جدول result", "old": ["create table enrollment(", "c_id int foreign key references course(c_id),", "student_id int foreign key references students(student_id),", "primary key (c_id, student_id)", ");"], "new": ["create table enrollment(", "c_id int foreign key references course(c_id),", "student_id int foreign key references students(student_id),", "result_id int foreign key references result(result_id),", "primary key (c_id, student_id)", ");"]},
+    {"kind": "codeTour", "file": "original.sql", "from": "-- 6. Insert Enrollments", "size": 28, "at": [160, 170], "yOffset": 6, "view": 9, "cps": 120,
+      "steps": [
+        {"squiggle": {"line": 2, "token": "result_id", "message": "Invalid column name"}},
+        {"lines": [1, 2], "say": "الإدخال يذكر result_id وهو غير موجود في الجدول", "hold": 5.5},
+        {"squiggle": {"line": "JOIN result", "token": "e.result_id", "message": "نفس الخطأ"}},
+        {"lines": {"from": "SELECT", "toEnd": true}, "say": "والاستعلام الأخير يفشل بنفس الرسالة", "hold": 5},
+        {"panel": ["FAIL ERROR 207: Invalid column name 'result_id' (INSERT)", "FAIL ERROR 207: Invalid column name 'result_id' (SELECT)", "run on SQL Server 2019"]},
+        {"say": "الرسالتان حقيقيتان من SQL Server 2019", "hold": 4}
+      ]},
+    {"kind": "codeTour", "file": "original.sql", "from": "create table result", "until": "-- 6. Insert Enrollments", "size": 30, "at": [160, 200], "yOffset": 6, "view": 11,
+      "steps": [
+        {"lines": {"block": "result"}, "say": "العمود grad من نوع nvarchar(10): الحد الأقصى 10 أحرف", "marks": [["grad nvarchar", "nvarchar(10)"]], "note": "max 10", "hold": 4.5},
+        {"squiggle": {"line": "In Progress", "token": "In Progress", "message": "أكثر من 10 أحرف", "for": 6.5}},
+        {"lines": {"find": "In Progress"}, "say": "لكن القيمة In Progress طولها 11 حرفا، فيفشل الإدخال", "values": [["In Progress", "LEN = 11"]], "note": "11 > 10", "hold": 6},
+        {"panel": ["FAIL ERROR 2628: String or binary data would be truncated", "table result, column grad. Truncated value: 'In Progres'", "statement fails as a whole, 0 rows stored. SQL Server 2019"]},
+        {"say": "الخطأ الحقيقي 2628 (ورقمه 8152 عند مستوى توافق 140)، والإدخال يفشل كاملا", "hold": 4.5}
+      ]},
+    {"kind": "diff", "heading": "إصلاح طول grad", "caption": "نكبّر العمود إلى nvarchar(20). ومع ANSI_WARNINGS OFF يُخزَّن النص مقطوعا بصمت", "old": ["create table result(", "result_id int primary key,", "grad nvarchar(10)", ");"], "new": ["create table result(", "result_id int primary key,", "grad nvarchar(20)", ");"]},
+    {"kind": "terminal", "heading": "مقتطف من سجل التشغيل على SQL Server 2019", "file": "check_output.txt", "caption": "المصدر: examples/tsql/verification_log.txt", "captionY": 900, "seconds": 14},
+    {"kind": "table", "heading": "ما يتركه الكود الأصلي في القاعدة", "rows": [["table", "rows"], ["students", 5], ["instructors", 4], ["department", 3], ["course", 4], ["result", 0], ["enrollment", 0]], "at": [560, 260], "colW": 400, "size": 36, "gap": 0.4, "highlight": [[5, 2], [6, 2]], "caption": "خطأ واحد لا يوقف الدفعة، فتبقى بقية الجمل تعمل بدون تراجع", "captionY": 940, "seconds": 8},
+    {"kind": "table", "heading": "ملخص الأخطاء", "rows": [["#", "finding", "SQL Server", "fix"], [1, "USE after CREATE", "error 911", "GO between"], [2, "FK direction", "no error", "dep_id in table"], [3, "instractors typo", "notes only", "spell it right"], [4, "result_id column", "error 207", "add + reference"], [5, "In Progress (11)", "error 2628", "nvarchar(20)"], [6, "comma in CREATE", "accepted", "optional"]], "highlight": [[5, 1], [5, 3]], "seconds": 9},
+    {"kind": "codeTour", "file": "corrected.sql", "from": "create table department", "until": "-- 6. Insert Enrollments", "size": 28, "at": [160, 170], "yOffset": 6, "view": 12, "cps": 100,
+      "steps": [
+        {"lines": {"block": "department"}, "say": "department يُنشأ أولا وليس فيه مفتاح أجنبي", "hold": 3.5},
+        {"lines": {"block": "instructors"}, "say": "instructors يحمل dep_id الذي يشير إلى department", "marks": [["dep_id int foreign", "references department"]], "hold": 4.5},
+        {"lines": {"block": "result"}, "say": "grad أصبح nvarchar(20)", "marks": [["grad nvarchar", "nvarchar(20)"]], "hold": 3.5},
+        {"lines": {"block": "enrollment"}, "say": "enrollment فيه result_id مع مفتاح أجنبي إلى result", "marks": [["result_id int foreign", "references result"]], "hold": 4.5}
+      ]}
+  ]
+}

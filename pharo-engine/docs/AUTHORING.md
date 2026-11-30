@@ -85,3 +85,15 @@ spec render.
 ```
 
 Or from the shell, one call: `scripts/fresh.sh scripts/load_repo.st scripts/erd_video.st`. When the spec file already exists it is read instead of the SQL, so the video is edited as JSON and rendered again. `MK_SPEC_ONLY=1` writes the spec and prints the scene list without rendering. Measured costs and what is still hand-written: docs/AUTHORING_COST.md.
+
+### Generic scenes (round 8c)
+Kinds that need no model: title, outro, codeTour, diff, flow, table, terminal. Example: `examples/tsql/tsql_review_spec.json` (the T-SQL review, 13 scenes). Render: `MK_SPEC=examples/tsql/tsql_review_spec.json scripts/fresh.sh scripts/load_repo.st scripts/spec_video.st`. A codeTour scene:
+
+```json
+{"kind":"codeTour","file":"original.sql","from":"create table instructors","until":"create table course","yOffset":6,"steps":[
+ {"lines":{"block":"instructors"},"say":"sentence shown under the code","hold":4},
+ {"squiggle":{"line":"instructor_id int foreign","token":"references instructors","message":"wrong direction"}},
+ {"panel":["FAIL ERROR 2627 ...","second line"]}]}
+```
+Every scene may also carry `heading`, `texts` (list of text, size, color gold|green|red|grey|white, at, from), `caption`, `seconds` (otherwise a rule or the built length). Files are relative to the spec file.
+

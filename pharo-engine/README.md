@@ -2,7 +2,7 @@
 
 A Pharo 12 video engine and toolkit for technical and educational explainer videos. Scenes are built from mobjects (shapes, text, code, diagrams), animated on a timeline with Manim-style rate functions, and rendered to mp4 through Cairo, Pango and an ffmpeg-side native library. No mouth or face animation, by design.
 
-Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 88 SUnit tests pass.
+Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 95 SUnit tests pass.
 
 > Everything in the Usage section below was run in this repo unless it says **untested**.
 
@@ -142,6 +142,7 @@ mk-repo/
     fresh.sh             run a script in a throw-away copy of the Pharo 12 image
     load_repo.st         load the baseline from src/ (Metacello, tonel://)
     run_tests.st         load and run MK-Tests
+    spec_video.st        render any spec file (MK_SPEC=...), model or not
     erd_video.st         one call from DDL to video: reads the SQL, writes an editable spec file, renders it
     measure_repetition.py  counts the authoring boilerplate in the video scripts
     run_gallery.sh       render gallery sections one at a time
@@ -180,8 +181,8 @@ mk-repo/
 - **MK-Render** (10 classes): Render pipeline: canvas, scene, render tool, encoder, mux and QA probes.
 - **MK-Script** (12 classes): Script, builder, text, scene classes and the Arabic video scene collection.
 - **MK-Tech** (3 classes): Technical visuals: dev visuals (terminal, trees, stacks, git, diff), diagrams (flowchart, sequence), charts.
-- **MK-Pipeline** (13 classes): ER model from SQL, auto timing, scene templates and the video spec (spec -> video).
-- **MK-Tests** (10 classes): SUnit tests.
+- **MK-Pipeline** (18 classes): ER model from SQL, auto timing, scene templates (ER and generic: codeTour, diff, flow, table, terminal, title, outro) and the video spec (spec -> video).
+- **MK-Tests** (11 classes): SUnit tests.
 - **MK-Toolkit-Base** (1 classes): MKToolkit: abstract base with shared helpers for the class-side toolkits.
 - **MK-Toolkit-Code** (1 classes): MKCodeTour: pace-tuned code explanation (selection, diff, magic move).
 - **MK-Toolkit-Widgets** (4 classes): Widgets (flex, grid, number line), transitions, math visuals (equations, matrices, probability trees), sheets.
