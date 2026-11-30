@@ -69,3 +69,6 @@ Round 3: 55/55 DONE in a fresh image, 42 tests pass; sections 6, 9, 26, 34, 36, 
 | 53 | 142808 | 10.0 |
 | 54 | 92927 | 6.0 |
 | 99 | 10670 | 1.0 |
+
+## Round 8a (layout layer)
+Full 55-section regression after the last source change: 55/55 DONE (the run was resumed twice after sandbox restarts, each section runs in its own fresh image). All 55 outputs pixel-identical to the round 7 outputs (ffmpeg psnr inf). 73 SUnit tests, 0 failures, 0 errors. New: examples/erd_school.st (auto frame and numeric-edit frame viewed) and a features frame (weak, identifying, composite, multi, derived, relationship attribute) viewed. Editor window UNTESTED.

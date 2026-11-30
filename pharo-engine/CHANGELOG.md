@@ -1,5 +1,12 @@
 # Changelog
 
+## Layout layer round 8a
+- New MK-Layout classes: MKLayoutResult, MKGraphvizLayout (dot/neato/fdp/sfdp via -Tplain, inch to pixel and y flip in one place), MKNativeLayout (fallback), MKLayoutEngine (strategy + fallback with warning), MKPositionsFile (JSON mk-positions v1, validated, merge never partial, numeric move:to: / nudge:by:), MKLayoutEditor (Roassal editor: drag, Save positions, Reset to auto; window UNTESTED).
+- New MK-Visuals classes: MKErdNode, MKErdVisual (entities, weak entities, id/single/derived/multi/composite attributes, relationships incl. identifying and n-ary, cardinalities; layout: sfdp default; positions: and savePositionsTo:).
+- Example examples/erd_school.st with examples/erd/school_model.st (school schema of the T-SQL review); docs/LAYOUT.md.
+- 19 new tests (MKLayoutEngineTest). Existing builders unchanged.
+- Fixes compared with the user's ERDGraph code (analysis in the earlier addendum): ids separate from labels (no split on spaces), complete positions only, 0.01 px instead of integer truncation, weak/identifying styling kept in the drawing.
+
 ## Authoring round 7
 - Split into small objects with defaults and aliases: charts (MKChartAxesVisual: mapBlock, drawAxisArrows, drawXTicks:, drawYTicks:; MKAxesVisual defaults only; MKBadgeVisual; MKUnderlineVisual) and widgets (MKCounterVisual, MKProgressVisual, MKCardVisual, MKDonutVisual, MKLineTrackerVisual). 25 of 57 builders are split now.
 - Added 2 test groups (54 tests).

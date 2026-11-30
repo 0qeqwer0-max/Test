@@ -18,7 +18,7 @@ end := (MKTerminalVisual on: tl)
 ## Verified example
 `examples/authoring.st` (run: `scripts/fresh.sh scripts/load_repo.st examples/authoring.st`) writes a terminal, a bar chart and three bullets in the fluent style and renders `out/authoring.mp4`. A frame is in docs/authoring.png.
 
-## Builders (57)
+## Builders (57, plus MKErdVisual)
 - **MKCharts**: MKAxesVisual, MKBadgeVisual, MKBarChartVisual, MKBraceVisual, MKBulletsVisual, MKChartAxesVisual, MKNetworkVisual, MKPlotVisual, MKUnderlineVisual
 - **MKDevVisuals**: MKBarsVisual, MKCellsVisual, MKDiffVisual, MKFileTreeVisual, MKGitVisual, MKLinkedVisual, MKPointerVisual, MKRowBarVisual, MKSequenceVisual, MKStackVisual, MKTerminalVisual, MKTreeVisual
 - **MKDiagrams**: MKChipVisual, MKDiagramSequenceVisual, MKFlowVisual, MKGitAutoVisual, MKLayersVisual, MKPathVisual, MKTableVisual, MKTimelineVisual, MKWalkVisual
@@ -50,6 +50,9 @@ Defaults: gitAuto at 1130@420, dx 88, dy 120, gap 0.55; diagram sequence (messag
 
 ## Round 7: charts and widgets
 Defaults: axes (both classes) size #(1000 520), count 6, showX true; badge color light blue; underline dur 0.6; counter size 60, color white, dur 2, suffix empty; progress width 520, dur 2.5; card size #(300 130); donut outer 220, inner 120, gap 0.5; lineTracker x #(0 6.3), color white, dur 4. Required values without a natural default (positions, data) have none and raise a "missing parameter" error when you forget them. MKAxesVisual is a pass-through: its drawing lives in MKChartAxesVisual.
+
+## Round 8a: layout layer and ER diagrams
+MKErdVisual (58th builder) takes `entities:`, `relationships:`, `layout:` (#sfdp default), `canvas:`, `positions:`, `savePositionsTo:`, `start:`, `gap:`, `fontSize:`. It is a small object of steps (collectNodes, computeLayout, drawAll). See docs/LAYOUT.md.
 
 ## Narrated scene DSL (round 2)
 `MKNarratedVideo` sits on MKScript and MKBuilder. It writes the script text (`kind|numbered|narration|fields`), builds the scenes, and renders.

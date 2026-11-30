@@ -1,0 +1,171 @@
+{
+	"format" : "mk-positions",
+	"version" : 1,
+	"layout" : "sfdp",
+	"unit" : "px",
+	"yAxis" : "down",
+	"anchor" : "centre",
+	"origin" : "frame top-left",
+	"canvas" : {
+		"x" : 60,
+		"y" : 90,
+		"width" : 1800,
+		"height" : 930
+	},
+	"nodes" : {
+		"A_Course_CreditHours" : {
+			"x" : 313.84000000000003,
+			"y" : 751.88,
+			"w" : 196.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Course_Title" : {
+			"x" : 321.33,
+			"y" : 928.74,
+			"w" : 113.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Course_c_id" : {
+			"x" : 479.59000000000003,
+			"y" : 984.0,
+			"w" : 99.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Department_dep_id" : {
+			"x" : 1628.47,
+			"y" : 292.99,
+			"w" : 127.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Instructor_FullName" : {
+			"x" : 1103.3700000000001,
+			"y" : 121.99000000000001,
+			"w" : 155.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Instructor_first_name" : {
+			"x" : 924.38,
+			"y" : 385.93,
+			"w" : 182.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Instructor_instructor_id" : {
+			"x" : 923.76,
+			"y" : 199.99,
+			"w" : 224.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Instructor_last_name" : {
+			"x" : 1103.21,
+			"y" : 463.93,
+			"w" : 168.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Result_grad" : {
+			"x" : 587.62,
+			"y" : 351.19,
+			"w" : 99.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Result_result_id" : {
+			"x" : 419.45,
+			"y" : 420.73,
+			"w" : 168.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Student_FullName" : {
+			"x" : 791.99,
+			"y" : 875.24,
+			"w" : 155.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Student_date_of_birth" : {
+			"x" : 866.79,
+			"y" : 562.42,
+			"w" : 224.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Student_first_name" : {
+			"x" : 1012.32,
+			"y" : 640.42,
+			"w" : 182.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Student_last_name" : {
+			"x" : 1067.55,
+			"y" : 763.44,
+			"w" : 168.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"A_Student_student_id" : {
+			"x" : 992.5,
+			"y" : 884.2,
+			"w" : 182.0,
+			"h" : 46.0,
+			"pinned" : false
+		},
+		"E_Course" : {
+			"x" : 456.21000000000004,
+			"y" : 837.88,
+			"w" : 150.0,
+			"h" : 62.0,
+			"pinned" : false
+		},
+		"E_Department" : {
+			"x" : 1438.47,
+			"y" : 243.46,
+			"w" : 189.0,
+			"h" : 62.0,
+			"pinned" : false
+		},
+		"E_Instructor" : {
+			"x" : 1036.97,
+			"y" : 292.88,
+			"w" : 189.0,
+			"h" : 62.0,
+			"pinned" : false
+		},
+		"E_Result" : {
+			"x" : 553.12,
+			"y" : 506.73,
+			"w" : 150.0,
+			"h" : 62.0,
+			"pinned" : false
+		},
+		"E_Student" : {
+			"x" : 876.5500000000001,
+			"y" : 734.14,
+			"w" : 150.0,
+			"h" : 62.0,
+			"pinned" : false
+		},
+		"R_enrollment" : {
+			"x" : 617.78,
+			"y" : 695.09,
+			"w" : 307.0,
+			"h" : 72.0,
+			"pinned" : false
+		},
+		"R_works_in" : {
+			"x" : 1292.97,
+			"y" : 342.46,
+			"w" : 259.0,
+			"h" : 72.0,
+			"pinned" : false
+		}
+	}
+}
