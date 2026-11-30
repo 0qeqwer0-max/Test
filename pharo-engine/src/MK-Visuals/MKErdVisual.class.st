@@ -152,6 +152,22 @@ MKErdVisual >> positionsFile [
 	^ MKPositionsFile fromResult: layoutRes canvas: self canvas
 ]
 
+{ #category : 'results' }
+MKErdVisual >> nodeIdsOf: aLabel withOwned: aBoolean [
+	"ids of the entity or relationship labelled aLabel, and with aBoolean true also the attributes (and sub-attributes) that hang on it; empty when no node has that label. Available after collectNodes or build."
+	| root out |
+	root := nodes detect: [:n | n label = aLabel and: [ n isAttribute not ] ] ifNone: [ ^ #() ].
+	out := OrderedCollection with: root id.
+	aBoolean ifTrue: [ | i | i := 1. [ i <= out size ] whileTrue: [ | id | id := out at: i. nodes do: [:n | n owner = id ifTrue: [ out add: n id ] ]. i := i + 1 ] ].
+	^ out asArray
+]
+
+{ #category : 'parameters' }
+MKErdVisual >> model: anErdModel [
+	"an MKErdModel (MK-Pipeline): sets entities: and relationships: from it"
+	self entities: anErdModel entities. self relationships: anErdModel relationships
+]
+
 { #category : 'model' }
 MKErdVisual >> safeIdFor: aString prefix: p [
 	| base id |

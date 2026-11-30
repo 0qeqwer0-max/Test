@@ -1,0 +1,243 @@
+"
+One video described by data: a title, an MKErdModel, layout and positions file paths, output path, frame size, fps and a list of scenes (kind plus its parameters). It builds the scenes through MKSceneTemplate and renders them with MKNRenderTool, so a video is written as a small JSON file that can be edited and rendered again: writeTo:, readFrom:, describe, timelines (build only, for tests), render. Format mk-video-spec, version 1.
+"
+Class {
+	#name : 'MKVideoSpec',
+	#superclass : 'Object',
+	#instVars : [
+		'title',
+		'model',
+		'layout',
+		'basePath',
+		'pinnedPath',
+		'outPath',
+		'width',
+		'height',
+		'fps',
+		'scenes'
+	],
+	#category : 'MK-Pipeline',
+	#package : 'MK-Pipeline'
+}
+
+{ #category : 'instance creation' }
+MKVideoSpec class >> forErd: aModel [
+	"a complete default video for an ER model: title, build-up, highlight of the first relationship, a numeric move, the pinned file, outro"
+	| s |
+	s := self new.
+	s model: aModel.
+	s title: 'ER diagram'.
+	aModel relationships notEmpty ifTrue: [ s addScene: (OrderedDictionary new at: 'kind' put: 'erdHighlight'; at: 'nodes' put: { aModel relationships first first }; yourself) ].
+	aModel entityNames notEmpty ifTrue: [ s addScene: (OrderedDictionary new at: 'kind' put: 'erdMove'; at: 'moves' put: { OrderedDictionary new at: 'node' put: aModel entityNames first; at: 'by' put: { 140. -30 }; yourself }; yourself) ].
+	s addScene: (OrderedDictionary new at: 'kind' put: 'erdPinned'; yourself).
+	s addScene: (OrderedDictionary new at: 'kind' put: 'outro'; yourself).
+	^ s
+]
+
+{ #category : 'instance creation' }
+MKVideoSpec class >> new [
+	^ super new initSpec
+]
+
+{ #category : 'initialization' }
+MKVideoSpec >> initSpec [
+	| sc |
+	title := 'ER diagram'. layout := #sfdp.
+	basePath := 'erd_positions.json'. pinnedPath := 'erd_positions_pinned.json'.
+	outPath := 'erd_video.mp4'. width := 1920. height := 1080. fps := 20.
+	sc := OrderedCollection new.
+	sc add: (OrderedDictionary new at: 'kind' put: 'title'; yourself).
+	sc add: (OrderedDictionary new at: 'kind' put: 'erdBuildUp'; yourself).
+	scenes := sc
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> title [
+	^ title
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> title: aString [
+	title := aString
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> model [
+	^ model
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> model: aModel [
+	model := aModel
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> layout [
+	^ layout
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> layout: aSymbol [
+	layout := aSymbol
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> basePositionsPath [
+	^ basePath
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> basePositionsPath: aPath [
+	basePath := aPath
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> pinnedPositionsPath [
+	^ pinnedPath
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> pinnedPositionsPath: aPath [
+	pinnedPath := aPath
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> outputPath [
+	^ outPath
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> outputPath: aPath [
+	outPath := aPath
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> width [
+	^ width
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> height [
+	^ height
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> fps [
+	^ fps
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> scenes [
+	^ scenes
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> scenes: aCollection [
+	scenes := aCollection asOrderedCollection
+]
+
+{ #category : 'scenes' }
+MKVideoSpec >> addScene: aDictionary [
+	scenes add: aDictionary. ^ aDictionary
+]
+
+{ #category : 'scenes' }
+MKVideoSpec >> sceneKindAt: i [
+	^ (scenes at: i) at: 'kind' ifAbsent: [ 'title' ]
+]
+
+{ #category : 'building' }
+MKVideoSpec >> templateFor: aDictionary [
+	^ (MKSceneTemplate forKind: ((aDictionary at: 'kind' ifAbsent: [ 'title' ]) asSymbol)) spec: self scene: aDictionary
+]
+
+{ #category : 'building' }
+MKVideoSpec >> timelines [
+	"builds every scene without rendering, so it can be tested and timed"^ scenes collect: [:d | (self templateFor: d) build ]
+]
+
+{ #category : 'building' }
+MKVideoSpec >> plannedSeconds [
+	^ scenes inject: 0 into: [:s :d | s + (self templateFor: d) plannedSeconds ]
+]
+
+{ #category : 'reporting' }
+MKVideoSpec >> describe [
+	| s t |
+	s := WriteStream on: String new.
+	s nextPutAll: 'mk-video-spec 1: ', self scenes size printString, ' scenes, ', (self plannedSeconds roundTo: 0.1) printString, ' s, ', width printString, 'x', height printString, ' at ', fps printString, ' fps'; nextPut: Character lf.
+	t := 0.
+	scenes doWithIndex: [:d :i | | sec |
+		sec := (self templateFor: d) plannedSeconds.
+		s nextPutAll: '  ', i printString, '. ', (d at: 'kind' ifAbsent: [ 'title' ]), '  ', (sec roundTo: 0.1) printString, ' s  (starts ', (t roundTo: 0.1) printString, ' s)'.
+		(d at: 'nodes' ifAbsent: [ nil ]) ifNotNil: [:n | s nextPutAll: '  nodes ', n printString ].
+		(d at: 'moves' ifAbsent: [ nil ]) ifNotNil: [:mv |
+		s nextPutAll: '  moves ', (mv inject: '' into: [:acc :m | | by |
+			by := m at: 'by'.
+			acc isEmpty
+				ifTrue: [ (m at: 'node'), ' by ', (by at: 1) printString, ' @ ', (by at: 2) printString ]
+				ifFalse: [ acc, '; ', (m at: 'node'), ' by ', (by at: 1) printString, ' @ ', (by at: 2) printString ] ]) ].
+		s nextPut: Character lf.
+		t := t + sec ].
+	s nextPutAll: '  output ', outPath.
+	^ s contents
+]
+
+{ #category : 'rendering' }
+MKVideoSpec >> render [
+	"builds the scenes and renders the video; answers the output path"
+	| tls |
+	tls := self timelines.
+	Stdio stdout nextPutAll: self describe; nextPut: Character lf; flush.
+	MKNRenderTool new render: tls asArray w: width h: height fps: fps to: outPath.
+	^ outPath
+]
+
+{ #category : 'json' }
+MKVideoSpec >> asDictionary [
+	^ OrderedDictionary new
+		at: 'format' put: 'mk-video-spec'; at: 'version' put: 1;
+		at: 'title' put: title;
+		at: 'layout' put: layout asString;
+		at: 'positions' put: basePath;
+		at: 'pinned' put: pinnedPath;
+		at: 'output' put: outPath;
+		at: 'width' put: width; at: 'height' put: height; at: 'fps' put: fps;
+		at: 'model' put: model asDictionary;
+		at: 'scenes' put: scenes asArray;
+		yourself
+]
+
+{ #category : 'json' }
+MKVideoSpec >> json [
+	^ STON toJsonStringPretty: (MKJsonSafe of: self asDictionary)
+]
+
+{ #category : 'json' }
+MKVideoSpec >> writeTo: aPath [
+	| f |
+	f := aPath asFileReference. f parent ensureCreateDirectory. f ensureDelete. f ensureCreateFile.
+	f writeStreamDo: [:w | w nextPutAll: self json; nextPut: Character lf ].
+	^ f
+]
+
+{ #category : 'json' }
+MKVideoSpec class >> fromDictionary: d [
+	| s |
+	(d at: 'format' ifAbsent: [ nil ]) = 'mk-video-spec' ifFalse: [ self error: 'not an mk-video-spec file' ].
+	((d at: 'version' ifAbsent: [ 0 ]) between: 1 and: 1) ifFalse: [ self error: 'unsupported mk-video-spec version' ].
+	s := self new.
+	s title: (d at: 'title' ifAbsent: [ 'ER diagram' ]).
+	s layout: (d at: 'layout' ifAbsent: [ 'sfdp' ]) asSymbol.
+	s basePositionsPath: (d at: 'positions' ifAbsent: [ 'erd_positions.json' ]).
+	s pinnedPositionsPath: (d at: 'pinned' ifAbsent: [ 'erd_positions_pinned.json' ]).
+	s outputPath: (d at: 'output' ifAbsent: [ 'erd_video.mp4' ]).
+	s model: (MKErdModel fromDictionary: (d at: 'model' ifAbsent: [ self error: 'mk-video-spec has no model' ])).
+	s scenes: (d at: 'scenes' ifAbsent: [ #() ]).
+	^ s
+]
+
+{ #category : 'json' }
+MKVideoSpec class >> readFrom: aPath [
+	^ self fromDictionary: (STON fromString: aPath asFileReference contents)
+]

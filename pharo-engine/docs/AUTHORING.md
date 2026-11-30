@@ -73,3 +73,15 @@ Verified: `scripts/fresh.sh scripts/load_repo.st examples/narrated_dsl.st` runs 
 - MKDirector (character scenes) is not wrapped by the DSL: it needs characters and word files and no verified command exists. The DSL covers narrated title, list, quote and claim scenes.
 - evenTimings was only exercised with Arabic narration. Real alignment needs a words file.
 - Not every builder has its own test: the split builders do, with a mix of value and count checks; the others do not.
+
+## Specs and scene templates (round 8b)
+A video can be data instead of code. `MKVideoSpec` holds a title, an `MKErdModel`, the layout and positions paths, the output path, the frame size, the fps and a list of scenes; each scene is a dictionary with a `kind` and its parameters. `MKSceneTemplate` looks the kind up (title, erdBuildUp, erdHighlight, erdMove, erdPinned, outro), fills every parameter the scene leaves out from the model and answers a built scene.
+
+```smalltalk
+| spec |
+spec := MKVideoSpec forErd: (MKErdModel fromSql: 'examples/tsql/corrected.sql' asFileReference contents).
+spec writeTo: 'out/erd_video_spec.json'.
+spec render.
+```
+
+Or from the shell, one call: `scripts/fresh.sh scripts/load_repo.st scripts/erd_video.st`. When the spec file already exists it is read instead of the SQL, so the video is edited as JSON and rendered again. `MK_SPEC_ONLY=1` writes the spec and prints the scene list without rendering. Measured costs and what is still hand-written: docs/AUTHORING_COST.md.

@@ -1,5 +1,12 @@
 # Changelog
 
+## Authoring round 8b: repetition measured, spec -> video
+- `scripts/measure_repetition.py` counts the authoring boilerplate over every video script outside `src/` (examples/*.st, examples/erd/*.st, gallery/mk_gallery.st): 20 timelines, 15 typed scene lengths, 134 `tl add:`, 66 title/caption helper calls, 198 literal coordinates, 482 typed timing numbers, 72 run-time class look-ups, 13 repo preambles, 10 error wrappers, 9 render calls, over 1039 lines in 10 scripts. Numbers and per-script breakdown in docs/AUTHORING_COST.md.
+- New package **MK-Pipeline** (13 classes): MKErdModel (ER model as an object: entities, attribute kinds, relationships, captions, summary), MKSqlSchemaImporter (`MKErdModel fromSql:`: tables, primary keys, computed columns, foreign keys, link tables with M/N cardinalities, warnings), MKAutoTiming (scene lengths and gaps from content), MKSceneTemplate plus the scene kinds title / erdBuildUp / erdHighlight / erdMove / erdPinned / outro, MKVideoSpec (a whole video as JSON, format mk-video-spec v1: writeTo:, readFrom:, describe, timelines, render) and MKJsonSafe.
+- MKErdVisual: `model:` and `nodeIdsOf:withOwned:` so a scene can name an entity or relationship instead of an internal node id.
+- `scripts/erd_video.st`: one call from DDL to video. Reads the SQL, writes the spec file, prints the scene list, renders; when the spec file exists it is read instead of the SQL, so the video is edited as JSON. Verified: out/erd_video.mp4, 32.1 s, 1920x1080 at 20 fps, 6 scenes, no hand-written scene code.
+- 15 new tests (MKPipelineTest): SQL import (entities, link tables, foreign keys, attribute kinds, comments and unknown tables), model and spec JSON round trips, captions, auto timing, the model from the user's ERDEntity shape (MKFakeErdEntity), building every scene without rendering. 88 tests pass.
+
 ## Layout layer round 8a
 - New MK-Layout classes: MKLayoutResult, MKGraphvizLayout (dot/neato/fdp/sfdp via -Tplain, inch to pixel and y flip in one place), MKNativeLayout (fallback), MKLayoutEngine (strategy + fallback with warning), MKPositionsFile (JSON mk-positions v1, validated, merge never partial, numeric move:to: / nudge:by:), MKLayoutEditor (Roassal editor: drag, Save positions, Reset to auto; window UNTESTED).
 - New MK-Visuals classes: MKErdNode, MKErdVisual (entities, weak entities, id/single/derived/multi/composite attributes, relationships incl. identifying and n-ary, cardinalities; layout: sfdp default; positions: and savePositionsTo:).
