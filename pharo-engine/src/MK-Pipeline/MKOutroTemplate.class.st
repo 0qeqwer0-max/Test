@@ -27,6 +27,7 @@ MKOutroTemplate >> defaultText [
 MKOutroTemplate >> build [
 	| tl |
 	tl := MKTimeline new.
+	self decorate: tl.
 	self addLabel: (scene at: 'text' ifAbsent: [ self defaultText ]) size: 64 color: self gold at: 960 @ 500 to: tl from: 0.
 	^ tl sceneSeconds: self plannedSeconds
 ]

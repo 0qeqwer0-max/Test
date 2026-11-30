@@ -1,0 +1,3 @@
+student.cpp: In function ‘void part()’:
+student.cpp:57:12: error: ‘s’ was not declared in this scope
+student.cpp:70:43: error: expected ‘;’ before ‘}’ token

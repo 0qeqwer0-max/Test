@@ -1,0 +1,11 @@
+MK-LOADED
+ERROR   scene 2  file: file not found: 'missing_output.txt' (relative to the spec folder /downloads/pharo/mk-repo/examples/cpp)
+ERROR   scene 3  steps[1].lines: no line contains 'THIS_SELECTOR_DOES_NOT_MATCH'
+ERROR   scene 5  new: new must be a non-empty list of code lines
+ERROR   scene 6  texts[1].color: unknown colour 'not-a-colour' (gold, green, red, grey, white or [r,g,b])
+ERROR   scene 11  highlight: highlight #(99 1) is outside the table (6 rows x 3 columns, counted from 1)
+Duration/estimate below covers valid scenes only; invalid scenes are skipped.
+5 errors, 0 warnings; video 93.2 s, 1863 frames at 20 fps; estimated render time 98 s
+VALIDATION-TIME 230 ms
+SPEC-INVALID
+COMMAND-WALL-TIME 3512 ms

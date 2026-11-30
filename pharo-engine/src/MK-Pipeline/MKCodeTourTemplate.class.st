@@ -63,3 +63,10 @@ MKCodeTourTemplate >> doStep: st on: tour lines: S [
 	(st at: 'values' ifAbsent: [ nil ]) ifNotNil: [:vs | d at: #values put: (vs collect: [:v | | txt | txt := v at: 2. { self lineRef: (v at: 1) in: S. [ txt ] } ]) asArray ].
 	tour step: d
 ]
+
+{ #category : 'timing' }
+MKCodeTourTemplate >> tourPlannedSeconds [
+	"length the steps need (built length plus 1 s), whatever the scene's own seconds says"
+	self tourTimeline.
+	^ planned
+]

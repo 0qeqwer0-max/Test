@@ -1,0 +1,4 @@
+student.cpp:21:7: warning: ‘i’ is used uninitialized [-Wuninitialized]
+student.cpp:30:14: warning: ‘max’ may be used uninitialized in this function [-Wmaybe-uninitialized]
+student.cpp:33:15: warning: ‘min’ may be used uninitialized in this function [-Wmaybe-uninitialized]
+student.cpp:29:11: warning: ‘sum’ may be used uninitialized in this function [-Wmaybe-uninitialized]

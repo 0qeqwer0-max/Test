@@ -1,0 +1,62 @@
+{
+  "mode": "full",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "jobs": 1,
+  "hits": 0,
+  "misses": 6,
+  "scenes": [
+    {
+      "scene": 1,
+      "cache": "miss",
+      "seconds": 5.417,
+      "profile": [
+        "PROFILE scene=1 frames=60 reused=48 build_ms=0 draw_ms=882 copy_ms=14 pipe_ms=780 encode_tail_ms=298"
+      ]
+    },
+    {
+      "scene": 2,
+      "cache": "miss",
+      "seconds": 9.464,
+      "profile": [
+        "PROFILE scene=2 frames=200 reused=137 build_ms=50 draw_ms=3436 copy_ms=93 pipe_ms=1834 encode_tail_ms=259"
+      ]
+    },
+    {
+      "scene": 3,
+      "cache": "miss",
+      "seconds": 5.683,
+      "profile": [
+        "PROFILE scene=3 frames=80 reused=56 build_ms=26 draw_ms=1080 copy_ms=42 pipe_ms=771 encode_tail_ms=247"
+      ]
+    },
+    {
+      "scene": 4,
+      "cache": "miss",
+      "seconds": 8.865,
+      "profile": [
+        "PROFILE scene=4 frames=140 reused=68 build_ms=0 draw_ms=4052 copy_ms=98 pipe_ms=1039 encode_tail_ms=230"
+      ]
+    },
+    {
+      "scene": 5,
+      "cache": "miss",
+      "seconds": 5.362,
+      "profile": [
+        "PROFILE scene=5 frames=80 reused=56 build_ms=25 draw_ms=873 copy_ms=38 pipe_ms=800 encode_tail_ms=252"
+      ]
+    },
+    {
+      "scene": 6,
+      "cache": "miss",
+      "seconds": 4.762,
+      "profile": [
+        "PROFILE scene=6 frames=60 reused=54 build_ms=0 draw_ms=326 copy_ms=6 pipe_ms=766 encode_tail_ms=401"
+      ]
+    }
+  ],
+  "concat_seconds": 0.03,
+  "wall_seconds": 39.611,
+  "output": "python_fast.mp4"
+}

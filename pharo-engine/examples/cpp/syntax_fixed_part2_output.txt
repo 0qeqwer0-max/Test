@@ -1,0 +1,8 @@
+student.cpp: In function ‘void part()’:
+student.cpp:21:7: warning: ‘i’ is used uninitialized [-Wuninitialized]
+student.cpp:30:14: warning: ‘max’ may be used uninitialized in this function [-Wmaybe-uninitialized]
+student.cpp:27:15: note: ‘max’ was declared here
+student.cpp:33:15: warning: ‘min’ may be used uninitialized in this function [-Wmaybe-uninitialized]
+student.cpp:27:11: note: ‘min’ was declared here
+student.cpp:29:11: warning: ‘sum’ may be used uninitialized in this function [-Wmaybe-uninitialized]
+student.cpp:27:7: note: ‘sum’ was declared here

@@ -1,5 +1,18 @@
 # Changelog
 
+## Round 8d speed addendum
+- `scripts/spec_render.py`: direct still/contact-sheet preview, 640x360/6fps preview, single-scene selection, full render, per-scene SHA-256 cache and stream-copy concat. Isolated worker images and optional `--jobs` concurrency. Generic independent scenes only; stateful ER cached rendering explicitly refused.
+- MKSpecRenderJob profiles build/draw/copy/pipe/encoder-tail costs. MKSpecFrameMemo reuses exact static pixel buffers only for known clamped animations without updaters/trackers. All requested frames still go to the encoder. No shared renderer/animation class changed.
+- `examples/python`: actual Python mutable-default example, real stdout before and after the fix, 31-second spec-only video. 1080p render completed in 39.61 s including startup for six scenes.
+- Measured C++: previous cold full render 187 s; cached-render path cold population 152.83 s, one-caption edit 8.32 s (11 hits, 1 miss), unchanged warm rerun 0.106 s (12 hits). Direct 12-scene preview sheet 5.26 s. More evidence in docs/AUTHORING_COST.md.
+
+## Authoring round 8d: pre-render validation and a C++ review
+- MKSpecValidator checks every scene, accumulates indexed errors/warnings, validates source paths and line selectors, RGB colours, text/RTL risks and timing, then reports length/frame count and a calibrated render estimate. `scripts/validate_spec.sh path.json` is one command with a failing shell exit code for invalid input. Reports validator-only and whole-command wall time separately.
+- `examples/cpp/student.cpp` preserves the student's original message verbatim. `wrap.cpp` puts its three sections in functions, with #line directives. g++ 11.4.0 output is saved unedited. A separate syntax-only pass and scope probe are labelled as modified input; logical review is labelled separately in the Arabic captions.
+- `examples/cpp/cpp_review_spec.json` drives title, terminal, codeTour, diff, table and outro scenes through the shared spec runner. Includes a broken spec for validation demonstrations. No custom C++ scene script, no face/mouth animation.
+- Visual fix in generic templates: headings/captions stay fixed while codeTour camera pans, and title/outro honor common decorations.
+- Only MK-Pipeline and MK-Tests changed, plus scripts/examples/docs. No renderer, shared drawing engine or gallery builder changes in this round. The latest engine pixel regression remains the 8b run (55/55 sections, pixel-identical to round 7); this is not a new full-gallery render.
+
 ## Authoring round 8c: spec-driven scenes without a model
 - Five new scene kinds in MK-Pipeline, all read from a spec file and needing no ER model: codeTour (MKCodeTourTemplate: code from a file or inline, cut with from/until; steps with lines, say, hold, marks, note, values; squiggles; error panels; lines chosen by number, {block}, {find} or {from, toEnd}), diff (MKCodeDiffTemplate), flow (MKFlowSceneTemplate), table (MKTableSceneTemplate), terminal (MKTerminalSceneTemplate). title and outro now work without a model. Common parts on every generic scene: heading, texts (text, size, colour name, position, start), caption.
 - Arabic text is detected and drawn with MKMob arText: automatically (no per-script helper).

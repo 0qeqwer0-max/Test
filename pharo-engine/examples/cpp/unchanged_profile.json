@@ -1,0 +1,74 @@
+{
+  "mode": "full",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "jobs": 1,
+  "hits": 12,
+  "misses": 0,
+  "scenes": [
+    {
+      "scene": 1,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 2,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 3,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 4,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 5,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 6,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 7,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 8,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 9,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 10,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 11,
+      "cache": "hit",
+      "seconds": 0
+    },
+    {
+      "scene": 12,
+      "cache": "hit",
+      "seconds": 0
+    }
+  ],
+  "concat_seconds": 0.065,
+  "wall_seconds": 0.106,
+  "output": "cpp_caption_edit_repeat.mp4"
+}

@@ -1,0 +1,681 @@
+--- a/src/MK-Pipeline/MKCodeTourTemplate.class.st
++++ b/src/MK-Pipeline/MKCodeTourTemplate.class.st
+@@ -63,3 +63,10 @@
+ 	(st at: 'values' ifAbsent: [ nil ]) ifNotNil: [:vs | d at: #values put: (vs collect: [:v | | txt | txt := v at: 2. { self lineRef: (v at: 1) in: S. [ txt ] } ]) asArray ].
+ 	tour step: d
+ ]
++
++{ #category : 'timing' }
++MKCodeTourTemplate >> tourPlannedSeconds [
++	"length the steps need (built length plus 1 s), whatever the scene's own seconds says"
++	self tourTimeline.
++	^ planned
++]
+--- a/src/MK-Pipeline/MKSceneTemplate.class.st
++++ b/src/MK-Pipeline/MKSceneTemplate.class.st
+@@ -77,7 +77,7 @@
+ 		ifTrue: [ (Smalltalk at: #MKMob) arText: aString size: px ]
+ 		ifFalse: [ MKToolkit label: aString size: px color: col at: aPoint ].
+ 	(self hasArabic: aString) ifTrue: [ l at: aPoint. l stroke: col ].
+-	tl add: l. MKToolkit fade: l tl: tl from: t to: nil. ^ l
++	tl addFixed: l. MKToolkit fade: l tl: tl from: t to: nil. ^ l
+ ]
+ 
+ { #category : 'helpers' }
+--- a/src/MK-Pipeline/MKOutroTemplate.class.st
++++ b/src/MK-Pipeline/MKOutroTemplate.class.st
+@@ -27,6 +27,7 @@
+ MKOutroTemplate >> build [
+ 	| tl |
+ 	tl := MKTimeline new.
++	self decorate: tl.
+ 	self addLabel: (scene at: 'text' ifAbsent: [ self defaultText ]) size: 64 color: self gold at: 960 @ 500 to: tl from: 0.
+ 	^ tl sceneSeconds: self plannedSeconds
+ ]
+--- a/src/MK-Pipeline/MKTitleTemplate.class.st
++++ b/src/MK-Pipeline/MKTitleTemplate.class.st
+@@ -22,6 +22,7 @@
+ MKTitleTemplate >> build [
+ 	| tl t sub |
+ 	tl := MKTimeline new.
++	self decorate: tl.
+ 	t := scene at: 'text' ifAbsent: [ spec title ]. sub := scene at: 'subtitle' ifAbsent: [ self defaultSubtitle ].
+ 	self addLabel: t size: (t size > 24 ifTrue: [ 80 ] ifFalse: [ 100 ]) color: self gold at: 960 @ 450 to: tl from: 0.
+ 	self addLabel: sub size: 44 color: self grey at: 960 @ 580 to: tl from: 0.4.
+--- a/src/MK-Tests/MKPipelineTest.class.st
++++ b/src/MK-Tests/MKPipelineTest.class.st
+@@ -310,3 +310,186 @@
+ 	self assert: (back resolvePath: 'x.sql') equals: (dir / 'x.sql') fullName.
+ 	self assert: (back resolvePath: '/abs/x.sql') equals: '/abs/x.sql'
+ ]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> validateScenes: scenes [
++	| dir spec |
++	dir := self tempDir.
++	spec := MKVideoSpec forScenes: scenes.
++	spec writeTo: (dir / 's.json') fullName.
++	^ MKSpecValidator validateFile: (dir / 's.json') fullName
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorAcceptsAGoodSpec [
++	| v |
++	v := self validateScenes: self genericSpec scenes.
++	self assert: v isValid.
++	self assert: v totalSeconds > 0.
++	self assert: v estimatedRenderSeconds > 0.
++	self assert: (v report includesSubstring: 'errors')
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorUnknownKindIsAnError [
++	| v |
++	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'hologram'; yourself }.
++	self deny: v isValid.
++	self assert: (v report includesSubstring: 'unknown kind').
++	self assert: (v report includesSubstring: 'codeTour')
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorMissingRequiredKey [
++	| v |
++	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'diff'; at: 'old' put: #('a'); yourself }.
++	self deny: v isValid.
++	self assert: (v report includesSubstring: '"new"')
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorBadColourIsAnError [
++	| v |
++	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'title'; at: 'texts' put: { OrderedDictionary new at: 'text' put: 'x'; at: 'color' put: 'mauve'; yourself }; yourself }.
++	self deny: v isValid.
++	self assert: (v report includesSubstring: 'color')
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorSelectorTokenMustMatch [
++	| v step |
++	step := OrderedDictionary new at: 'squiggle' put: (OrderedDictionary new at: 'line' put: 1; at: 'token' put: 'zzz'; at: 'message' put: 'm'; yourself); yourself.
++	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'steps' put: { step }; yourself }.
++	self deny: v isValid.
++	self assert: (v report includesSubstring: 'zzz')
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorMissingSourceFile [
++	| v |
++	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'codeTour'; at: 'file' put: 'no_such_file_9x.sql'; yourself }.
++	self deny: v isValid.
++	self assert: (v report includesSubstring: 'file not found')
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorTableHighlightOutOfRange [
++	| v |
++	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'table'; at: 'rows' put: #( #('h1' 'h2') #('a' 'b') ); at: 'highlight' put: #( #(3 1) ); yourself }.
++	self deny: v isValid.
++	self assert: (v report includesSubstring: 'highlight')
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorSecondsTooShortIsAWarning [
++	| v |
++	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'seconds' put: 1; at: 'steps' put: { OrderedDictionary new at: 'lines' put: #(1); at: 'hold' put: 5; yourself. OrderedDictionary new at: 'lines' put: #(1); at: 'hold' put: 5; yourself. OrderedDictionary new at: 'lines' put: #(1); at: 'hold' put: 5; yourself }; yourself }.
++	self assert: v isValid.
++	self assert: (v warnings anySatisfy: [:w | (w at: 3) = 'seconds' ])
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorErdKindNeedsAModel [
++	| v |
++	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'erdHighlight'; at: 'nodes' put: #('students'); yourself }.
++	self deny: v isValid.
++	self assert: (v report includesSubstring: 'model')
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorBadJsonAndMissingSpecFile [
++	| dir v |
++	dir := self tempDir.
++	(dir / 'bad.json') writeStreamDo: [:w | w nextPutAll: '{ not json' ].
++	v := MKSpecValidator validateFile: (dir / 'bad.json') fullName.
++	self deny: v isValid.
++	self assert: (v report includesSubstring: 'not parseable JSON/STON').
++	v := MKSpecValidator validateFile: (dir / 'gone.json') fullName.
++	self deny: v isValid.
++	self assert: (v report includesSubstring: 'not found')
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorMalformedFieldsDoNotAbortWholeFile [
++	| v |
++	v := self validateScenes: {
++		Dictionary new at: 'kind' put: 'diff'; at: 'old' put: #('x'); at: 'new' put: nil; yourself.
++		Dictionary new at: 'kind' put: 'flow'; at: 'flows' put: 42; yourself.
++		Dictionary new at: 'kind' put: 'terminal'; at: 'file' put: false; yourself.
++		Dictionary new at: 'kind' put: 'title'; at: 'texts' put: { Dictionary new at: 'text' put: 'x'; at: 'color' put: #(2 0 0); yourself }; yourself }.
++	self deny: v isValid.
++	#(1 2 3 4) do: [:i | self assert: (v errors anySatisfy: [:e | e second = i ]) ]
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorRejectsInvalidDimensionsAndTiming [
++	| d v |
++	d := self genericSpec asDictionary.
++	d at: 'width' put: 'wide'; at: 'fps' put: -1.
++	v := MKSpecValidator new validate: d; yourself.
++	self deny: v isValid.
++	v := self validateScenes: { Dictionary new at: 'kind' put: 'terminal'; at: 'code' put: #('ok'); at: 'seconds' put: 2; at: 'start' put: 3; at: 'speed' put: -1; yourself }.
++	self deny: v isValid.
++	self assert: v errors size >= 2
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorRtlAndPointsHaveFieldPaths [
++	| v |
++	v := self validateScenes: { Dictionary new at: 'kind' put: 'title'; at: 'texts' put: { Dictionary new at: 'text' put: ('مرحبا ', (String with: (Character value: 16r202E)), 'X'); at: 'at' put: #(9999 300); yourself }; yourself }.
++	self assert: v isValid.
++	self assert: (v warnings anySatisfy: [:w | (w last includesSubstring: 'RTL/LTR') ]).
++	self assert: (v warnings anySatisfy: [:w | (w at: 3) = 'texts[1].at' ])
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorBadCutAndOutOfRangeLineAreErrors [
++	| v |
++	v := self validateScenes: {
++		Dictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'from' put: 'missing'; yourself.
++		Dictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'steps' put: { Dictionary new at: 'squiggle' put: (Dictionary new at: 'line' put: 99; at: 'token' put: 'x'; at: 'message' put: 'm'; yourself); yourself }; yourself }.
++	self deny: v isValid.
++	#(1 2) do: [:i | self assert: (v errors anySatisfy: [:e | e second = i ]) ]
++]
++
++{ #category : 'tests generic' }
++MKPipelineTest >> testGenericLabelsStayFixedWithCodeTourCamera [
++	| spec tl |
++	spec := MKVideoSpec forScenes: { Dictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'heading' put: 'Heading'; at: 'steps' put: { Dictionary new at: 'lines' put: #(1); at: 'hold' put: 1; yourself }; yourself }.
++	tl := spec timelines first.
++	self assert: (tl paint receiver instVarNamed: 'hud') size equals: 1
++]
++
++{ #category : 'tests generic' }
++MKPipelineTest >> testTitleAndOutroKeepCommonCaptions [
++	| spec tls |
++	spec := MKVideoSpec forScenes: {
++		Dictionary new at: 'kind' put: 'title'; at: 'text' put: 'Title'; at: 'caption' put: 'Caption'; yourself.
++		Dictionary new at: 'kind' put: 'outro'; at: 'text' put: 'End'; at: 'caption' put: 'Caption'; yourself }.
++	tls := spec timelines.
++	self assert: (tls first paint receiver instVarNamed: 'hud') size equals: 3.
++	self assert: (tls second paint receiver instVarNamed: 'hud') size equals: 2
++]
++
++{ #category : 'tests render cache' }
++MKPipelineTest >> testFrameMemoTracksChangingAndHeldKeys [
++ | tl mob keys memo scene |
++ tl := MKTimeline new. mob := MKMob new. tl add: mob.
++ keys := MKKeys on: mob. keys keys: { { 0. #(0) }. { 1. #(1) }. { 4. #(1) } } kind: #opacity. tl play: keys at: 0.
++ scene := tl sceneSeconds: 5. memo := MKSpecFrameMemo new scene: scene.
++ self deny: (memo unchangedAt: 0.2).
++ self deny: (memo unchangedAt: 0.3).
++ self deny: (memo unchangedAt: 2).
++ self assert: (memo unchangedAt: 3).
++ self assert: (memo unchangedAt: 5)
++]
++
++{ #category : 'tests render cache' }
++MKPipelineTest >> testFrameMemoDoesNotReuseUpdaterFrames [
++ | tl mob memo |
++ tl := MKTimeline new. mob := MKMob new. tl add: mob.
++ (mob instVarNamed: 'ups') add: [:m :t | ].
++ memo := MKSpecFrameMemo new scene: (tl sceneSeconds: 3).
++ self deny: (memo unchangedAt: 1).
++ self deny: (memo unchangedAt: 2)
++]
+--- a/src/MK-Pipeline/MKSpecFrameMemo.class.st
++++ b/src/MK-Pipeline/MKSpecFrameMemo.class.st
+@@ -0,0 +1,43 @@
++"Conservative static-frame detector for spec scenes. Only known time-clamped animations are eligible. Any updater or unknown animation disables reuse. It never drops or interpolates animation frames."
++Class {
++ #name : 'MKSpecFrameMemo',
++ #superclass : 'Object',
++ #instVars : [ 'timeline', 'eligible', 'previous' ],
++ #category : 'MK-Pipeline',
++ #package : 'MK-Pipeline'
++}
++
++{ #category : 'initialization' }
++MKSpecFrameMemo >> scene: sc [
++ | mobs anims |
++ timeline := sc paint receiver.
++ eligible := timeline isKindOf: MKTimeline.
++ eligible ifFalse: [ ^ self ].
++ mobs := (timeline instVarNamed: 'mobs'), (timeline instVarNamed: 'hud').
++ eligible := (mobs allSatisfy: [:m | m allMobs allSatisfy: [:x | (x instVarNamed: 'ups') isEmpty ] ]) and: [ (timeline instVarNamed: 'trackers') isEmpty ].
++ anims := timeline instVarNamed: 'anims'.
++ eligible := eligible and: [ anims allSatisfy: [:a | #('MKKeys' 'MKFadeIn' 'MKFadeOut' 'MKTransform' 'MKTypewriter' 'MKCreate' 'MKShift' 'MKScaleTo' 'MKRecolor') includes: a class name ] ].
++ previous := nil
++]
++
++{ #category : 'testing' }
++MKSpecFrameMemo >> unchangedAt: t [
++ | signature same |
++ eligible ifFalse: [ ^ false ].
++ signature := (timeline instVarNamed: 'anims') collect: [:a | self stateOf: a at: t ].
++ same := signature = previous. previous := signature.
++ ^ same
++]
++
++{ #category : 'private' }
++MKSpecFrameMemo >> stateOf: anim at: t [
++ | keys j a b |
++ anim class = MKKeys ifFalse: [ ^ t < anim start ifTrue: [ #before ] ifFalse: [ t >= anim end ifTrue: [ #after ] ifFalse: [ t ] ] ].
++ keys := anim instVarNamed: 'keys'.
++ keys isEmpty ifTrue: [ ^ #empty ].
++ t <= keys first first ifTrue: [ ^ keys first last ].
++ t >= keys last first ifTrue: [ ^ keys last last ].
++ j := 1. [ (keys at: j + 1) first <= t ] whileTrue: [ j := j + 1 ].
++ a := keys at: j. b := keys at: j + 1.
++ ^ a last = b last ifTrue: [ a last ] ifFalse: [ t ]
++]
+--- a/src/MK-Pipeline/MKSpecValidator.class.st
++++ b/src/MK-Pipeline/MKSpecValidator.class.st
+@@ -0,0 +1,340 @@
++"
++Checks a video spec file before any render: file and JSON, format and version, frame size and fps, every scene (kind, required and unknown keys, types, colours, points inside the frame, text that may not fit, Arabic mixed with Latin, source files, from/until and line selectors, squiggle and mark tokens, table shape, flow node ids, seconds shorter than the steps need). Answers errors and warnings (each: severity, scene index, path, message), the total length and an estimated render time. Does not render and does not build diagrams, so it takes milliseconds.
++"
++Class {
++	#name : 'MKSpecValidator',
++	#superclass : 'Object',
++	#instVars : [
++		'issues',
++		'dir',
++		'width',
++		'height',
++		'fps',
++		'seconds',
++		'frames',
++		'hasModel'
++	],
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'instance creation' }
++MKSpecValidator class >> validateFile: aPath [
++	^ self new validateFile: aPath; yourself
++]
++
++{ #category : 'initialization' }
++MKSpecValidator >> initialize [
++	super initialize. issues := OrderedCollection new. seconds := 0. frames := 0. width := 1920. height := 1080. fps := 20
++]
++
++{ #category : 'accessing' }
++MKSpecValidator >> issues [
++	^ issues
++]
++
++{ #category : 'accessing' }
++MKSpecValidator >> errors [
++	^ issues select: [:i | i first = #error ]
++]
++
++{ #category : 'accessing' }
++MKSpecValidator >> warnings [
++	^ issues select: [:i | i first = #warning ]
++]
++
++{ #category : 'accessing' }
++MKSpecValidator >> isValid [
++	^ self errors isEmpty
++]
++
++{ #category : 'accessing' }
++MKSpecValidator >> totalSeconds [
++	^ seconds
++]
++
++{ #category : 'accessing' }
++MKSpecValidator >> estimatedRenderSeconds [
++	"frames x 0.05 s, measured on this machine (213 s video, 4262 frames, about 3.5 min), plus 5 s start-up. An estimate, not a promise."
++	^ (frames * 0.05 + 5) rounded
++]
++
++{ #category : 'schema' }
++MKSpecValidator class >> schema [
++	"kind -> { required keys. optional keys }; every scene may also carry the common keys"
++	| d |
++	d := Dictionary new.
++	d at: 'title' put: { #(). #('text' 'subtitle') }.
++	d at: 'outro' put: { #(). #('text') }.
++	d at: 'codeTour' put: { #(). #('file' 'code' 'from' 'until' 'size' 'at' 'yOffset' 'view' 'cps' 'steps') }.
++	d at: 'diff' put: { #('old' 'new'). #('size' 'at' 'diffAt' 'diffDur') }.
++	d at: 'flow' put: { #('flows'). #() }.
++	d at: 'table' put: { #('rows'). #('at' 'colW' 'size' 'start' 'gap' 'highlight') }.
++	d at: 'terminal' put: { #(). #('file' 'code' 'from' 'until' 'at' 'size' 'start' 'speed' 'lineGap') }.
++	d at: 'erdBuildUp' put: { #(). #('gap') }.
++	d at: 'erdHighlight' put: { #('nodes'). #() }.
++	d at: 'erdMove' put: { #('moves'). #() }.
++	d at: 'erdPinned' put: { #(). #('lines') }.
++	^ d
++]
++
++{ #category : 'schema' }
++MKSpecValidator class >> commonKeys [
++	^ #('kind' 'heading' 'texts' 'caption' 'captionY' 'seconds')
++]
++
++{ #category : 'running' }
++MKSpecValidator >> add: sev scene: i path: p message: msg [
++	issues add: { sev. i. p. msg }
++]
++
++{ #category : 'running' }
++MKSpecValidator >> error: msg scene: i path: p [
++	self add: #error scene: i path: p message: msg
++]
++
++{ #category : 'running' }
++MKSpecValidator >> warn: msg scene: i path: p [
++	self add: #warning scene: i path: p message: msg
++]
++
++{ #category : 'running' }
++MKSpecValidator >> validateFile: aPath [
++	| ref d |
++	ref := aPath asFileReference.
++	ref exists ifFalse: [ ^ self error: 'spec file not found' scene: 0 path: aPath ].
++	dir := ref parent fullName.
++	d := [ STON fromString: ref contents ] on: Error do: [:e | ^ self error: 'not parseable JSON/STON: ', e messageText asString scene: 0 path: 'file' ].
++	^ self validate: d
++]
++
++{ #category : 'running' }
++MKSpecValidator >> validate: d [
++	issues removeAll. seconds := 0. frames := 0. width := 1920. height := 1080. fps := 20.
++	d isDictionary ifFalse: [ ^ self error: 'the file is not a JSON object' scene: 0 path: 'file' ].
++	(d at: 'format' ifAbsent: [ nil ]) = 'mk-video-spec' ifFalse: [ self error: 'format must be "mk-video-spec"' scene: 0 path: 'format' ].
++	((d at: 'version' ifAbsent: [ nil ]) = 1) ifFalse: [ self error: 'version must be 1' scene: 0 path: 'version' ].
++	#('width' 'height' 'fps') do: [:k | | n |
++		n := d at: k ifAbsent: [ k = 'width' ifTrue: [ 1920 ] ifFalse: [ k = 'height' ifTrue: [ 1080 ] ifFalse: [ 20 ] ] ].
++		(n isInteger and: [ n > 0 ]) ifFalse: [ self error: k, ' must be a positive integer' scene: 0 path: k ].
++		(n isInteger and: [ n > 0 ]) ifTrue: [ k = 'width' ifTrue: [ width := n ]. k = 'height' ifTrue: [ height := n ]. k = 'fps' ifTrue: [ fps := n ] ] ].
++	(d keys difference: #('format' 'version' 'title' 'layout' 'positions' 'pinned' 'output' 'width' 'height' 'fps' 'model' 'scenes')) do: [:k | self warn: 'unknown file key' scene: 0 path: k ].
++	#('output' 'positions' 'pinned') do: [:k | (d includesKey: k) ifTrue: [ ((d at: k) isString and: [ (d at: k) notEmpty ]) ifFalse: [ self error: 'path must be non-empty text' scene: 0 path: k ] ] ].
++	(d includesKey: 'model') ifTrue: [ [ MKErdModel fromDictionary: (d at: 'model') ] on: Error do: [:e | self error: 'invalid model: ', e messageText asString scene: 0 path: 'model' ] ].
++	(d at: 'output' ifAbsent: [ nil ]) isString ifFalse: [ self warn: 'no output path: the video goes to erd_video.mp4' scene: 0 path: 'output' ].
++	hasModel := d includesKey: 'model'.
++	(self isList: (d at: 'scenes' ifAbsent: [ nil ])) ifFalse: [ ^ self error: 'scenes must be a list' scene: 0 path: 'scenes' ].
++	(d at: 'scenes') isEmpty ifTrue: [ ^ self error: 'scenes is empty: nothing to render' scene: 0 path: 'scenes' ].
++	(d at: 'scenes') doWithIndex: [:sc :i | [ self checkScene: sc index: i ] on: Error do: [:e | self error: 'invalid value: ', e messageText asString scene: i path: 'scene' ] ].
++	frames := (seconds * fps) rounded
++]
++
++{ #category : 'running' }
++MKSpecValidator >> checkScene: sc index: i [
++	| kind sch known tmpl |
++	sc isDictionary ifFalse: [ ^ self error: 'a scene must be an object' scene: i path: 'scene' ].
++	kind := sc at: 'kind' ifAbsent: [ ^ self error: 'missing "kind"' scene: i path: 'kind' ].
++	kind isString ifFalse: [ ^ self error: 'kind must be text, one of the known scene kinds' scene: i path: 'kind' ].
++	sch := self class schema at: kind ifAbsent: [ ^ self error: 'unknown kind ', kind printString, '; known: ', (self class schema keys asSortedCollection inject: '' into: [:a :k | a isEmpty ifTrue: [ k ] ifFalse: [ a, ', ', k ] ]) scene: i path: 'kind' ].
++	known := self class commonKeys, sch first, sch last.
++	sc keysDo: [:k | (known includes: k) ifFalse: [ self warn: 'unknown key ', k printString, ' (not used by ', kind, '; known: ', (known inject: '' into: [:a :x | a isEmpty ifTrue: [ x ] ifFalse: [ a, ', ', x ] ]), ')' scene: i path: k ] ].
++	sch first do: [:k | (sc includesKey: k) ifFalse: [ self error: kind, ' needs "', k, '"' scene: i path: k ] ].
++	(kind beginsWith: 'erd') ifTrue: [ hasModel ifFalse: [ self error: kind, ' needs a "model" in the spec' scene: i path: 'kind' ] ].
++	[ self checkCommon: sc index: i ] on: Error do: [:e | self error: 'invalid common field: ', e messageText asString scene: i path: 'scene' ].
++	self checkNumbers: sc index: i.
++	#('text' 'subtitle') do: [:k | (sc includesKey: k) ifTrue: [ (sc at: k) isString ifFalse: [ self error: 'must be text' scene: i path: k ] ifTrue: [ self checkText: (sc at: k) size: 44 scene: i path: k ] ] ].
++	(kind = 'codeTour' or: [ kind = 'terminal' ]) ifTrue: [ self checkSource: sc index: i ].
++	kind = 'codeTour' ifTrue: [ self checkTour: sc index: i ].
++	kind = 'diff' ifTrue: [ self checkDiff: sc index: i ].
++	kind = 'flow' ifTrue: [ self checkFlow: sc index: i ].
++	kind = 'table' ifTrue: [ self checkTable: sc index: i ].
++	kind = 'terminal' ifTrue: [ self checkTerminal: sc index: i ].
++	(kind beginsWith: 'erd') ifTrue: [ self checkErd: sc index: i ].
++	self addDuration: sc index: i
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> addDuration: sc index: i [
++	| t s |
++	(self errors anySatisfy: [:e | e second = i ]) ifTrue: [ ^ self ].
++	t := [ (MKSceneTemplate forKind: (sc at: 'kind') asSymbol) spec: (MKVideoSpec new sourceDir: dir; yourself) scene: sc ] on: Error do: [:e | nil ].
++	t isNil ifTrue: [ ^ self ].
++	s := [ t plannedSeconds ] on: Error do: [:e | (sc at: 'seconds' ifAbsent: [ 5 ]) ].
++	seconds := seconds + s.
++	(sc at: 'seconds' ifAbsent: [ nil ]) ifNotNil: [:given | | auto |
++		(given isNumber and: [ (sc at: 'kind') = 'codeTour' ]) ifTrue: [
++			auto := [ t tourPlannedSeconds ] on: Error do: [:e | nil ].
++			(auto notNil and: [ given < auto ]) ifTrue: [ self warn: 'seconds ', given printString, ' is shorter than the steps need (', (auto roundTo: 0.1) printString, ' s): the end of the scene is cut' scene: i path: 'seconds' ] ] ].
++	s > 90 ifTrue: [ self warn: 'long scene: ', (s roundTo: 1) printString, ' s (split it?)' scene: i path: 'seconds' ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkCommon: sc index: i [
++	(sc at: 'seconds' ifAbsent: [ 1 ]) isNumber ifFalse: [ self error: 'seconds must be a number' scene: i path: 'seconds' ] ifTrue: [ (sc at: 'seconds' ifAbsent: [ 1 ]) > 0 ifFalse: [ self error: 'seconds must be greater than 0' scene: i path: 'seconds' ] ].
++	#('heading' 'caption') do: [:k | (sc includesKey: k) ifTrue: [ (sc at: k) isString ifFalse: [ self error: k, ' must be text' scene: i path: k ] ifTrue: [ self checkText: (sc at: k) size: (k = 'heading' ifTrue: [ 52 ] ifFalse: [ 40 ]) scene: i path: k ] ] ].
++	(sc includesKey: 'captionY') ifTrue: [ ((sc at: 'captionY') isNumber and: [ (sc at: 'captionY') between: 0 and: height ]) ifFalse: [ self error: 'captionY must be a number inside the frame (0..', height printString, ')' scene: i path: 'captionY' ] ].
++	(self isList: (sc at: 'texts' ifAbsent: [ #() ])) ifFalse: [ ^ self error: 'texts must be a list' scene: i path: 'texts' ].
++	(sc at: 'texts' ifAbsent: [ #() ]) doWithIndex: [:t :j | | p |
++		p := 'texts[', j printString, ']'.
++		t isDictionary ifFalse: [ self error: 'must be an object with "text"' scene: i path: p ] ifTrue: [
++			(t at: 'text' ifAbsent: [ nil ]) isString ifFalse: [ self error: 'needs "text" (a string)' scene: i path: p ] ifTrue: [ self checkText: (t at: 'text') size: (t at: 'size' ifAbsent: [ 44 ]) scene: i path: p ].
++			(t at: 'size' ifAbsent: [ 44 ]) isNumber ifFalse: [ self error: 'size must be a number' scene: i path: p, '.size' ].
++			(t includesKey: 'color') ifTrue: [ self checkColour: (t at: 'color') scene: i path: p, '.color' ].
++			(t includesKey: 'at') ifTrue: [ self checkPoint: (t at: 'at') scene: i path: p, '.at' ].
++			(t at: 'from' ifAbsent: [ 0 ]) isNumber ifFalse: [ self error: 'from must be a number (seconds)' scene: i path: p, '.from' ] ] ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkColour: c scene: i path: p [
++	c isString ifFalse: [ ((self isList: c) and: [ c size = 3 and: [ c allSatisfy: [:n | n isNumber and: [ n between: 0 and: 1 ] ] ] ]) ifFalse: [ ^ self error: 'colour must be a known name or [r,g,b] in 0..1' scene: i path: p ] ].
++	[ MKTitleTemplate new colorNamed: c ] on: Error do: [:e | self error: (e messageText asString) scene: i path: p ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkPoint: pt scene: i path: p [
++	((pt isCollection and: [ pt isString not and: [ pt size = 2 and: [ pt allSatisfy: [:n | n isNumber ] ] ] ])) ifFalse: [ ^ self error: 'must be [x, y] (two numbers)' scene: i path: p ].
++	((pt first between: 0 and: width) and: [ pt last between: 0 and: height ]) ifFalse: [ self warn: 'point ', pt asArray printString, ' is outside the ', width printString, 'x', height printString, ' frame' scene: i path: p ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkText: aString size: px scene: i path: p [
++	| w |
++	aString isEmpty ifTrue: [ ^ self warn: 'empty text' scene: i path: p ].
++	(px isNumber and: [ px > 0 ]) ifFalse: [ ^ self error: 'font size must be positive' scene: i path: p ].
++	w := aString size * px * 0.55.
++	w > (width - 40) ifTrue: [ self warn: 'text is about ', w rounded printString, ' px wide at size ', px printString, ' and may leave the ', width printString, ' px frame (shorten it or make it smaller)' scene: i path: p ].
++	(aString anySatisfy: [:c | c asInteger between: 16r202A and: 16r202E ]) ifTrue: [ self warn: 'contains invisible RTL/LTR control characters: the order on screen may differ from the order you typed' scene: i path: p ].
++	((aString anySatisfy: [:c | c asInteger between: 16r600 and: 16r6FF ]) and: [ aString anySatisfy: [:c | c isLetter and: [ c asInteger < 128 ] ] ]) ifTrue: [ (aString findTokens: ' ') size > 12 ifTrue: [ self warn: 'long text that mixes Arabic and Latin: check the word order on screen (RTL runs reorder around Latin words)' scene: i path: p ] ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkSource: sc index: i [
++	| t lines kind |
++	kind := sc at: 'kind'.
++	((sc includesKey: 'code') and: [ sc includesKey: 'file' ]) ifTrue: [ self warn: 'both code and file are set; code wins' scene: i path: 'file' ].
++	(sc includesKey: 'file') ifTrue: [ (sc at: 'file') isString ifFalse: [ ^ self error: 'file must be a path string' scene: i path: 'file' ] ].
++	(sc includesKey: 'code') ifTrue: [ ((self isList: (sc at: 'code')) and: [ (sc at: 'code') allSatisfy: [:x | x isString ] ]) ifFalse: [ ^ self error: 'code must be a list of strings' scene: i path: 'code' ] ].
++	((sc includesKey: 'file') or: [ sc includesKey: 'code' ]) ifFalse: [ ^ self error: kind, ' needs "file" or "code"' scene: i path: 'file' ].
++	(sc includesKey: 'file') ifTrue: [ ((MKVideoSpec new sourceDir: dir; yourself) resolvePath: (sc at: 'file')) asFileReference exists ifFalse: [ ^ self error: 'file not found: ', (sc at: 'file') printString, ' (relative to the spec folder ', dir, ')' scene: i path: 'file' ] ].
++	t := MKCodeTourTemplate spec: (MKVideoSpec new sourceDir: dir; yourself) scene: sc.
++	lines := [ t sourceLines ] on: Error do: [:e | ^ self error: e messageText asString scene: i path: 'from/until' ].
++	lines isEmpty ifTrue: [ ^ self error: 'the selected source is empty' scene: i path: 'from/until' ].
++	lines size > 40 ifTrue: [ self warn: lines size printString, ' lines in one scene: at the default size they do not all fit on screen' scene: i path: 'from/until' ].
++	(lines anySatisfy: [:l | l anySatisfy: [:c | c asInteger between: 16r600 and: 16r6FF ] ]) ifTrue: [ self warn: 'Arabic letters inside the code/terminal lines: the monospace font may not have the glyphs' scene: i path: 'code' ].
++	(sc includesKey: 'at') ifTrue: [ self checkPoint: (sc at: 'at') scene: i path: 'at' ].
++	^ lines
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> sourceOf: sc index: i [
++	^ [ (MKCodeTourTemplate spec: (MKVideoSpec new sourceDir: dir; yourself) scene: sc) sourceLines ] on: Error do: [:e | nil ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkTour: sc index: i [
++	| lines t steps |
++	lines := self sourceOf: sc index: i.
++	lines isNil ifTrue: [ ^ self ].
++	t := MKCodeTourTemplate spec: (MKVideoSpec new sourceDir: dir; yourself) scene: sc.
++	steps := sc at: 'steps' ifAbsent: [ #() ].
++	(self isList: steps) ifFalse: [ ^ self error: 'steps must be a list' scene: i path: 'steps' ].
++	steps isEmpty ifTrue: [ self warn: 'no steps: the code is typed and nothing is explained' scene: i path: 'steps' ].
++	steps doWithIndex: [:st :j | | p |
++		p := 'steps[', j printString, ']'.
++		st isDictionary ifFalse: [ self error: 'a step must be an object' scene: i path: p ] ifTrue: [ self checkStep: st tour: t lines: lines scene: i path: p ] ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkStep: st tour: t lines: lines scene: i path: p [
++	| ref |
++	#('gap' 'back') do: [:k | (st includesKey: k) ifTrue: [ ((st at: k) isNumber and: [ (st at: k) >= 0 ]) ifFalse: [ self error: 'must be non-negative seconds' scene: i path: p, '.', k ] ] ].
++	(st includesKey: 'squiggle') ifTrue: [ | q |
++		q := st at: 'squiggle'.
++		q isDictionary ifFalse: [ ^ self error: 'squiggle must be an object with line, token, message' scene: i path: p, '.squiggle' ].
++		#('line' 'token' 'message') do: [:k | (q includesKey: k) ifFalse: [ self error: 'squiggle needs "', k, '"' scene: i path: p, '.squiggle' ] ].
++		(q includesKey: 'for') ifTrue: [ ((q at: 'for') isNumber and: [ (q at: 'for') > 0 ]) ifFalse: [ self error: 'for must be positive seconds' scene: i path: p, '.squiggle.for' ] ].
++		(q includesKey: 'message') ifTrue: [ (q at: 'message') isString ifFalse: [ self error: 'message must be text' scene: i path: p, '.squiggle.message' ] ].
++		(q includesKey: 'line') ifTrue: [ ref := [ t lineRef: (q at: 'line') in: lines ] on: Error do: [:e | self error: e messageText asString scene: i path: p, '.squiggle.line'. nil ].
++			(ref notNil and: [ (ref between: 1 and: lines size) not ]) ifTrue: [ self error: 'line number outside selected source' scene: i path: p, '.squiggle.line' ].
++			(ref notNil and: [ (q includesKey: 'token') and: [ ref between: 1 and: lines size ] ]) ifTrue: [ ((lines at: ref) includesSubstring: (q at: 'token')) ifFalse: [ self error: 'token ', (q at: 'token') printString, ' is not in line ', ref printString, ': ', (lines at: ref) trimBoth printString scene: i path: p, '.squiggle.token' ] ] ].
++		^ self ].
++	(st includesKey: 'panel') ifTrue: [ ((st at: 'panel') isCollection and: [ (st at: 'panel') isString not and: [ (st at: 'panel') allSatisfy: [:x | x isString ] ] ]) ifFalse: [ self error: 'panel must be a list of text lines' scene: i path: p, '.panel' ] ifTrue: [ (st at: 'panel') do: [:x | self checkText: x size: 30 scene: i path: p, '.panel' ] ]. ^ self ].
++	(st includesKey: 'lines') ifTrue: [ [ (t selection: (st at: 'lines') in: lines) do: [:n | (n between: 1 and: lines size) ifFalse: [ self error: 'line ', n printString, ' does not exist (the code has ', lines size printString, ' lines)' scene: i path: p, '.lines' ] ] ] on: Error do: [:e | self error: e messageText asString scene: i path: p, '.lines' ] ].
++	(st at: 'hold' ifAbsent: [ 1 ]) isNumber ifFalse: [ self error: 'hold must be a number (seconds)' scene: i path: p, '.hold' ] ifTrue: [ (st at: 'hold' ifAbsent: [ 1 ]) < 0 ifTrue: [ self error: 'hold cannot be negative' scene: i path: p, '.hold' ]. (st at: 'hold' ifAbsent: [ 1 ]) > 30 ifTrue: [ self warn: 'hold of ', (st at: 'hold') printString, ' s is very long' scene: i path: p, '.hold' ] ].
++	(st includesKey: 'say') ifTrue: [ (st at: 'say') isString ifFalse: [ self error: 'say must be text' scene: i path: p, '.say' ] ifTrue: [ self checkText: (st at: 'say') size: 34 scene: i path: p, '.say' ] ].
++	(st includesKey: 'marks') ifTrue: [ (st at: 'marks') do: [:mk | (mk isCollection and: [ mk size = 2 ]) ifFalse: [ self error: 'a mark is [line, token]' scene: i path: p, '.marks' ] ifTrue: [ ref := [ t lineRef: (mk at: 1) in: lines ] on: Error do: [:e | self error: e messageText asString scene: i path: p, '.marks'. nil ]. (ref notNil and: [ (ref between: 1 and: lines size) and: [ ((lines at: ref) includesSubstring: (mk at: 2)) not ] ]) ifTrue: [ self error: 'mark token ', (mk at: 2) printString, ' is not in line ', ref printString scene: i path: p, '.marks' ] ] ] ].
++	(st includesKey: 'values') ifTrue: [ (st at: 'values') do: [:v | [ t lineRef: (v at: 1) in: lines ] on: Error do: [:e | self error: e messageText asString scene: i path: p, '.values' ] ] ].
++	(#('lines' 'say' 'hold' 'note' 'marks' 'values' 'squiggle' 'panel' 'back' 'gap') includesAll: st keys) ifFalse: [ self warn: 'unknown step key in ', st keys asArray printString scene: i path: p ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkDiff: sc index: i [
++	#('old' 'new') do: [:k | | v |
++		v := sc at: k ifAbsent: [ nil ].
++		(self isList: v) ifFalse: [ self error: k, ' must be a non-empty list of code lines' scene: i path: k ] ifTrue: [ (v notEmpty and: [ v allSatisfy: [:l | l isString ] ]) ifFalse: [ self error: k, ' must be a non-empty list of code lines' scene: i path: k ] ] ].
++	((sc at: 'old' ifAbsent: [ nil ]) notNil and: [ (sc at: 'new' ifAbsent: [ nil ]) notNil and: [ (sc at: 'old') asArray = (sc at: 'new') asArray ] ]) ifTrue: [ self warn: 'old and new are identical: nothing will change on screen' scene: i path: 'new' ].
++	(sc includesKey: 'at') ifTrue: [ self checkPoint: (sc at: 'at') scene: i path: 'at' ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkFlow: sc index: i [
++	(sc at: 'flows' ifAbsent: [ #() ]) doWithIndex: [:f :j | | p ids |
++		p := 'flows[', j printString, ']'.
++		f isDictionary ifFalse: [ self error: 'a flow is an object with nodes and edges' scene: i path: p ] ifTrue: [
++			ids := (f at: 'nodes' ifAbsent: [ #() ]) collect: [:n | n first ].
++			ids isEmpty ifTrue: [ self error: 'needs "nodes": [[id, label, shape], ...]' scene: i path: p ].
++			(f at: 'edges' ifAbsent: [ #() ]) do: [:e | (e first: 2) do: [:id | (ids includes: id) ifFalse: [ self error: 'edge uses node id ', id printString, ' that is not in nodes' scene: i path: p, '.edges' ] ] ].
++			(f includesKey: 'at') ifTrue: [ self checkPoint: (f at: 'at') scene: i path: p, '.at' ] ] ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkTable: sc index: i [
++	| rows w |
++	rows := sc at: 'rows' ifAbsent: [ ^ self ].
++	(rows isCollection and: [ rows notEmpty and: [ rows allSatisfy: [:r | r isCollection and: [ r isString not ] ] ] ]) ifFalse: [ ^ self error: 'rows must be a list of lists' scene: i path: 'rows' ].
++	w := rows first size.
++	rows doWithIndex: [:r :j | r size = w ifFalse: [ self error: 'row ', j printString, ' has ', r size printString, ' cells, the header has ', w printString scene: i path: 'rows' ] ].
++	(sc at: 'highlight' ifAbsent: [ #() ]) do: [:h | ((h isCollection and: [ h size = 2 ]) and: [ (h first between: 1 and: rows size) and: [ h last between: 1 and: w ] ]) ifFalse: [ self error: 'highlight ', h asArray printString, ' is outside the table (', rows size printString, ' rows x ', w printString, ' columns, counted from 1)' scene: i path: 'highlight' ] ].
++	((sc at: 'colW' ifAbsent: [ 440 ]) * w + ((sc at: 'at' ifAbsent: [ { 100. 0 } ]) first) > width) ifTrue: [ self warn: 'the table is wider than the frame: ', w printString, ' columns of ', (sc at: 'colW' ifAbsent: [ 440 ]) printString, ' px from x ', ((sc at: 'at' ifAbsent: [ { 100. 0 } ]) first) printString scene: i path: 'colW' ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkTerminal: sc index: i [
++	(sc includesKey: 'at') ifTrue: [ self checkPoint: (sc at: 'at') scene: i path: 'at' ]
++]
++
++{ #category : 'reporting' }
++MKSpecValidator >> report [
++	| s |
++	s := WriteStream on: String new.
++	issues do: [:x | s nextPutAll: (x first = #error ifTrue: [ 'ERROR   ' ] ifFalse: [ 'warning ' ]); nextPutAll: (x second = 0 ifTrue: [ 'file     ' ] ifFalse: [ 'scene ', x second printString, '  ' ]); nextPutAll: x third; nextPutAll: ': '; nextPutAll: x fourth; nextPut: Character lf ].
++	self isValid ifFalse: [ s nextPutAll: 'Duration/estimate below covers valid scenes only; invalid scenes are skipped.'; nextPut: Character lf ].
++	s nextPutAll: self errors size printString, ' errors, ', self warnings size printString, ' warnings; video ', (seconds roundTo: 0.1) printString, ' s, ', frames printString, ' frames at ', fps printString, ' fps; estimated render time ', self estimatedRenderSeconds printString, ' s'.
++	^ s contents
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> isList: v [
++	^ v notNil and: [ v isCollection and: [ v isString not and: [ v isDictionary not ] ] ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkNumbers: sc index: i [
++	#('size' 'cps' 'view' 'speed' 'colW' 'gap' 'diffDur' 'lineGap') do: [:k |
++		(sc includesKey: k) ifTrue: [ ((sc at: k) isNumber and: [ (sc at: k) > 0 ]) ifFalse: [ self error: 'must be a positive number' scene: i path: k ] ] ].
++	#('start' 'diffAt' 'yOffset') do: [:k |
++		(sc includesKey: k) ifTrue: [ ((sc at: k) isNumber and: [ (sc at: k) >= 0 ]) ifFalse: [ self error: 'must be a non-negative number' scene: i path: k ] ] ].
++	#('start' 'diffAt') do: [:k | ((sc at: k ifAbsent: [ 0 ]) isNumber and: [ (sc at: 'seconds' ifAbsent: [ nil ]) isNumber ]) ifTrue: [ (sc at: k ifAbsent: [ 0 ]) >= (sc at: 'seconds') ifTrue: [ self error: 'animation starts after the scene ends' scene: i path: k ] ] ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkErd: sc index: i [
++	(sc includesKey: 'nodes') ifTrue: [ ((self isList: (sc at: 'nodes')) and: [ (sc at: 'nodes') allSatisfy: [:n | n isString ] ]) ifFalse: [ self error: 'nodes must be a list of names' scene: i path: 'nodes' ] ].
++	(sc includesKey: 'moves') ifTrue: [ (self isList: (sc at: 'moves')) ifFalse: [ ^ self error: 'moves must be a list' scene: i path: 'moves' ].
++		(sc at: 'moves') do: [:mv | mv isDictionary ifFalse: [ self error: 'move must be an object' scene: i path: 'moves' ] ifTrue: [ (mv at: 'node' ifAbsent: [ nil ]) isString ifFalse: [ self error: 'move needs node name' scene: i path: 'moves.node' ]. self checkPointVector: (mv at: 'by' ifAbsent: [ nil ]) scene: i path: 'moves.by' ] ] ]
++]
++
++{ #category : 'checks' }
++MKSpecValidator >> checkPointVector: v scene: i path: p [
++	((self isList: v) and: [ v size = 2 and: [ v allSatisfy: [:n | n isNumber ] ] ]) ifFalse: [ self error: 'must be two numbers' scene: i path: p ]
++]
+--- a/src/MK-Pipeline/MKSpecRenderJob.class.st
++++ b/src/MK-Pipeline/MKSpecRenderJob.class.st
+@@ -0,0 +1,56 @@
++"One isolated spec-render worker. Renders one scene or a still per scene, scales the fixed 1920x1080 authoring canvas, and profiles draw/copy/pipe/wait time. The coordinator supplies cache paths and owns concurrency."
++Class {
++ #name : 'MKSpecRenderJob',
++ #superclass : 'Object',
++ #category : 'MK-Pipeline',
++ #package : 'MK-Pipeline'
++}
++
++{ #category : 'running' }
++MKSpecRenderJob >> run [
++ | env spec mode index w h fps out nc sc build draw copy pipe wait total frames ba stream fifo done log cmd start ms memo reused |
++ env := OSEnvironment current.
++ spec := MKVideoSpec readFrom: (env at: 'MK_SPEC').
++ mode := env at: 'MK_MODE' ifAbsent: [ 'scene' ].
++ w := (env at: 'MK_W' ifAbsent: [ '960' ]) asInteger.
++ h := (env at: 'MK_H' ifAbsent: [ '540' ]) asInteger.
++ fps := (env at: 'MK_FPS' ifAbsent: [ '10' ]) asInteger.
++ out := env at: 'MK_TARGET'.
++ draw := 0. copy := 0. pipe := 0. wait := 0. build := 0. total := 0.
++ mode = 'sheet' ifTrue: [
++  spec scenes doWithIndex: [:d :i | | target |
++   build := build + (Time millisecondsToRun: [ sc := (spec templateFor: d) build ]).
++   nc := MKNCanvas width: w height: h.
++   draw := draw + (Time millisecondsToRun: [ self draw: sc on: nc fraction: 0.75 width: w height: h ]).
++   target := out asFileReference / ('scene-', i printString, '.bgra').
++   ba := ByteArray new: w*h*4. LibC uniqueInstance memCopy: nc surface getDataPtr to: ba size: w*h*4.
++   target binaryWriteStreamDo: [:raw | raw nextPutAll: ba ] ].
++  Stdio stdout nextPutAll: 'PROFILE build_ms=', build printString, ' draw_ms=', draw printString; lf; flush.
++  ^ self ].
++ index := (env at: 'MK_SCENE') asInteger.
++ build := Time millisecondsToRun: [ sc := (spec templateFor: (spec scenes at: index)) build ].
++ nc := MKNCanvas width: w height: h.
++ memo := MKSpecFrameMemo new scene: sc. reused := 0.
++ frames := (sc seconds * fps) rounded max: 1.
++ ba := ByteArray new: w*h*4.
++ fifo := out, '.fifo'. done := out, '.done'. log := out, '.fflog'.
++ LibC uniqueInstance system: 'rm -f ', fifo, ' ', done, '; mkfifo ', fifo.
++ cmd := '(ffmpeg -y -loglevel error -threads 1 -f rawvideo -pix_fmt bgra -s ', w printString, 'x', h printString, ' -r ', fps printString, ' -i ', fifo, ' -an -c:v libx264 -preset veryfast -threads 1 -crf 23 -pix_fmt yuv420p ', out, ' 2>', log, '; touch ', done, ') &'.
++ LibC uniqueInstance system: cmd.
++ stream := (File named: fifo) writeStream binary.
++ [ 1 to: frames do: [:f |
++  ((env at: 'MK_MEMO' ifAbsent: [ '1' ]) = '1' and: [ memo unchangedAt: f / frames * sc seconds ]) ifTrue: [ reused := reused + 1 ] ifFalse: [
++   draw := draw + (Time millisecondsToRun: [ self draw: sc on: nc fraction: f / frames width: w height: h ]).
++   copy := copy + (Time millisecondsToRun: [ LibC uniqueInstance memCopy: nc surface getDataPtr to: ba size: w*h*4 ]) ].
++  pipe := pipe + (Time millisecondsToRun: [ stream nextPutAll: ba ]) ] ] ensure: [ stream close ].
++ wait := Time millisecondsToRun: [ [ done asFileReference exists ] whileFalse: [ (Delay forMilliseconds: 20) wait ] ].
++ LibC uniqueInstance system: 'rm -f ', fifo, ' ', done.
++ Stdio stdout nextPutAll: 'PROFILE scene=', index printString, ' frames=', frames printString, ' reused=', reused printString, ' build_ms=', build printString, ' draw_ms=', draw printString, ' copy_ms=', copy printString, ' pipe_ms=', pipe printString, ' encode_tail_ms=', wait printString; lf; flush
++]
++
++{ #category : 'drawing' }
++MKSpecRenderJob >> draw: scene on: nc fraction: u width: w height: h [
++ nc draw: [:c | c pathTransform restoreAfter: [
++  c pathTransform scaleX: w / 1920.0 Y: h / 1080.0.
++  scene paint value: c value: nc value: u ] ]
++]

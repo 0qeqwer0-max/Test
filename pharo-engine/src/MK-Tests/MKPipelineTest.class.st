@@ -310,3 +310,186 @@ MKPipelineTest >> testModelFreeSpecRoundTripKeepsSizeAndPaths [
 	self assert: (back resolvePath: 'x.sql') equals: (dir / 'x.sql') fullName.
 	self assert: (back resolvePath: '/abs/x.sql') equals: '/abs/x.sql'
 ]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> validateScenes: scenes [
+	| dir spec |
+	dir := self tempDir.
+	spec := MKVideoSpec forScenes: scenes.
+	spec writeTo: (dir / 's.json') fullName.
+	^ MKSpecValidator validateFile: (dir / 's.json') fullName
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorAcceptsAGoodSpec [
+	| v |
+	v := self validateScenes: self genericSpec scenes.
+	self assert: v isValid.
+	self assert: v totalSeconds > 0.
+	self assert: v estimatedRenderSeconds > 0.
+	self assert: (v report includesSubstring: 'errors')
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorUnknownKindIsAnError [
+	| v |
+	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'hologram'; yourself }.
+	self deny: v isValid.
+	self assert: (v report includesSubstring: 'unknown kind').
+	self assert: (v report includesSubstring: 'codeTour')
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorMissingRequiredKey [
+	| v |
+	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'diff'; at: 'old' put: #('a'); yourself }.
+	self deny: v isValid.
+	self assert: (v report includesSubstring: '"new"')
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorBadColourIsAnError [
+	| v |
+	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'title'; at: 'texts' put: { OrderedDictionary new at: 'text' put: 'x'; at: 'color' put: 'mauve'; yourself }; yourself }.
+	self deny: v isValid.
+	self assert: (v report includesSubstring: 'color')
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorSelectorTokenMustMatch [
+	| v step |
+	step := OrderedDictionary new at: 'squiggle' put: (OrderedDictionary new at: 'line' put: 1; at: 'token' put: 'zzz'; at: 'message' put: 'm'; yourself); yourself.
+	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'steps' put: { step }; yourself }.
+	self deny: v isValid.
+	self assert: (v report includesSubstring: 'zzz')
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorMissingSourceFile [
+	| v |
+	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'codeTour'; at: 'file' put: 'no_such_file_9x.sql'; yourself }.
+	self deny: v isValid.
+	self assert: (v report includesSubstring: 'file not found')
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorTableHighlightOutOfRange [
+	| v |
+	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'table'; at: 'rows' put: #( #('h1' 'h2') #('a' 'b') ); at: 'highlight' put: #( #(3 1) ); yourself }.
+	self deny: v isValid.
+	self assert: (v report includesSubstring: 'highlight')
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorSecondsTooShortIsAWarning [
+	| v |
+	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'seconds' put: 1; at: 'steps' put: { OrderedDictionary new at: 'lines' put: #(1); at: 'hold' put: 5; yourself. OrderedDictionary new at: 'lines' put: #(1); at: 'hold' put: 5; yourself. OrderedDictionary new at: 'lines' put: #(1); at: 'hold' put: 5; yourself }; yourself }.
+	self assert: v isValid.
+	self assert: (v warnings anySatisfy: [:w | (w at: 3) = 'seconds' ])
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorErdKindNeedsAModel [
+	| v |
+	v := self validateScenes: { OrderedDictionary new at: 'kind' put: 'erdHighlight'; at: 'nodes' put: #('students'); yourself }.
+	self deny: v isValid.
+	self assert: (v report includesSubstring: 'model')
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorBadJsonAndMissingSpecFile [
+	| dir v |
+	dir := self tempDir.
+	(dir / 'bad.json') writeStreamDo: [:w | w nextPutAll: '{ not json' ].
+	v := MKSpecValidator validateFile: (dir / 'bad.json') fullName.
+	self deny: v isValid.
+	self assert: (v report includesSubstring: 'not parseable JSON/STON').
+	v := MKSpecValidator validateFile: (dir / 'gone.json') fullName.
+	self deny: v isValid.
+	self assert: (v report includesSubstring: 'not found')
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorMalformedFieldsDoNotAbortWholeFile [
+	| v |
+	v := self validateScenes: {
+		Dictionary new at: 'kind' put: 'diff'; at: 'old' put: #('x'); at: 'new' put: nil; yourself.
+		Dictionary new at: 'kind' put: 'flow'; at: 'flows' put: 42; yourself.
+		Dictionary new at: 'kind' put: 'terminal'; at: 'file' put: false; yourself.
+		Dictionary new at: 'kind' put: 'title'; at: 'texts' put: { Dictionary new at: 'text' put: 'x'; at: 'color' put: #(2 0 0); yourself }; yourself }.
+	self deny: v isValid.
+	#(1 2 3 4) do: [:i | self assert: (v errors anySatisfy: [:e | e second = i ]) ]
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorRejectsInvalidDimensionsAndTiming [
+	| d v |
+	d := self genericSpec asDictionary.
+	d at: 'width' put: 'wide'; at: 'fps' put: -1.
+	v := MKSpecValidator new validate: d; yourself.
+	self deny: v isValid.
+	v := self validateScenes: { Dictionary new at: 'kind' put: 'terminal'; at: 'code' put: #('ok'); at: 'seconds' put: 2; at: 'start' put: 3; at: 'speed' put: -1; yourself }.
+	self deny: v isValid.
+	self assert: v errors size >= 2
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorRtlAndPointsHaveFieldPaths [
+	| v |
+	v := self validateScenes: { Dictionary new at: 'kind' put: 'title'; at: 'texts' put: { Dictionary new at: 'text' put: ('مرحبا ', (String with: (Character value: 16r202E)), 'X'); at: 'at' put: #(9999 300); yourself }; yourself }.
+	self assert: v isValid.
+	self assert: (v warnings anySatisfy: [:w | (w last includesSubstring: 'RTL/LTR') ]).
+	self assert: (v warnings anySatisfy: [:w | (w at: 3) = 'texts[1].at' ])
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorBadCutAndOutOfRangeLineAreErrors [
+	| v |
+	v := self validateScenes: {
+		Dictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'from' put: 'missing'; yourself.
+		Dictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'steps' put: { Dictionary new at: 'squiggle' put: (Dictionary new at: 'line' put: 99; at: 'token' put: 'x'; at: 'message' put: 'm'; yourself); yourself }; yourself }.
+	self deny: v isValid.
+	#(1 2) do: [:i | self assert: (v errors anySatisfy: [:e | e second = i ]) ]
+]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> testGenericLabelsStayFixedWithCodeTourCamera [
+	| spec tl |
+	spec := MKVideoSpec forScenes: { Dictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'heading' put: 'Heading'; at: 'steps' put: { Dictionary new at: 'lines' put: #(1); at: 'hold' put: 1; yourself }; yourself }.
+	tl := spec timelines first.
+	self assert: (tl paint receiver instVarNamed: 'hud') size equals: 1
+]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> testTitleAndOutroKeepCommonCaptions [
+	| spec tls |
+	spec := MKVideoSpec forScenes: {
+		Dictionary new at: 'kind' put: 'title'; at: 'text' put: 'Title'; at: 'caption' put: 'Caption'; yourself.
+		Dictionary new at: 'kind' put: 'outro'; at: 'text' put: 'End'; at: 'caption' put: 'Caption'; yourself }.
+	tls := spec timelines.
+	self assert: (tls first paint receiver instVarNamed: 'hud') size equals: 3.
+	self assert: (tls second paint receiver instVarNamed: 'hud') size equals: 2
+]
+
+{ #category : 'tests render cache' }
+MKPipelineTest >> testFrameMemoTracksChangingAndHeldKeys [
+ | tl mob keys memo scene |
+ tl := MKTimeline new. mob := MKMob new. tl add: mob.
+ keys := MKKeys on: mob. keys keys: { { 0. #(0) }. { 1. #(1) }. { 4. #(1) } } kind: #opacity. tl play: keys at: 0.
+ scene := tl sceneSeconds: 5. memo := MKSpecFrameMemo new scene: scene.
+ self deny: (memo unchangedAt: 0.2).
+ self deny: (memo unchangedAt: 0.3).
+ self deny: (memo unchangedAt: 2).
+ self assert: (memo unchangedAt: 3).
+ self assert: (memo unchangedAt: 5)
+]
+
+{ #category : 'tests render cache' }
+MKPipelineTest >> testFrameMemoDoesNotReuseUpdaterFrames [
+ | tl mob memo |
+ tl := MKTimeline new. mob := MKMob new. tl add: mob.
+ (mob instVarNamed: 'ups') add: [:m :t | ].
+ memo := MKSpecFrameMemo new scene: (tl sceneSeconds: 3).
+ self deny: (memo unchangedAt: 1).
+ self deny: (memo unchangedAt: 2)
+]

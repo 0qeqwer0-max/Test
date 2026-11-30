@@ -181,7 +181,7 @@ mk-repo/
 - **MK-Render** (10 classes): Render pipeline: canvas, scene, render tool, encoder, mux and QA probes.
 - **MK-Script** (12 classes): Script, builder, text, scene classes and the Arabic video scene collection.
 - **MK-Tech** (3 classes): Technical visuals: dev visuals (terminal, trees, stacks, git, diff), diagrams (flowchart, sequence), charts.
-- **MK-Pipeline** (18 classes): ER model from SQL, auto timing, scene templates (ER and generic: codeTour, diff, flow, table, terminal, title, outro) and the video spec (spec -> video).
+- **MK-Pipeline** (21 classes): ER model from SQL, auto timing, scene templates (ER and generic: codeTour, diff, flow, table, terminal, title, outro) and the video spec (spec -> video).
 - **MK-Tests** (11 classes): SUnit tests.
 - **MK-Toolkit-Base** (1 classes): MKToolkit: abstract base with shared helpers for the class-side toolkits.
 - **MK-Toolkit-Code** (1 classes): MKCodeTour: pace-tuned code explanation (selection, diff, magic move).
@@ -192,3 +192,17 @@ See LICENSE.md and NOTICE. The licence of the project's own code has not been ch
 
 ## ملخص بالعربية
 MK أداة بايثارو (Pharo 12) لصناعة فيديوهات الشرح التقني والتعليمي. التحميل: `scripts/load_repo.st` أو Metacello من `src/`. التشغيل: `examples/hello.st` لمشهد بسيط، و`gallery/mk_gallery.st` للمعرض (55 قسماً)، و`scripts/run_tests.st` للاختبارات. كل ما في هذا الملف جُرّب عدا ما كُتب عليه "untested" (التحميل من github).
+
+## Check a video spec before rendering
+
+```sh
+scripts/validate_spec.sh examples/cpp/cpp_review_spec.json
+# deliberately invalid, returns nonzero:
+scripts/validate_spec.sh examples/cpp/cpp_review_spec_broken.json
+# render using the same shared runner:
+MK_SPEC=examples/cpp/cpp_review_spec.json scripts/fresh.sh scripts/load_repo.st scripts/spec_video.st
+```
+
+Errors/warnings have a scene index and field path. The report includes milliseconds for validation, whole-command wall time (fresh Pharo image and loading included), video length/frame count, and estimated rendering seconds. The estimate is machine-specific, not a deadline. See `examples/cpp/README.md` for compiler provenance and honest limits.
+
+Fast spec iteration (generic scenes): `python3 scripts/spec_render.py path.json --mode sheet` draws a contact sheet directly; `--mode preview --scene 5` makes a low-resolution single-scene preview; `--mode full` uses per-scene cache and stream-copy concatenation. `--jobs 2` enables isolated parallel images, subject to available CPU/memory. Detailed commands and limits: docs/AUTHORING.md.

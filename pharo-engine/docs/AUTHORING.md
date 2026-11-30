@@ -97,3 +97,40 @@ Kinds that need no model: title, outro, codeTour, diff, flow, table, terminal. E
 ```
 Every scene may also carry `heading`, `texts` (list of text, size, color gold|green|red|grey|white, at, from), `caption`, `seconds` (otherwise a rule or the built length). Files are relative to the spec file.
 
+
+## Validate a whole spec before rendering (round 8d)
+
+```sh
+scripts/validate_spec.sh examples/cpp/cpp_review_spec.json
+```
+
+This checks the full scene list and accumulates indexed errors instead of stopping at the first scene. `MKSpecValidator validateFile:` returns an object with `isValid`, `errors`, `warnings`, `report`, `totalSeconds`, and `estimatedRenderSeconds`. Each issue is `{severity. sceneIndex. fieldPath. message}`; scene 0 means a file-level issue.
+
+Checks cover format/version, integer dimensions/fps, required scene keys, known kinds, source paths, source cuts and line selectors, squiggle and mark tokens, named/RGB colours, points, text width heuristics, mixed Arabic/Latin text and hidden directional controls, table shape/highlights, flow edge references, ER model presence/move shape, negative/late timing and a codeTour shortened by explicit seconds. Unknown keys are warnings to catch typos. Invalid input returns a nonzero shell exit status. The deliberate failure example is `examples/cpp/cpp_review_spec_broken.json`.
+
+`VALIDATION-TIME` measures the validator only. `COMMAND-WALL-TIME` also includes copying a fresh Pharo image and loading the repository. Rendering estimate is `(frames * 0.05 + 5) rounded` seconds, calibrated on this machine and not a universal performance claim. The validator builds codeTour timelines to estimate their content-driven length but draws no pixels and launches no renderer.
+
+### Validator limits
+
+This is an in-code v1 schema, not an external JSON Schema standard implementation. STON reads the file, so some STON syntax beyond strict JSON may be accepted. It catches malformed shapes and reports their scene, but a malformed nested object can produce one general `invalid value` error for that scene rather than a tailored error for each field. File paths are checked for sources; output-parent writability is not proved and rendering can still fail on permissions, codecs or fonts. ER node existence and external layout/positions content are not fully checked. Width warnings are estimates, not proof of final layout. RTL checks flag risks; only rendered frames prove visual order. It does not compile C++ automatically: diagnostics are supplied evidence, collected separately for the example. No promise of catching every semantic or rendering error.
+
+## Fast iteration (round 8d speed addendum)
+
+```sh
+# 640x360 still per scene, drawn once at 75% of its duration, no video rendering:
+python3 scripts/spec_render.py examples/cpp/cpp_review_spec.json --mode sheet --out out/sheet.png
+# 640x360 at 6 fps, only scene 5:
+python3 scripts/spec_render.py examples/cpp/cpp_review_spec.json --mode preview --scene 5 --out out/preview.mp4
+# Full resolution and fps, independent cached scenes, then stream-copy concat:
+python3 scripts/spec_render.py examples/cpp/cpp_review_spec.json --mode full --out out/full.mp4
+# Optional parallel workers (default 1); --cold forces misses for measurement:
+python3 scripts/spec_render.py examples/cpp/cpp_review_spec.json --mode preview --jobs 2 --cold
+```
+
+No extra Python packages. Python standard library and existing ffmpeg/ffprobe only. Each scene gets an isolated fresh image. `--jobs` is explicit because more workers need more memory and one available CPU may make them slower.
+
+The cache key is SHA-256 of canonical scene data, top-level model/settings, dimensions/fps, all non-test Smalltalk source files (automatic template/engine version), and the contents of referenced source/positions files. Output filename and other scenes do not affect a scene's key. This is conservative: any engine/template source change invalidates all scenes. Changing one scene's caption invalidates just that scene. Cache files live in `out/scene-cache` and may be deleted safely. New renders are probed and moved into the cache only after success. The coordinator concatenates matching codec/resolution/fps clips without re-encoding. No audio or cross-scene transitions are supported by this path.
+
+Stateful ER layout scenes are deliberately excluded from cached/parallel video rendering: the old runner remains available and preserves their shared positions-file workflow. Contact sheets can still build them sequentially. Cache keys do not capture every external dependency (system fonts, ffmpeg binary, OS libraries). Clear the cache after changing those. No cross-process cache lock yet: do not launch two coordinators on the same cache simultaneously.
+
+The worker profiles scene build, drawing, pixel copy, encoder-pipe writes, and encoder-tail wait. Pipe time includes encoding backpressure; it is not a pure codec CPU measurement. It emits every requested output frame. Static-frame reuse only applies to a small known set of clamped animations with no updaters/trackers. Matching keyframe values or finished animations reuse the last pixel buffer; active transitions render normally. Unknown animation classes disable this optimization. Preview is for layout/motion checks, not judging full-resolution text quality. A single still cannot prove an entire scene is correct.

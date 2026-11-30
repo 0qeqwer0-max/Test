@@ -77,7 +77,7 @@ Everything not given is filled from the model: caption, heading, durations, node
 ## What this does not automate yet (limits)
 
 - **(Superseded by round 8c for the scene kinds listed below.) ER-only templates in 8b.** The T-SQL review video's scenes (code tour, flow diagram, code diff, terminal, summary table) use `MKCodeTour`, `MKDiagrams` and the other builders directly; they have no `MKSceneTemplate` subclasses, so `examples/tsql_review.st` still needs its own 149 lines. The mechanism is general (one subclass per kind), the templates are not written.
-- **A spec needs a model.** `MKVideoSpec` carries an `MKErdModel`, so it describes ER-diagram videos. Videos that are not about a model (a code tour of a SQL file, a chart) need a scene kind that reads its own parameters, not a model.
+- **(Superseded by round 8c.) A spec needs a model.** `MKVideoSpec` carries an `MKErdModel`, so it describes ER-diagram videos. Videos that are not about a model (a code tour of a SQL file, a chart) need a scene kind that reads its own parameters, not a model.
 - **The spec round trip keeps the data, not the key order** inside scene dictionaries (JSON objects come back unordered). `describe` and the render do not depend on that order.
 - **`MKSqlSchemaImporter` is a small scanner, not a SQL parser.** It understands `CREATE TABLE` with columns, inline or table-level primary keys, inline / table-level / `CONSTRAINT` foreign keys, and computed columns; it skips `ALTER`, `INSERT`, `CHECK`, `UNIQUE`, indexes, `GO` and `USE`, and lists references to tables it never saw in `warnings`. Nested types, schemas beyond a `dbo.` prefix and quoted identifiers beyond `[ ]` / `"` / backtick are not handled.
 - **Timing is a rule, not a judgement.** `MKAutoTiming` gives 14 characters per second plus 1.2 s for a caption (at least 2.5 s) and 6 s spread over the shapes (clamped 0.08..0.3 s). A scene can always override it with a `seconds` key.
@@ -106,4 +106,44 @@ Rendered once: 213.1 s, 13 scenes, 1920x1080, 20 fps (`out/tsql_review_spec.mp4`
 - Scene length of a codeTour is the built length plus 1 s, as in the script; describe builds the tour to know it.
 - Scenes not covered by a kind (any builder other than codeTour, diff, flow, table, terminal, title, outro, ER kinds) still need Smalltalk. There are about 50 other builders; each needs a small template class.
 - No transitions between scenes and no audio kind in the spec.
-- Spec errors (a missing text, a wrong key) are reported by the first scene that hits them, with the text or key in the message; there is no schema check of the whole file up front.
+- **(Superseded by round 8d validator.)** Spec errors (a missing text, a wrong key) are reported by the first scene that hits them, with the text or key in the message; there is no schema check of the whole file up front.
+
+## Round 8d: preflight validator and a C++ review spec
+
+The student's source is kept byte-for-byte (after separating it from the surrounding message) in `examples/cpp/student.cpp`: 1,606 UTF-8 bytes. `wrap.cpp` separates the three exercises into functions and uses `#line` to preserve student-source diagnostics. g++ 11.4.0 ran on the original and on separately saved syntax/scope probes. All raw output is included. Logical findings and assumptions are labelled as my review, not compiler output. There is no interactive execution coverage claim.
+
+The video uses only `cpp_review_spec.json` and text evidence/source files, through the existing shared `scripts/spec_video.st`. No example-specific Smalltalk video script was added. It uses 12 scenes: title, two terminal scenes, four codeTours, three diffs, table, outro. The spec was written from 18:12:19 to 18:13:39 EET on November 30, 2026: 80 seconds for initial content authoring, excluding compiler evidence collection, validator development, later review and documentation. Round 8d as a whole started about 18:05, which is not the spec-writing time.
+
+Initial validator measurement on this spec: 205 ms, 0 errors and 0 warnings, estimated render 144 s for 138.5 s of video (2,771 nominal rounded frames at 20 fps). Final post-hardening measurements and actual render time are recorded below. The estimate is calibrated on the previous T-SQL video, not measured on the C++ render in advance.
+
+A single command now checks the full file, reports scene-indexed issues and returns a failing shell status for invalid input. It reports pure validation separately from fresh-image startup/loading wall time. Deliberate failures cover a missing source, a selector with no match, a null diff input, an invalid colour and a table highlight outside the rows.
+
+Scope: changes are confined to MK-Pipeline/MK-Tests plus scripts, examples and documentation. No shared drawing/render engine change in 8d. The last full engine gallery regression is still round 8b: 55/55 sections DONE and pixel-identical to round 7. That historical result is not a claim that 8d re-rendered the gallery. Final tests and the new video's sampled pixels are checked separately.
+
+Visual review of the first C++ render caught template headings moving with the codeTour camera. Fixed in MK-Pipeline: generic labels now use the fixed overlay layer; title/outro also apply their common decorations. No camera or renderer implementation changed. The first render took 182 s wall time, slower than the 144 s estimate by 38 s (26%). A corrected render is recorded below; the estimate is intentionally not tuned after observing this result.
+
+### Speed measurements, round 8d addendum
+
+Same C++ content, 1920x1080/20fps, 138.55 s, 2,771 frames:
+
+| operation | measured wall time | notes |
+| --- | ---: | --- |
+| Previous corrected full render | 187 s | single fresh image, original shared renderer path |
+| Cold per-scene cached path | 152.825 s | 12 misses, sequential isolated images, veryfast encoder, exact static-frame reuse |
+| One caption changed in scene 5 | 8.319 s | 11 hits, 1 miss, only 140 frames re-rendered |
+| Same edited spec again | 0.106 s | 12 hits, concat 0.065 s |
+| Direct 12-scene preview sheet | 5.258 s | 640x360, one frame at 75% per scene, includes startup |
+| Single diff preview, before reuse | 4.766 s | 640x360/6fps, draw 1,410 ms |
+| Single diff preview, after reuse | 4.079 s | draw 792 ms, 19/42 buffers reused, exact decoded pixels (PSNR infinity) |
+
+Cold cache profile sums: scene construction 359 ms, drawing 79,915 ms, pixel copying 1,365 ms, pipe writes/backpressure 24,924 ms, encoder tail 3,132 ms. Approximately 43 s remains in fresh-image startup/loading and coordinator overhead across 12 scenes. Encoder work overlaps drawing; pipe time includes backpressure, so this is not an exclusive CPU breakdown. There are 1,560 reused static frames out of 2,771; active animation frames are not skipped. Cold improvement is 18%, not an order-of-magnitude win; the big benefit is iteration after edits. Cache and encoder settings changed together, so this is not a controlled claim that memoization alone saved all 34 s.
+
+The host exposes one CPU. Parallel workers are optional and measured separately below; there is no promise of a speedup here. Each scene has its own FIFO/log/done files in an isolated temporary folder, avoiding the old renderer's global marker files. Cache clips are verified before an atomic rename. Concurrent coordinators sharing a cache are not supported. System font/codec/library upgrades need a manual cache clear.
+
+Python priority example: real before/after execution, six-scene spec, initial contact sheet 3.924 s. Full cold-path render 39.611 s, 31.0 s of 1080p/20fps video (620 frames). From the relay timestamp 18:26:38 to finished mp4 timestamp 18:28:19.849: 101.85 s. Delivered after final visual inspection around 18:28:50. This wall time includes receiving the task, authoring/running Python, spec writing/validation, preview and rendering.
+
+Parallel feasibility probe, two independent short scenes at 640x360/6fps: sequential 7.666 s, two workers 8.706 s, decoded PSNR infinity. Two fresh images can run concurrently, but on the exposed single CPU this was 14% slower, so default jobs stays 1. This tiny probe does not establish scaling on a multi-core machine.
+
+Final correctness checks: 113 SUnit tests, 0 failures, 0 errors; 4 Python cache-key tests pass. Every C++ preview frame was compared with memoization disabled/enabled: 831 frames, 437 reused, exact BGRA bytes. This is a direct pixel regression of the new memo path, separate from the historical 55-section gallery run. The single diff encoded before/after comparison and parallel probe also have PSNR infinity.
+
+Final validator checks: C++ valid spec 219 ms (3,463 ms whole command), zero errors/warnings; broken copy 230 ms (3,512 ms command), five errors, exit 1. Python final spec 52 ms (3,711 ms command), zero errors/warnings. Final video frame counts are taken from ffprobe, not just duration arithmetic. The initial C++ content spec was 365 pretty-printed lines / 8,405 characters after the readability edits, with 12 scenes. Final authoring-system source changes add MKSpecValidator, MKSpecRenderJob and MKSpecFrameMemo, taking MK-Pipeline to 21 classes. No dependency installation or push.

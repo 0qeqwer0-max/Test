@@ -72,3 +72,8 @@ Round 3: 55/55 DONE in a fresh image, 42 tests pass; sections 6, 9, 26, 34, 36, 
 
 ## Round 8a (layout layer)
 Full 55-section regression after the last source change: 55/55 DONE (the run was resumed twice after sandbox restarts, each section runs in its own fresh image). All 55 outputs pixel-identical to the round 7 outputs (ffmpeg psnr inf). 73 SUnit tests, 0 failures, 0 errors. New: examples/erd_school.st (auto frame and numeric-edit frame viewed) and a features frame (weak, identifying, composite, multi, derived, relationship attribute) viewed. Editor window UNTESTED.
+
+## Round 8d (pipeline only)
+Compared every source class/package against the delivered 8c archive. Changes are confined to MK-Pipeline and MK-Tests (full inventory in ROUND8D_SOURCE_DIFF.txt). In particular, all renderer, camera, animation and codeTour builder source files are unchanged. No new full-gallery run is claimed for 8d. The preceding full engine regression remains the 8b result reported at delivery: 55/55 DONE, pixel-identical to round 7. New C++ video: sampled frames are inspected after template changes, including heading/caption visibility during codeTour camera moves. Tests and final timings are in AUTHORING_COST.md.
+
+Speed addendum verification: 113 SUnit tests (0/0), 4 Python cache-key tests. `scripts/verify_frame_memo.st` compares all 831 C++ preview frames at 640x360/6fps, exact BGRA bytes, with 437 frames reused. No render/animation/camera class changed. Two-worker probe decoded pixel equality: PSNR infinity. C++ corrected original-path render and Python cached-path render contact sheets inspected; changed-caption frame inspected. Historical full gallery results are not substituted for these new-path checks.

@@ -1,0 +1,7 @@
+student.cpp:24:10: error: expected ';' before '}' token
+student.cpp:29:14: error: 'invome' was not declared in this scope; did you mean 'income'?
+student.cpp:37:30: error: statement cannot resolve address of overloaded function
+student.cpp:38:31: error: statement cannot resolve address of overloaded function
+student.cpp:39:31: error: statement cannot resolve address of overloaded function
+student.cpp:40:33: error: statement cannot resolve address of overloaded function
+student.cpp:52:19: error: 'Row' was not declared in this scope

@@ -1,0 +1,100 @@
+{
+  "format": "mk-video-spec",
+  "version": 1,
+  "title": "Python mutable default",
+  "output": "../../out/python_fast.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "scenes": [
+    {
+      "kind": "title",
+      "text": "غلطة صغيرة في بايثون",
+      "subtitle": "القائمة الافتراضية بتفضل عايشة بين النداءات",
+      "seconds": 3
+    },
+    {
+      "kind": "codeTour",
+      "file": "mutable_default.py",
+      "heading": "متوقع قائمة جديدة؟ مش هنا",
+      "size": 37,
+      "at": [
+        180,
+        300
+      ],
+      "cps": 200,
+      "seconds": 10,
+      "steps": [
+        {
+          "lines": [
+            1
+          ],
+          "say": "القائمة دي بتتعمل مرة واحدة وقت تعريف الدالة",
+          "hold": 3
+        },
+        {
+          "lines": [
+            5,
+            6
+          ],
+          "say": "النداء التاني بيكمل على نفس القائمة",
+          "hold": 3
+        }
+      ]
+    },
+    {
+      "kind": "terminal",
+      "file": "bug_output.txt",
+      "heading": "خرج حقيقي من python3",
+      "size": 45,
+      "at": [
+        430,
+        360
+      ],
+      "speed": 100,
+      "seconds": 4,
+      "caption": "النداء التاني رجع A و B، مش B لوحدها"
+    },
+    {
+      "kind": "diff",
+      "heading": "الحل: نعمل القائمة جوه الدالة",
+      "old": [
+        "def add_item(item, items=[]):",
+        "    items.append(item)",
+        "    return items"
+      ],
+      "new": [
+        "def add_item(item, items=None):",
+        "    if items is None:",
+        "        items = []",
+        "    items.append(item)",
+        "    return items"
+      ],
+      "at": [
+        210,
+        350
+      ],
+      "size": 38,
+      "seconds": 7,
+      "caption": "استخدم None، وبعدها اعمل قائمة جديدة لكل نداء"
+    },
+    {
+      "kind": "terminal",
+      "file": "fixed_output.txt",
+      "heading": "بعد الإصلاح، تشغيل حقيقي",
+      "at": [
+        430,
+        360
+      ],
+      "size": 45,
+      "speed": 100,
+      "seconds": 4,
+      "caption": "كل نداء بقى ليه قائمته"
+    },
+    {
+      "kind": "outro",
+      "text": "بلاش قائمة قابلة للتعديل كقيمة افتراضية",
+      "seconds": 3
+    }
+  ]
+}

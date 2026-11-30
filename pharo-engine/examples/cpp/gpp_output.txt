@@ -1,0 +1,51 @@
+student.cpp: In function 'void part2()':
+student.cpp:24:10: error: expected ';' before '}' token
+   24 |       i++
+      |          ^
+      |          ;
+   25 |   } while (income[i-1]>0);
+      |   ~       
+student.cpp:29:14: error: 'invome' was not declared in this scope; did you mean 'income'?
+   29 |       sum += invome[y];
+      |              ^~~~~~
+      |              income
+student.cpp:37:30: error: statement cannot resolve address of overloaded function
+   37 |   cout << "Sum: "<< sum; endl;
+      |                              ^
+student.cpp:38:31: error: statement cannot resolve address of overloaded function
+   38 |   cout << "Max: " << max; endl;
+      |                               ^
+student.cpp:39:31: error: statement cannot resolve address of overloaded function
+   39 |   cout << "Min: " << min; endl;
+      |                               ^
+student.cpp:40:33: error: statement cannot resolve address of overloaded function
+   40 |   cout << "Count: " << i-1; endl;
+      |                                 ^
+student.cpp: In function 'void part3()':
+student.cpp:52:19: error: 'Row' was not declared in this scope
+   52 |     cin >> course[Row][Col];
+      |                   ^~~
+student.cpp:57:12: error: 's' was not declared in this scope
+   57 |   if ((sum/s)>=85) {
+      |            ^
+student.cpp:58:9: error: 'Row' was not declared in this scope
+   58 |       G[Row]="Ex";
+      |         ^~~
+student.cpp:61:9: error: 'Row' was not declared in this scope
+   61 |       G[Row]="VG";
+      |         ^~~
+student.cpp:64:9: error: 'Row' was not declared in this scope
+   64 |       G[Row]="G";
+      |         ^~~
+student.cpp:67:9: error: 'Row' was not declared in this scope
+   67 |       G[Row]="Pass";
+      |         ^~~
+student.cpp:70:7: error: 'Row' was not declared in this scope
+   70 |     G[Row]="FAILL, BIG ZERO, KA7KA KEBERA"
+      |       ^~~
+student.cpp:76:22: error: 'Row' was not declared in this scope
+   76 |       cout << course[Row][Col] << endl;
+      |                      ^~~
+student.cpp:78:13: error: 'Row' was not declared in this scope
+   78 |   cout << G[Row] << endl;
+      |             ^~~

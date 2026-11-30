@@ -1,0 +1,30 @@
+{
+  "mode": "preview",
+  "width": 640,
+  "height": 360,
+  "fps": 6,
+  "jobs": 1,
+  "hits": 0,
+  "misses": 2,
+  "scenes": [
+    {
+      "scene": 1,
+      "cache": "miss",
+      "seconds": 3.911,
+      "profile": [
+        "PROFILE scene=1 frames=18 reused=14 build_ms=0 draw_ms=149 copy_ms=0 pipe_ms=14 encode_tail_ms=48"
+      ]
+    },
+    {
+      "scene": 2,
+      "cache": "miss",
+      "seconds": 3.737,
+      "profile": [
+        "PROFILE scene=2 frames=18 reused=16 build_ms=0 draw_ms=76 copy_ms=0 pipe_ms=9 encode_tail_ms=50"
+      ]
+    }
+  ],
+  "concat_seconds": 0.01,
+  "wall_seconds": 7.666,
+  "output": "parallel_serial.mp4"
+}

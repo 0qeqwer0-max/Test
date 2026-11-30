@@ -1,0 +1,110 @@
+{
+  "mode": "full",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "jobs": 1,
+  "hits": 0,
+  "misses": 12,
+  "scenes": [
+    {
+      "scene": 1,
+      "cache": "miss",
+      "seconds": 5.775,
+      "profile": [
+        "PROFILE scene=1 frames=80 reused=68 build_ms=0 draw_ms=726 copy_ms=15 pipe_ms=1275 encode_tail_ms=280"
+      ]
+    },
+    {
+      "scene": 2,
+      "cache": "miss",
+      "seconds": 7.464,
+      "profile": [
+        "PROFILE scene=2 frames=140 reused=112 build_ms=41 draw_ms=1835 copy_ms=36 pipe_ms=1747 encode_tail_ms=236"
+      ]
+    },
+    {
+      "scene": 3,
+      "cache": "miss",
+      "seconds": 14.934,
+      "profile": [
+        "PROFILE scene=3 frames=307 reused=155 build_ms=53 draw_ms=8315 copy_ms=214 pipe_ms=2465 encode_tail_ms=186"
+      ]
+    },
+    {
+      "scene": 4,
+      "cache": "miss",
+      "seconds": 20.271,
+      "profile": [
+        "PROFILE scene=4 frames=363 reused=151 build_ms=76 draw_ms=14007 copy_ms=222 pipe_ms=2295 encode_tail_ms=174"
+      ]
+    },
+    {
+      "scene": 5,
+      "cache": "miss",
+      "seconds": 7.552,
+      "profile": [
+        "PROFILE scene=5 frames=140 reused=68 build_ms=0 draw_ms=2778 copy_ms=91 pipe_ms=967 encode_tail_ms=266"
+      ]
+    },
+    {
+      "scene": 6,
+      "cache": "miss",
+      "seconds": 7.442,
+      "profile": [
+        "PROFILE scene=6 frames=140 reused=115 build_ms=39 draw_ms=1444 copy_ms=29 pipe_ms=1782 encode_tail_ms=297"
+      ]
+    },
+    {
+      "scene": 7,
+      "cache": "miss",
+      "seconds": 22.702,
+      "profile": [
+        "PROFILE scene=7 frames=491 reused=254 build_ms=69 draw_ms=14485 copy_ms=252 pipe_ms=3712 encode_tail_ms=206"
+      ]
+    },
+    {
+      "scene": 8,
+      "cache": "miss",
+      "seconds": 10.457,
+      "profile": [
+        "PROFILE scene=8 frames=180 reused=108 build_ms=1 draw_ms=5312 copy_ms=76 pipe_ms=1588 encode_tail_ms=234"
+      ]
+    },
+    {
+      "scene": 9,
+      "cache": "miss",
+      "seconds": 31.637,
+      "profile": [
+        "PROFILE scene=9 frames=490 reused=199 build_ms=78 draw_ms=23808 copy_ms=309 pipe_ms=3159 encode_tail_ms=204"
+      ]
+    },
+    {
+      "scene": 10,
+      "cache": "miss",
+      "seconds": 10.468,
+      "profile": [
+        "PROFILE scene=10 frames=180 reused=108 build_ms=1 draw_ms=5104 copy_ms=74 pipe_ms=1569 encode_tail_ms=248"
+      ]
+    },
+    {
+      "scene": 11,
+      "cache": "miss",
+      "seconds": 7.166,
+      "profile": [
+        "PROFILE scene=11 frames=180 reused=148 build_ms=1 draw_ms=1442 copy_ms=41 pipe_ms=2204 encode_tail_ms=248"
+      ]
+    },
+    {
+      "scene": 12,
+      "cache": "miss",
+      "seconds": 6.789,
+      "profile": [
+        "PROFILE scene=12 frames=80 reused=74 build_ms=0 draw_ms=659 copy_ms=6 pipe_ms=2161 encode_tail_ms=553"
+      ]
+    }
+  ],
+  "concat_seconds": 0.127,
+  "wall_seconds": 152.825,
+  "output": "cpp_cached_full.mp4"
+}

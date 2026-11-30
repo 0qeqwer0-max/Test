@@ -1,0 +1,22 @@
+{
+  "format": "mk-video-spec",
+  "version": 1,
+  "title": "Python mutable default",
+  "output": "../../out/python_fast.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "scenes": [
+    {
+      "kind": "title",
+      "text": "غلطة صغيرة في بايثون",
+      "subtitle": "القائمة الافتراضية بتفضل عايشة بين النداءات",
+      "seconds": 3
+    },
+    {
+      "kind": "outro",
+      "text": "بلاش قائمة قابلة للتعديل كقيمة افتراضية",
+      "seconds": 3
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+MK-LOADED
+0 errors, 0 warnings; video 138.5 s, 2771 frames at 20 fps; estimated render time 144 s
+VALIDATION-TIME 219 ms
+SPEC-OK
+COMMAND-WALL-TIME 3463 ms

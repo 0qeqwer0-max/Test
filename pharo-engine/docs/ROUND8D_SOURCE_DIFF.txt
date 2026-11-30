@@ -1,0 +1,12 @@
+Compared with delivered 8c archive. Unchanged source files: 234
+Changed:
+src/MK-Pipeline/MKCodeTourTemplate.class.st
+src/MK-Pipeline/MKSceneTemplate.class.st
+src/MK-Pipeline/MKOutroTemplate.class.st
+src/MK-Pipeline/MKTitleTemplate.class.st
+src/MK-Tests/MKPipelineTest.class.st
+New:
+src/MK-Pipeline/MKSpecFrameMemo.class.st
+src/MK-Pipeline/MKSpecValidator.class.st
+src/MK-Pipeline/MKSpecRenderJob.class.st
+All changes are MK-Pipeline or MK-Tests. No engine package changes.

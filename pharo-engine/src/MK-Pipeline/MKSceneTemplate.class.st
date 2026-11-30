@@ -77,7 +77,7 @@ MKSceneTemplate >> addLabel: aString size: px color: col at: aPoint to: tl from:
 		ifTrue: [ (Smalltalk at: #MKMob) arText: aString size: px ]
 		ifFalse: [ MKToolkit label: aString size: px color: col at: aPoint ].
 	(self hasArabic: aString) ifTrue: [ l at: aPoint. l stroke: col ].
-	tl add: l. MKToolkit fade: l tl: tl from: t to: nil. ^ l
+	tl addFixed: l. MKToolkit fade: l tl: tl from: t to: nil. ^ l
 ]
 
 { #category : 'helpers' }

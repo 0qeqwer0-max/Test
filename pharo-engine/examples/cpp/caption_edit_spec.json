@@ -1,0 +1,365 @@
+{
+  "format": "mk-video-spec",
+  "version": 1,
+  "title": "C++ review",
+  "output": "../../out/cpp_review.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "scenes": [
+    {
+      "kind": "title",
+      "text": "نراجع الكود قبل الرندر",
+      "subtitle": "C++ | g++ 11.4.0 | الكود الأصلي زي ما هو",
+      "seconds": 4
+    },
+    {
+      "kind": "terminal",
+      "heading": "ده خرج المترجم الحقيقي",
+      "file": "compiler_excerpt.txt",
+      "size": 28,
+      "at": [
+        90,
+        230
+      ],
+      "speed": 500,
+      "lineGap": 0.08,
+      "seconds": 7,
+      "caption": "السطور دي مقتطف حرفي. السجل الكامل موجود مع المثال",
+      "captionY": 940
+    },
+    {
+      "kind": "codeTour",
+      "heading": "الجزء الأول: البحث في المصفوفة",
+      "file": "student.cpp",
+      "from": "// Array:",
+      "until": "//----------------",
+      "size": 30,
+      "at": [
+        160,
+        180
+      ],
+      "view": 12,
+      "cps": 170,
+      "steps": [
+        {
+          "lines": {
+            "find": "i<11"
+          },
+          "say": "الحدود هنا صح: من صفر لحد عشرة",
+          "hold": 3
+        },
+        {
+          "lines": {
+            "find": "if (y==x[i])"
+          },
+          "say": "لو الرقم متكرر، هيطبع كل الأماكن",
+          "hold": 3
+        },
+        {
+          "lines": {
+            "find": "Element Number:"
+          },
+          "say": "قراءتي: ناقص سطر جديد ورسالة لو ملقاش الرقم",
+          "hold": 4
+        }
+      ]
+    },
+    {
+      "kind": "codeTour",
+      "heading": "أخطاء المترجم في جزء الدخل",
+      "file": "student.cpp",
+      "from": "  double income",
+      "until": "//-----------------------------------------------",
+      "size": 30,
+      "at": [
+        160,
+        180
+      ],
+      "view": 12,
+      "cps": 170,
+      "steps": [
+        {
+          "squiggle": {
+            "line": "i++",
+            "token": "i++",
+            "message": "g++: expected semicolon",
+            "for": 3
+          }
+        },
+        {
+          "lines": {
+            "find": "i++"
+          },
+          "say": "المترجم فعلا اشتكى: ناقص فاصلة منقوطة",
+          "hold": 3
+        },
+        {
+          "squiggle": {
+            "line": "invome",
+            "token": "invome",
+            "message": "g++: not declared",
+            "for": 3
+          }
+        },
+        {
+          "lines": {
+            "find": "invome"
+          },
+          "say": "الاسم اتكتب غلط. المصفوفة اسمها income",
+          "hold": 3
+        },
+        {
+          "lines": {
+            "find": "; endl;"
+          },
+          "say": "المترجم رافض endl لوحدها. وصلها بسلسلة الطباعة",
+          "hold": 4
+        }
+      ]
+    },
+    {
+      "kind": "diff",
+      "heading": "إصلاحات نحوية صغيرة",
+      "old": [
+        "i++",
+        "sum += invome[y];",
+        "cout << \"Sum: \" << sum; endl;"
+      ],
+      "new": [
+        "i++;",
+        "sum += income[y];",
+        "cout << \"Sum: \" << sum << endl;"
+      ],
+      "size": 32,
+      "at": [
+        200,
+        350
+      ],
+      "caption": "إصلاح النحو خطوة أولى، ولسه الحساب محتاج مراجعة",
+      "seconds": 7
+    },
+    {
+      "kind": "terminal",
+      "heading": "بعد إصلاح النحو فقط: تحذيرات حقيقية",
+      "file": "warning_excerpt.txt",
+      "size": 28,
+      "at": [
+        90,
+        250
+      ],
+      "speed": 500,
+      "lineGap": 0.1,
+      "seconds": 7,
+      "caption": "جولة تانية على نسخة معدلة، مش خرج الكود الأصلي",
+      "captionY": 940
+    },
+    {
+      "kind": "codeTour",
+      "heading": "قراءتي: الحساب محتاج يتظبط",
+      "file": "student.cpp",
+      "from": "  double income",
+      "until": "//-----------------------------------------------",
+      "size": 30,
+      "at": [
+        160,
+        180
+      ],
+      "view": 12,
+      "cps": 170,
+      "steps": [
+        {
+          "lines": {
+            "find": "int i;"
+          },
+          "say": "ابدأ العداد بصفر، ومتعديش سعة المصفوفة",
+          "hold": 4,
+          "marks": [
+            [
+              "int i;",
+              "i"
+            ]
+          ]
+        },
+        {
+          "lines": {
+            "find": "int sum,min,max;"
+          },
+          "say": "ابدأ المجموع بصفر. والأقل والأكبر من أول قيمة صحيحة",
+          "hold": 4
+        },
+        {
+          "lines": {
+            "find": "y < 1000"
+          },
+          "say": "لف على عدد القيم اللي دخلت، مش الألف خانة",
+          "hold": 4
+        },
+        {
+          "lines": {
+            "find": "sum/(i+1)"
+          },
+          "say": "قراءتي: المتوسط يقسم على العدد الفعلي، وبشرط أكبر من صفر",
+          "hold": 4
+        }
+      ]
+    },
+    {
+      "kind": "diff",
+      "heading": "اقتراح حساب الدخل، بافتراض الوقوف عند قيمة غير موجبة",
+      "old": [
+        "int i;",
+        "int sum,min,max;",
+        "for (int y = 0; y < 1000; y++) {",
+        "  sum += invome[y];",
+        "}",
+        "cout << sum/(i+1);"
+      ],
+      "new": [
+        "int count = 0; double sum = 0, value;",
+        "double lo = 0, hi = 0;",
+        "while (count < 1000 && cin >> value && value > 0) {",
+        "  if (count == 0) lo = hi = value;",
+        "  lo = min(lo, value); hi = max(hi, value);",
+        "  sum += value; ++count;",
+        "}",
+        "if (count > 0) cout << sum / count;"
+      ],
+      "size": 29,
+      "at": [
+        190,
+        300
+      ],
+      "caption": "اقتراح مني، مش رسالة مترجم. بيرفض القيم غير الموجبة",
+      "seconds": 9
+    },
+    {
+      "kind": "codeTour",
+      "heading": "جزء الدرجات: الأقواس أنهت نطاق Row",
+      "file": "student.cpp",
+      "from": "  int course",
+      "size": 30,
+      "at": [
+        160,
+        180
+      ],
+      "view": 12,
+      "cps": 170,
+      "steps": [
+        {
+          "lines": {
+            "find": "for (int Row"
+          },
+          "say": "حلقة الطالب بتخلص قبل حلقة المواد",
+          "hold": 4
+        },
+        {
+          "squiggle": {
+            "line": "cin >> course",
+            "token": "Row",
+            "message": "g++: Row not declared",
+            "for": 3
+          }
+        },
+        {
+          "lines": {
+            "find": "sum/s"
+          },
+          "say": "والمترجم فعلا مش لاقي تعريف للمتغير s",
+          "hold": 4
+        },
+        {
+          "lines": {
+            "find": "FAILL,"
+          },
+          "say": "ناقص فاصلة منقوطة. ظهرت في تجربة تانية بعد تعريف Row",
+          "hold": 4
+        }
+      ]
+    },
+    {
+      "kind": "diff",
+      "heading": "قراءتي: خلي المواد والحساب جوه حلقة الطالب",
+      "old": [
+        "for (int Row = 0; Row < 6; Row++) {",
+        "  cout << Row + 1;",
+        "}",
+        "for (int Col = 0; Col < 6; Col++) {",
+        "  cin >> course[Row][Col];",
+        "  sum += course[Row][Col];",
+        "  course[Row][5] = sum;",
+        "}"
+      ],
+      "new": [
+        "for (int Row = 0; Row < 6; Row++) {",
+        "  int sum = 0;",
+        "  for (int Col = 0; Col < 6; Col++) {",
+        "    cin >> course[Row][Col];",
+        "    sum += course[Row][Col];",
+        "  }",
+        "  double avg = sum / 6.0;",
+        "  // grade + print here, using avg",
+        "}"
+      ],
+      "size": 29,
+      "at": [
+        200,
+        300
+      ],
+      "caption": "بافتراض ست مواد: المجموع منفصل، مش مكان المادة السادسة",
+      "seconds": 9
+    },
+    {
+      "kind": "table",
+      "heading": "نفرق بين الدليل والقراءة",
+      "rows": [
+        [
+          "source",
+          "finding",
+          "status"
+        ],
+        [
+          "original g++",
+          "semicolon / invome / endl",
+          "real errors"
+        ],
+        [
+          "original g++",
+          "Row / s out of scope",
+          "real errors"
+        ],
+        [
+          "syntax-only pass",
+          "i / sum / min / max",
+          "real warnings"
+        ],
+        [
+          "my review",
+          "count / average / bounds",
+          "reasoning"
+        ],
+        [
+          "my review",
+          "nested loops / column overwrite",
+          "reasoning"
+        ]
+      ],
+      "at": [
+        170,
+        270
+      ],
+      "colW": 520,
+      "size": 30,
+      "gap": 0.2,
+      "seconds": 9,
+      "caption": "مفيش ادعاء إن الكود المصحح كله اتجرب وقت التشغيل",
+      "captionY": 950
+    },
+    {
+      "kind": "outro",
+      "text": "الفحص الأول، وبعده الرندر",
+      "caption": "خرج المترجم محفوظ. اقتراحات المنطق متعلمة بوضوح",
+      "seconds": 4
+    }
+  ]
+}
