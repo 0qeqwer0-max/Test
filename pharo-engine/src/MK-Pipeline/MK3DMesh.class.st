@@ -7,7 +7,7 @@ assembled from, so no CAD file is needed; MKObjLoader reads a real OBJ file into
 Class {
 	#name : 'MK3DMesh',
 	#superclass : 'Object',
-	#instVars : [ 'vertices', 'faces', 'normals' ],
+	#instVars : [ 'vertices', 'faces', 'normals', 'colors' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -21,6 +21,15 @@ MK3DMesh class >> vertices: v faces: f [
 MK3DMesh >> setVertices: v faces: f [
 	vertices := v. faces := f. normals := nil
 ]
+
+{ #category : 'accessing' }
+MK3DMesh >> colors [
+	"per-vertex colours as an Array of {r. g. b} (0..1), or nil: baked texture colour from an imported mesh"
+	^ colors
+]
+
+{ #category : 'accessing' }
+MK3DMesh >> colors: anArray [ colors := anArray ]
 
 { #category : 'accessing' }
 MK3DMesh >> vertices [ ^ vertices ]
@@ -105,12 +114,12 @@ MK3DMesh class >> ringOuter: ro inner: ri from: z0 to: z1 sides: n [
 
 { #category : 'transforming' }
 MK3DMesh >> scaledBy: s [
-	^ MK3DMesh vertices: (vertices collect: [:v | v * s ]) faces: faces
+	^ (MK3DMesh vertices: (vertices collect: [:v | v * s ]) faces: faces) colors: colors
 ]
 
 { #category : 'transforming' }
 MK3DMesh >> translatedBy: t [
-	^ MK3DMesh vertices: (vertices collect: [:v | v + t ]) faces: faces
+	^ (MK3DMesh vertices: (vertices collect: [:v | v + t ]) faces: faces) colors: colors
 ]
 
 { #category : 'accessing' }

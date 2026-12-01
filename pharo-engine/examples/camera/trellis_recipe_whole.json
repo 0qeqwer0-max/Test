@@ -1,0 +1,77 @@
+[
+ {
+  "op": "weld"
+ },
+ {
+  "op": "components"
+ },
+ {
+  "op": "label",
+  "select": {
+   "component": 0
+  },
+  "name": "body"
+ },
+ {
+  "op": "label",
+  "select": {
+   "component": 1
+  },
+  "name": "strap"
+ },
+ {
+  "op": "remove",
+  "select": {
+   "not": {
+    "any": [
+     {
+      "component": 0
+     },
+     {
+      "component": 1
+     }
+    ]
+   }
+  }
+ },
+ {
+  "op": "rotate",
+  "select": {
+   "label": "body"
+  },
+  "axis": "y",
+  "degrees": 90,
+  "about": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "op": "rotate",
+  "select": {
+   "label": "strap"
+  },
+  "axis": "y",
+  "degrees": 90,
+  "about": [
+   0,
+   0,
+   0
+  ]
+ },
+ {
+  "op": "decimate",
+  "select": {
+   "label": "body"
+  },
+  "target": 60000
+ },
+ {
+  "op": "decimate",
+  "select": {
+   "label": "strap"
+  },
+  "target": 8000
+ }
+]

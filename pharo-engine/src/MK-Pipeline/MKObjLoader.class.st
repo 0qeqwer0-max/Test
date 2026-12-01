@@ -49,8 +49,9 @@ MKObjLoader class >> groupsFromFile: aPath [
 { #category : 'reading' }
 MKObjLoader class >> groupsFromString: aString [
 	"one mesh per usemtl / o / g name, each with its own vertex array so a part can be moved alone"
-	| verts groups current |
+	| verts groups current cols |
 	verts := OrderedCollection new.
+	cols := OrderedCollection new.
 	groups := OrderedDictionary new.
 	current := 'default'.
 	groups at: current put: OrderedCollection new.
@@ -59,7 +60,9 @@ MKObjLoader class >> groupsFromString: aString [
 		t isEmpty ifFalse: [
 			(t beginsWith: 'v ') ifTrue: [ | p |
 				p := t substrings.
-				p size >= 4 ifTrue: [ verts add: (MKVec3 x: (p at: 2) asNumber y: (p at: 3) asNumber z: (p at: 4) asNumber) ] ].
+				p size >= 4 ifTrue: [
+					verts add: (MKVec3 x: (p at: 2) asNumber y: (p at: 3) asNumber z: (p at: 4) asNumber).
+					cols add: (p size >= 7 ifTrue: [ { (p at: 5) asNumber. (p at: 6) asNumber. (p at: 7) asNumber } ] ifFalse: [ nil ]) ] ].
 			((t beginsWith: 'usemtl ') or: [ (t beginsWith: 'o ') or: [ t beginsWith: 'g ' ] ]) ifTrue: [ | name |
 				name := (t copyFrom: (t indexOf: Character space) + 1 to: t size) trimBoth.
 				name isEmpty ifFalse: [
@@ -69,14 +72,15 @@ MKObjLoader class >> groupsFromString: aString [
 				idx := (t substrings allButFirst collect: [:tok | (tok findTokens: '/') first asInteger ]) asArray.
 				idx size >= 3 ifTrue: [ (groups at: current) add: idx ] ] ] ].
 	verts isEmpty ifTrue: [ self error: 'OBJ has no v lines' ].
-	^ (groups associations select: [:a | a value notEmpty ]) collect: [:a | | map v f |
+	^ (groups associations select: [:a | a value notEmpty ]) collect: [:a | | map v f cv |
 		map := Dictionary new.
 		v := OrderedCollection new.
+		cv := OrderedCollection new.
 		f := OrderedCollection new.
 		a value do: [:idx |
 			f add: (idx collect: [:i | | k |
 				k := i > 0 ifTrue: [ i ] ifFalse: [ verts size + i + 1 ].
-				map at: k ifAbsent: [ v add: (verts at: k). map at: k put: v size ].
+				map at: k ifAbsent: [ v add: (verts at: k). cv add: (cols at: k). map at: k put: v size ].
 				map at: k ]) ].
-		a key -> (MK3DMesh vertices: v asArray faces: f asArray) ]
+		a key -> ((MK3DMesh vertices: v asArray faces: f asArray) colors: ((cv anySatisfy: [:x | x isNil ]) ifTrue: [ nil ] ifFalse: [ cv asArray ])) ]
 ]

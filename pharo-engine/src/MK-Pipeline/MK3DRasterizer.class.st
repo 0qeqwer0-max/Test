@@ -64,7 +64,7 @@ MK3DRasterizer >> render: parts explode: amount on: c [
 
 { #category : 'rendering' }
 MK3DRasterizer >> raster: part explode: amount [
-	| verts pts dep alpha nrm |
+	| verts pts dep alpha nrm vwords |
 	alpha := part alpha.
 	alpha <= 0.02 ifTrue: [ ^ self ].
 	gAmp := 0.0.
@@ -78,6 +78,7 @@ MK3DRasterizer >> raster: part explode: amount [
 		pts at: i put: (renderer camera project: v).
 		dep at: i put: 1.0 / (renderer camera lastDepth max: 1.0e-6) ].
 	nrm := part rotation isZero ifTrue: [ part mesh normals ] ifFalse: [ nil ].
+	nrm isNil ifFalse: [ vwords := self vertexWords: part normals: nrm verts: verts ].
 	part mesh faces do: [:f | | sp dp n ctr |
 		sp := Array new: f size.
 		dp := Array new: f size.
@@ -92,7 +93,7 @@ MK3DRasterizer >> raster: part explode: amount [
 						fan: sp
 						depth: dp
 						words: (Array with: (self wordFor: (renderer shade: part normal: n center: ctr) alpha: alpha)) ]
-					ifFalse: [ self fanSmooth: sp depth: dp face: f part: part normals: nrm verts: verts ] ] ] ]
+					ifFalse: [ self fanWords: sp depth: dp face: f words: vwords ] ] ] ]
 ]
 
 { #category : 'rendering' }
@@ -112,6 +113,30 @@ MK3DRasterizer >> uvFor: f mesh: mesh [
 		mode = 1 ifTrue: [ gU at: k put: p x. gV at: k put: p y ].
 		mode = 2 ifTrue: [ gU at: k put: p y. gV at: k put: p z ].
 		mode = 3 ifTrue: [ gU at: k put: p x. gV at: k put: p z ] ]
+]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> vertexWords: part normals: nrm verts: verts [
+	"one lit colour per vertex, once per part per frame (not once per face corner); a mesh with baked
+	vertex colours lights those instead of the part colour"
+	| out cols pc |
+	out := Array new: verts size.
+	cols := part mesh colors.
+	pc := part color.
+	1 to: verts size do: [:i | | c |
+		c := cols ifNil: [ nil ] ifNotNil: [:cc | cc at: i ].
+		out at: i put: (c isNil
+			ifTrue: [ renderer shadeWord: part normal: (nrm at: i) center: (verts at: i) r: pc red g: pc green b: pc blue ]
+			ifFalse: [ renderer shadeWord: part normal: (nrm at: i) center: (verts at: i) r: c first g: c second b: c third ]) ].
+	^ out
+]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> fanWords: sp depth: dp face: f words: vwords [
+	| words |
+	words := Array new: f size.
+	1 to: f size do: [:k | words at: k put: (vwords at: (f at: k)) ].
+	self fan: sp depth: dp words: words
 ]
 
 { #category : 'rendering' }

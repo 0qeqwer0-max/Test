@@ -1,0 +1,11 @@
+[{"op":"weld"},{"op":"components"},
+ {"op":"label","select":{"component":0},"name":"body"},
+ {"op":"remove","select":{"not":{"component":0}}},
+ {"op":"rotate","select":{"label":"body"},"axis":"y","degrees":90},
+ {"op":"label","select":{"all":[{"label":"body"},{"plane":[0,1,0,0.012]}]},"name":"top"},
+ {"op":"label","select":{"all":[{"label":"body"},{"plane":[-1,0,0,0.15]}]},"name":"endcap"},
+ {"op":"label","select":{"all":[{"label":"body"},{"plane":[1,0,0,0.17]}]},"name":"grip"},
+ {"op":"decimate","select":{"label":"body"},"target":50000},
+ {"op":"decimate","select":{"label":"top"},"target":14000},
+ {"op":"decimate","select":{"label":"endcap"},"target":12000},
+ {"op":"decimate","select":{"label":"grip"},"target":6000}]

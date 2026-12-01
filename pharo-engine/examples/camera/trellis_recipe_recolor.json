@@ -1,0 +1,152 @@
+[
+ {
+  "op": "weld"
+ },
+ {
+  "op": "components"
+ },
+ {
+  "op": "label",
+  "select": {
+   "component": 0
+  },
+  "name": "body"
+ },
+ {
+  "op": "remove",
+  "select": {
+   "not": {
+    "component": 0
+   }
+  }
+ },
+ {
+  "op": "rotate",
+  "select": {
+   "label": "body"
+  },
+  "axis": "y",
+  "degrees": 90
+ },
+ {
+  "op": "label",
+  "select": {
+   "all": [
+    {
+     "label": "body"
+    },
+    {
+     "plane": [
+      0,
+      1,
+      0,
+      0.012
+     ]
+    }
+   ]
+  },
+  "name": "top"
+ },
+ {
+  "op": "label",
+  "select": {
+   "all": [
+    {
+     "label": "body"
+    },
+    {
+     "plane": [
+      -1,
+      0,
+      0,
+      0.15
+     ]
+    }
+   ]
+  },
+  "name": "endcap"
+ },
+ {
+  "op": "label",
+  "select": {
+   "all": [
+    {
+     "label": "body"
+    },
+    {
+     "plane": [
+      1,
+      0,
+      0,
+      0.17
+     ]
+    }
+   ]
+  },
+  "name": "grip"
+ },
+ {
+  "op": "tint",
+  "select": {
+   "label": "top"
+  },
+  "rgb": [
+   0.1,
+   0.55,
+   0.55
+  ],
+  "mix": 0.55
+ },
+ {
+  "op": "tint",
+  "select": {
+   "label": "grip"
+  },
+  "rgb": [
+   0.9,
+   0.45,
+   0.1
+  ],
+  "mix": 0.5
+ },
+ {
+  "op": "tint",
+  "select": {
+   "label": "body"
+  },
+  "rgb": [
+   0.85,
+   0.75,
+   0.45
+  ],
+  "mix": 0.35
+ },
+ {
+  "op": "decimate",
+  "select": {
+   "label": "body"
+  },
+  "target": 50000
+ },
+ {
+  "op": "decimate",
+  "select": {
+   "label": "top"
+  },
+  "target": 14000
+ },
+ {
+  "op": "decimate",
+  "select": {
+   "label": "endcap"
+  },
+  "target": 12000
+ },
+ {
+  "op": "decimate",
+  "select": {
+   "label": "grip"
+  },
+  "target": 6000
+ }
+]

@@ -1,0 +1,390 @@
+{
+ "format": "mk-video-spec",
+ "version": 1,
+ "title": "Parametric camera",
+ "width": 1920,
+ "height": 1080,
+ "fps": 20,
+ "output": "camera_trellis_edit.mp4",
+ "scenes": [
+  {
+   "kind": "title",
+   "seconds": 2,
+   "text": "Round 16: edit the TRELLIS.2 mesh",
+   "subtitle": "297,802 triangles in, edited inside our engine"
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "heading": "1. Whole mesh, decimated",
+   "caption": "68k triangles (from 297,802). The strap is a 1 m ribbon.",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_whole.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.5,
+     0.25,
+     560
+    ],
+    [
+     4,
+     1.1,
+     0.28,
+     540
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "strap",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "heading": "2. Strap removed by connected component",
+   "caption": "Body only, 79k triangles, parts kept together.",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_split.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.5,
+     0.2,
+     380
+    ],
+    [
+     4,
+     1.1,
+     0.22,
+     360
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "top",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "endcap",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "grip",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 5,
+   "heading": "3. Split by plane, exploded",
+   "caption": "top = plane, end cap = plane, grip = plane, rest = body. Shell is fused: no real internals.",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_split.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.5,
+     0.2,
+     520
+    ],
+    [
+     5,
+     0.9,
+     0.25,
+     480
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ],
+    [
+     1.5,
+     0
+    ],
+    [
+     3.5,
+     70
+    ],
+    [
+     5,
+     70
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "top",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "explode": [
+      0,
+      1,
+      0
+     ]
+    },
+    {
+     "name": "endcap",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "explode": [
+      0,
+      0,
+      1
+     ]
+    },
+    {
+     "name": "grip",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "explode": [
+      1,
+      0,
+      0
+     ]
+    }
+   ],
+   "labels": [
+    {
+     "text": "top plate",
+     "part": "top",
+     "at": [
+      300,
+      200
+     ],
+     "from": 2.5
+    },
+    {
+     "text": "endcap",
+     "part": "endcap",
+     "at": [
+      300,
+      880
+     ],
+     "from": 2.5
+    },
+    {
+     "text": "grip",
+     "part": "grip",
+     "at": [
+      1500,
+      880
+     ],
+     "from": 2.5
+    }
+   ]
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "heading": "4. Recoloured parts",
+   "caption": "Tint per part through the same mesh tools.",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_recolor.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.5,
+     0.2,
+     380
+    ],
+    [
+     4,
+     1.1,
+     0.22,
+     360
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "top",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "endcap",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    },
+    {
+     "name": "grip",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "outro",
+   "seconds": 2.5,
+   "text": "Edits are general tools, not hand fixes"
+  }
+ ]
+}

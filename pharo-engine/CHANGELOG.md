@@ -1,5 +1,8 @@
 # Changelog
 
+## Round 16: GLB import and mesh editing
+- `scripts/glb_load.py`, `scripts/mesh_edit.py` (weld, components, select, label, remove, tint, move, rotate, decimate, OBJ with vertex colours), `MKObjLoader` vertex colours, `MK3DMesh>>colors`, per-vertex lighting once per part. Recipes and spec `examples/camera/camera_trellis_spec.json`. Docs: `docs/ROUND16_MESH_EDIT.md`.
+
 ## Round 15: material tools
 - `MK3DPart>>grain:` (per-pixel leather/brushed grain, planar mapped), `MK3DKit` screws, recessed lens with glass, scene keys `light` and `glow`, backdrop seam fix. Spec `examples/camera/camera_light_spec.json`. Docs: `docs/ROUND15_MATERIALS.md`.
 
