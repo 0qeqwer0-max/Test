@@ -1,5 +1,8 @@
 # Changelog
 
+## Round 15: material tools
+- `MK3DPart>>grain:` (per-pixel leather/brushed grain, planar mapped), `MK3DKit` screws, recessed lens with glass, scene keys `light` and `glow`, backdrop seam fix. Spec `examples/camera/camera_light_spec.json`. Docs: `docs/ROUND15_MATERIALS.md`.
+
 ## Round 14: own parametric camera
 - `MK3DMesh`: `lathe:sides:`, `knurledRingR:height:teeth:depth:`, `roundedBoxW:h:d:radius:segments:`, `sphereCapR:height:sides:`. New `MK3DKit` (`camera35`, 17 parts). `scene3D` key `kit`.
 - Fix: `MK3DRasterizer` stored z instead of 1/z in the depth buffer (wrong occlusion in rounds 12/13).

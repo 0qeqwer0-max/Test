@@ -26,8 +26,10 @@ MK3DKit class >> camera35 [
 	self addShell: m.
 	self addLens: m.
 	self addTop: m.
+	self addScrews: m.
 	self addInternals: m.
 	self addStrap: m.
+	self addMaterials: m.
 	^ m
 ]
 
@@ -50,7 +52,7 @@ MK3DKit class >> addLens: m [
 	| barrel |
 	barrel := MK3DMesh lathe: {
 		{ 0. 0 }. { 26. 0 }. { 26. 6 }. { 30. 8 }. { 30. 14 }. { 24. 16 }.
-		{ 24. 26 }. { 28. 28 }. { 28. 40 }. { 0. 40 } } sides: 64.
+		{ 24. 26 }. { 28. 28 }. { 28. 40 }. { 21. 40 }. { 21. 30 }. { 0. 30 } } sides: 64.
 	m add: 'barrel' mesh: barrel at: (MKVec3 x: 0 y: 0 z: 19)
 		color: (Color r: 0.26 g: 0.27 b: 0.30) explode: (MKVec3 x: 0 y: 0 z: 150).
 	m add: 'focusRing' mesh: (MK3DMesh knurledRingR: 30 height: 11 teeth: 44 depth: 2.2)
@@ -59,9 +61,22 @@ MK3DKit class >> addLens: m [
 	m add: 'apertureRing' mesh: (MK3DMesh knurledRingR: 26 height: 7 teeth: 36 depth: 1.4)
 		at: (MKVec3 x: 0 y: 0 z: 40)
 		color: (Color r: 0.22 g: 0.23 b: 0.26) explode: (MKVec3 x: 0 y: 0 z: 300).
-	m add: 'glass' mesh: (MK3DMesh sphereCapR: 22 height: 5 sides: 48)
-		at: (MKVec3 x: 0 y: 0 z: 45)
-		color: (Color r: 0.42 g: 0.52 b: 0.66) explode: (MKVec3 x: 0 y: 0 z: 370)
+	m add: 'glass' mesh: (MK3DMesh sphereCapR: 20.5 height: 6 sides: 48)
+		at: (MKVec3 x: 0 y: 0 z: 46)
+		color: (Color r: 0.07 g: 0.11 b: 0.30) explode: (MKVec3 x: 0 y: 0 z: 370)
+]
+
+{ #category : 'building' }
+MK3DKit class >> addScrews: m [
+	"slotted-looking screw heads (a lathe disc with a domed top) at the four corners of the shell front"
+	| i |
+	i := 0.
+	#( #(-70 35) #(70 35) #(-70 -35) #(70 -35) ) do: [:xy |
+		i := i + 1.
+		m add: 'screw', i printString
+			mesh: (MK3DMesh lathe: { { 0. 0 }. { 3.2. 0 }. { 3.2. 1.2 }. { 2.2. 1.8 }. { 0. 2.0 } } sides: 16)
+			at: (MKVec3 x: xy first y: xy last z: 19)
+			color: (Color r: 0.55 g: 0.56 b: 0.58) explode: (MKVec3 x: xy first sign * 40 y: xy last sign * 60 z: 60) ]
 ]
 
 { #category : 'building' }
@@ -105,10 +120,21 @@ MK3DKit class >> addStrap: m [
 	| col |
 	col := Color r: 0.50 g: 0.30 b: 0.16.
 	#( -82 82 ) do: [:x |
-		m add: 'strap', x printString mesh: (MK3DMesh roundedBoxW: 8 h: 50 d: 3 radius: 2 segments: 3)
-			at: (MKVec3 x: x y: 72 z: 0)
+		m add: 'strap', x printString mesh: (MK3DMesh roundedBoxW: 10 h: 34 d: 5 radius: 2 segments: 3)
+			at: (MKVec3 x: x y: 65 z: 0)
 			color: col explode: (MKVec3 x: x sign * 40 y: 230 z: -120) ].
 	m add: 'strapBar' mesh: (MK3DMesh roundedBoxW: 172 h: 8 d: 3 radius: 2 segments: 3)
-		at: (MKVec3 x: 0 y: 99 z: 0)
+		at: (MKVec3 x: 0 y: 84 z: 0)
 		color: col explode: (MKVec3 x: 0 y: 260 z: -120)
+]
+
+{ #category : 'building' }
+MK3DKit class >> addMaterials: m [
+	"surface grain per part: leatherette on the panel, grip and strap, brushed streaks on the metal"
+	#( 'leather' 'grip' 'strap-82' 'strap82' 'strapBar' ) do: [:n |
+		(m partNamed: n) ifNotNil: [:p | p grain: { 0.12. 2.2. 2.2 } ] ].
+	#( 'shell' 'topPlate' ) do: [:n |
+		(m partNamed: n) ifNotNil: [:p | p grain: { 0.07. 0.15. 3.5 } ] ].
+	#( 'barrel' 'focusRing' 'apertureRing' ) do: [:n |
+		(m partNamed: n) ifNotNil: [:p | p grain: { 0.05. 3.0. 3.0 } ] ]
 ]

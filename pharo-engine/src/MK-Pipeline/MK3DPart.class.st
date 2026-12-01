@@ -6,7 +6,7 @@ shell is opened for the interior shots.
 Class {
 	#name : 'MK3DPart',
 	#superclass : 'Object',
-	#instVars : [ 'name', 'mesh', 'position', 'rotation', 'explodeDir', 'color', 'alpha', 'meshCenter' ],
+	#instVars : [ 'name', 'mesh', 'position', 'rotation', 'explodeDir', 'color', 'alpha', 'meshCenter', 'grain' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -39,6 +39,16 @@ MK3DPart >> color [ ^ color ]
 
 { #category : 'accessing' }
 MK3DPart >> color: c [ color := c ]
+
+{ #category : 'accessing' }
+MK3DPart >> grain [ ^ grain ]
+
+{ #category : 'accessing' }
+MK3DPart >> grain: anArray [
+	"surface grain for the depth path: {amount. cells per unit along u. cells per unit along v}; leather is
+	{0.10. 2.5. 2.5}, brushed metal {0.06. 0.2. 5}"
+	grain := anArray
+]
 
 { #category : 'accessing' }
 MK3DPart >> alpha [ ^ alpha ]

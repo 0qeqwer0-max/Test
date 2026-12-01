@@ -45,11 +45,13 @@ MKSceneTemplate >> model [
 
 { #category : 'accessing' }
 MKSceneTemplate >> gold [
+	(scene at: 'light' ifAbsent: [ false ]) ifTrue: [ ^ Color r: 0.45 g: 0.27 b: 0.05 ].
 	^ Color r: 0.95 g: 0.78 b: 0.3
 ]
 
 { #category : 'accessing' }
 MKSceneTemplate >> grey [
+	(scene at: 'light' ifAbsent: [ false ]) ifTrue: [ ^ Color r: 0.22 g: 0.24 b: 0.30 ].
 	^ Color r: 0.7 g: 0.75 b: 0.9
 ]
 

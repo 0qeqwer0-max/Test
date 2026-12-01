@@ -10,7 +10,7 @@ the Athens canvas in one image draw, transparent where nothing was drawn.
 Class {
 	#name : 'MK3DRasterizer',
 	#superclass : 'Object',
-	#instVars : [ 'renderer', 'width', 'height', 'samples', 'w', 'h', 'bits', 'depth', 'paints', 'drawn', 'triangles' ],
+	#instVars : [ 'renderer', 'width', 'height', 'samples', 'w', 'h', 'bits', 'depth', 'paints', 'drawn', 'triangles', 'gU', 'gV', 'gAmp', 'gFu', 'gFv', 'tu0', 'tu1', 'tu2', 'tv0', 'tv1', 'tv2' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -67,6 +67,9 @@ MK3DRasterizer >> raster: part explode: amount [
 	| verts pts dep alpha nrm |
 	alpha := part alpha.
 	alpha <= 0.02 ifTrue: [ ^ self ].
+	gAmp := 0.0.
+	part grain ifNotNil: [:g | gAmp := g first. gFu := g second. gFv := g third ].
+	tu0 := tu1 := tu2 := tv0 := tv1 := tv2 := 0.0.
 	verts := part worldVertices: amount.
 	pts := Array new: verts size.
 	dep := Array new: verts size.
@@ -80,6 +83,7 @@ MK3DRasterizer >> raster: part explode: amount [
 		dp := Array new: f size.
 		1 to: f size do: [:k | sp at: k put: (pts at: (f at: k)). dp at: k put: (dep at: (f at: k)) ].
 		((sp anySatisfy: [:q | q isNil ]) or: [ alpha < 1 ]) ifFalse: [
+			gAmp > 0 ifTrue: [ self uvFor: f mesh: part mesh ].
 			n := renderer normalOf: f verts: verts.
 			ctr := renderer centerOf: f verts: verts.
 			(renderer camera seesNormal: n at: ctr) ifTrue: [
@@ -89,6 +93,25 @@ MK3DRasterizer >> raster: part explode: amount [
 						depth: dp
 						words: (Array with: (self wordFor: (renderer shade: part normal: n center: ctr) alpha: alpha)) ]
 					ifFalse: [ self fanSmooth: sp depth: dp face: f part: part normals: nrm verts: verts ] ] ] ]
+]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> uvFor: f mesh: mesh [
+	"grain coordinates per face vertex: the local position projected along the dominant axis of the face
+	normal, so one planar mapping serves a whole flat face and the grain keeps its place as the camera moves"
+	| vs a b c nx ny nz mode |
+	vs := mesh vertices.
+	a := vs at: (f at: 1). b := vs at: (f at: 2). c := vs at: (f at: 3).
+	nx := (((b y - a y) * (c z - a z)) - ((b z - a z) * (c y - a y))) abs.
+	ny := (((b z - a z) * (c x - a x)) - ((b x - a x) * (c z - a z))) abs.
+	nz := (((b x - a x) * (c y - a y)) - ((b y - a y) * (c x - a x))) abs.
+	mode := (nz >= nx and: [ nz >= ny ]) ifTrue: [ 1 ] ifFalse: [ nx >= ny ifTrue: [ 2 ] ifFalse: [ 3 ] ].
+	gU := Array new: f size. gV := Array new: f size.
+	1 to: f size do: [:k | | p |
+		p := vs at: (f at: k).
+		mode = 1 ifTrue: [ gU at: k put: p x. gV at: k put: p y ].
+		mode = 2 ifTrue: [ gU at: k put: p y. gV at: k put: p z ].
+		mode = 3 ifTrue: [ gU at: k put: p x. gV at: k put: p z ] ]
 ]
 
 { #category : 'rendering' }
@@ -106,6 +129,9 @@ MK3DRasterizer >> fan: sp depth: dp words: words [
 	| n |
 	n := words size.
 	2 to: n - 1 do: [:i |
+		gAmp > 0 ifTrue: [
+			tu0 := gU at: 1. tu1 := gU at: i. tu2 := gU at: i + 1.
+			tv0 := gV at: 1. tv1 := gV at: i. tv2 := gV at: i + 1 ].
 		self
 			triangleA: (sp at: 1) b: (sp at: i) c: (sp at: i + 1)
 			za: (dp at: 1) zb: (dp at: i) zc: (dp at: i + 1)
@@ -127,7 +153,7 @@ MK3DRasterizer >> triangleA: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb c
 	x0 := pa x. y0 := pa y. x1 := pb x. y1 := pb y. x2 := pc x. y2 := pc y.
 	area := ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0)).
 	area abs < 1.0e-9 ifTrue: [ ^ self ].
-	area < 0 ifTrue: [ ^ self triangleA: pa b: pc c: pb za: za zb: zc zc: zb ca: wa cb: wc cc: wb ].
+	area < 0 ifTrue: [ | t | t := tu1. tu1 := tu2. tu2 := t. t := tv1. tv1 := tv2. tv2 := t. ^ self triangleA: pa b: pc c: pb za: za zb: zc zc: zb ca: wa cb: wc cc: wb ].
 	triangles := triangles + 1.
 	minX := ((x0 min: (x1 min: x2)) floor max: 0).
 	maxX := ((x0 max: (x1 max: x2)) ceiling min: w - 1).
@@ -146,7 +172,8 @@ MK3DRasterizer >> triangleA: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb c
 MK3DRasterizer >> fillRows: y0 to: y1 cols: x0 to: x1 a: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb cc: wc area: area [
 	"scanline fill with incremental edge functions: the edge values, the interpolated 1/z and the
 	three colour channels all move by a constant step per pixel, so the inner loop is adds only"
-	| inv x y py px e0 e1 e2 d0 d1 d2 zinv dzinv rNow gNow bNow dr dg db rF gF bF rr gg bb idx dbuf bbuf |
+	| inv x y py px e0 e1 e2 d0 d1 d2 zinv dzinv rNow gNow bNow dr dg db rF gF bF rr gg bb idx dbuf bbuf uNow vNow du dv amp fu fv nz mod |
+	amp := gAmp. fu := gFu. fv := gFv.
 	inv := 1.0 / area.
 	d0 := (pb y) - (pc y).
 	d1 := (pc y) - (pa y).
@@ -168,6 +195,11 @@ MK3DRasterizer >> fillRows: y0 to: y1 cols: x0 to: x1 a: pa b: pb c: pc za: za z
 		dr := (((((wa bitShift: -16) bitAnd: 255) * d0) + (((wb bitShift: -16) bitAnd: 255) * d1) + (((wc bitShift: -16) bitAnd: 255) * d2)) * inv) * 65536.0.
 		dg := (((((wa bitShift: -8) bitAnd: 255) * d0) + (((wb bitShift: -8) bitAnd: 255) * d1) + (((wc bitShift: -8) bitAnd: 255) * d2)) * inv) * 65536.0.
 		db := ((((wa bitAnd: 255) * d0) + ((wb bitAnd: 255) * d1) + ((wc bitAnd: 255) * d2)) * inv) * 65536.0.
+		amp > 0 ifTrue: [
+			uNow := ((tu0 * e0) + (tu1 * e1) + (tu2 * e2)) * inv.
+			vNow := ((tv0 * e0) + (tv1 * e1) + (tv2 * e2)) * inv.
+			du := ((tu0 * d0) + (tu1 * d1) + (tu2 * d2)) * inv.
+			dv := ((tv0 * d0) + (tv1 * d1) + (tv2 * d2)) * inv ].
 		rF := rNow * 65536.0. gF := gNow * 65536.0. bF := bNow * 65536.0.
 		x := x0.
 		[ x <= x1 ] whileTrue: [
@@ -178,11 +210,18 @@ MK3DRasterizer >> fillRows: y0 to: y1 cols: x0 to: x1 a: pa b: pb c: pc za: za z
 					rr := (rF asInteger bitShift: -16) min: 255 max: 0.
 					gg := (gF asInteger bitShift: -16) min: 255 max: 0.
 					bb := (bF asInteger bitShift: -16) min: 255 max: 0.
+					amp > 0 ifTrue: [
+						nz := (((((uNow * fu) floor * 73856093) bitXor: (((vNow * fv) floor) * 19349663)) bitAnd: 1023)) / 1023.0.
+						mod := 1.0 + (amp * ((nz * 2.0) - 1.0)).
+						rr := (rr * mod) rounded min: 255 max: 0.
+						gg := (gg * mod) rounded min: 255 max: 0.
+						bb := (bb * mod) rounded min: 255 max: 0 ].
 					bbuf at: idx put: (4278190080 + (rr bitShift: 16) + (gg bitShift: 8) + bb).
 					drawn := drawn + 1 ] ].
 			e0 := e0 + d0. e1 := e1 + d1. e2 := e2 + d2.
 			zinv := zinv + dzinv.
 			rF := rF + dr. gF := gF + dg. bF := bF + db.
+			amp > 0 ifTrue: [ uNow := uNow + du. vNow := vNow + dv ].
 			x := x + 1 ].
 		y := y + 1 ]
 ]

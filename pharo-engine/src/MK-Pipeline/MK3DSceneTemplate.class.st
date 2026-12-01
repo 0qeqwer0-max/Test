@@ -141,10 +141,10 @@ MK3DSceneTemplate >> background: c nc: nc [
 	n := 48.
 	1 to: n do: [:i | | f |
 		f := (i - 1) / (n - 1).
-		nc rect: (0 @ ((i - 1) * (1080 / n)) corner: 1920 @ (i * (1080 / n)))
+		nc rect: (0 @ ((i - 1) * (1080 / n)) corner: 1920 @ ((i * (1080 / n)) + 2))
 			color: (Color r: (top red + ((bot red - top red) * f)) g: (top green + ((bot green - top green) * f)) b: (top blue + ((bot blue - top blue) * f)))
 			on: c ].
-	14 to: 1 by: -1 do: [:i | nc circle: 960 @ 470 radius: i * 44 color: ((Color r: 0.30 g: 0.42 b: 0.75) alpha: 0.012) on: c ]
+	(scene at: 'glow' ifAbsent: [ true ]) ifTrue: [ 14 to: 1 by: -1 do: [:i | nc circle: 960 @ 470 radius: i * 44 color: ((Color r: 0.30 g: 0.42 b: 0.75) alpha: 0.012) on: c ] ]
 ]
 
 { #category : 'drawing' }
@@ -153,7 +153,7 @@ MK3DSceneTemplate >> shadow: c nc: nc [
 	#((300 62 0.16) (230 48 0.16) (160 34 0.14)) do: [:spec | | pts n rx ry |
 		rx := spec first. ry := spec second. n := 44.
 		pts := (1 to: n) collect: [:i | | a | a := (i - 1) / n * 2 * Float pi. (960 + (a cos * rx)) @ (790 + (a sin * ry)) ].
-		c setPaint: ((Color black) alpha: (spec third)).
+		c setPaint: ((Color black) alpha: (spec third * ((scene at: 'light' ifAbsent: [ false ]) ifTrue: [ 0.45 ] ifFalse: [ 1.0 ]))).
 		c drawShape: (c createPath: [:b | b absolute. b moveTo: pts first. pts allButFirst do: [:q | b lineTo: q ]. b close ]) ]
 ]
 
@@ -174,7 +174,7 @@ MK3DSceneTemplate >> drawLabels: c nc: nc t: t cam: cam explode: exp [
 				self leaderFrom: pt to: lp color: (col alpha: a * 0.8) on: c.
 				nc circle: pt radius: 6 color: (col alpha: a * 0.55) on: c.
 				nc circle: pt radius: 3 color: col on: c.
-				nc roundRect: ((lp x + 8) @ (lp y - 26) corner: ((lp x + 18 + (nc widthOf: text size: size)) @ (lp y + 12))) radius: 6 color: ((Color black) alpha: a * 0.45) on: c.
+				nc roundRect: ((lp x + 8) @ (lp y - 26) corner: ((lp x + 18 + (nc widthOf: text size: size)) @ (lp y + 12))) radius: 6 color: (((scene at: 'light' ifAbsent: [ false ]) ifTrue: [ Color white ] ifFalse: [ Color black ]) alpha: a * 0.7) on: c.
 				nc text: text at: (lp x + 14) @ (lp y - 24) size: size color: col on: c ] ] ]
 ]
 
