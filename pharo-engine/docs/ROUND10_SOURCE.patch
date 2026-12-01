@@ -1,0 +1,453 @@
+diff -ruN r9base/mk-repo/CHANGELOG.md r10stage/mk-repo/CHANGELOG.md
+--- r9base/mk-repo/CHANGELOG.md	2026-11-30 19:16:19.000000000 +0200
++++ r10stage/mk-repo/CHANGELOG.md	2026-12-01 09:40:37.000000000 +0200
+@@ -1,5 +1,15 @@
+ # Changelog
+ 
++## Round 10: keep-warm worker and preloaded image
++Only scripts and docs changed. No engine package touched, so the 55-section regression was not rerun (the 8b run still describes the engine).
++- Preloaded image (kept): `scripts/build_snapshot.sh` and `scripts/save_repo.st` build a Pharo image with the MK baseline already loaded, keyed on the hash of the non-test sources and rebuilt only when they change; `scripts/fresh_snap.sh` runs a script in a throw-away copy of it. Startup 3.30 s -> 0.25 s per fresh image, spec validation 4.5 s -> 0.35 s, the SUnit suite 4.2 s -> 1.7 s.
++- Keep-warm worker (kept): the render worker now outlives the command. `spec_render.py` reuses a live worker (pid and ready files in `out/.worker-<source hash>-<scale>`), starts one detached when none is running, and the worker stops by itself after 15 idle minutes (`MK_IDLE`, `scripts/spec_serve.st`). Job names carry the client pid and results are published by atomic rename.
++- Scale-separated workers (kept, needed for identical pixels): the contact sheet draws stills at 640x360 and shares the class-level text caches with whatever runs next in the same image, which shifted glyph antialiasing by up to 30/255. Sheet and full renders now use separate workers, and a full render after a sheet is byte-identical to one from a fresh image again.
++- Measured, Python closure spec (620 frames, 1920x1080 at 20 fps): contact sheet 5.10 s -> 0.87 s; cold full render 25.02 s -> 16.00 s with a worker already warm, 18.71 s with a freshly started worker, 21.62 s from nothing including the one-time snapshot build; one-caption re-render 7.26 s -> 1.99 s; a rerun where every scene hits cache 0.11 s.
++- Measured, C++ spec (2691 frames, 12 scenes): cold full render 123.88 s -> 104.65 s.
++- Outputs unchanged: `out/python_closure_v3b.mp4` and `out/cpp_v3b.mp4` are byte-identical (md5) to the round 9 renders. 115 SUnit + 6 Python tests pass.
++- Not done: pipelining draw and encode is not pursued, because the encoder already runs concurrently in its own process and the measured 54 ms per drawn frame inside the loop (against 20-28 ms standalone) is one-core CPU contention, not idle waiting. Pre-warming font caches at worker start only moves that cost from the first scene to the start. Background-layer caching stays out: a background-only frame draws in 7-15 ms against 20-28 ms for a full frame, so it could save at most ~1.9 s of CPU in a 25 s render, and that saving overlaps with encoding.
++
+ ## Round 9: cold-render speed
+ Only MK-Pipeline, MK-Tests, scripts and docs changed. No engine package touched, so the 55-section regression was not rerun (8b run still describes the engine).
+ - Persistent worker (kept): `MKSpecRenderJob >> serveQueue:` plus `scripts/spec_serve.st`; `spec_render.py` starts one Pharo image per run and feeds it scene jobs through a file queue (job-N.json -> job-N.done), falling back to isolated images. Measured cold full C++ render: 123.88 s vs 152.83 s (8d, isolated images); output vs 8d video PSNR avg 60.7 dB over 2771 frames (1281 frames identical, none below 45 dB; not byte-identical because the encoder preset changed to veryfast for final, same as 8d, and encoder is not bit-deterministic across runs of different framing).
+diff -ruN r9base/mk-repo/README.md r10stage/mk-repo/README.md
+--- r9base/mk-repo/README.md	2026-11-30 19:16:19.000000000 +0200
++++ r10stage/mk-repo/README.md	2026-12-01 09:40:39.000000000 +0200
+@@ -140,6 +140,13 @@
+     authoring.st         fluent builders: terminal, bar chart, bullets; renders out/authoring.mp4
+   scripts/
+     fresh.sh             run a script in a throw-away copy of the Pharo 12 image
++    fresh_snap.sh        same, but from the preloaded image (no package load, ~0.25 s startup)
++    build_snapshot.sh    build that preloaded image; save_repo.st loads the baseline and saves it
++    spec_serve.st        keep-warm render worker: serves jobs from a queue directory until idle
++    spec_worker.st       one scene or still job, driven by environment variables
++    spec_render.py       cached scene renderer: sheet, preview, full; reuses the warm worker
++    validate_spec.sh     pre-render check of a spec file, nonzero exit when invalid
++    test_spec_render.py  unit tests for the cache key and canonical form
+     load_repo.st         load the baseline from src/ (Metacello, tonel://)
+     run_tests.st         load and run MK-Tests
+     spec_video.st        render any spec file (MK_SPEC=...), model or not
+@@ -205,4 +212,4 @@
+ 
+ Errors/warnings have a scene index and field path. The report includes milliseconds for validation, whole-command wall time (fresh Pharo image and loading included), video length/frame count, and estimated rendering seconds. The estimate is machine-specific, not a deadline. See `examples/cpp/README.md` for compiler provenance and honest limits.
+ 
+-Fast spec iteration (generic scenes): `python3 scripts/spec_render.py path.json --mode sheet` draws a contact sheet directly; `--mode preview --scene 5` makes a low-resolution single-scene preview; `--mode full` uses per-scene cache and stream-copy concatenation. `--jobs 2` enables isolated parallel images, subject to available CPU/memory. Detailed commands and limits: docs/AUTHORING.md.
++Fast spec iteration (generic scenes): `python3 scripts/spec_render.py path.json --mode sheet` draws a contact sheet directly; `--mode preview --scene 5` makes a low-resolution single-scene preview; `--mode full` uses per-scene cache and stream-copy concatenation. `--jobs 2` enables isolated parallel images, subject to available CPU/memory. The render worker is kept warm between commands: it is reused while it is alive, keyed by the source hash and by render scale, and stops after 15 idle minutes (`MK_WORKER_STOP=1` stops it at the end of a run). Detailed commands and limits: docs/AUTHORING.md.
+diff -ruN r9base/mk-repo/docs/AUTHORING_COST.md r10stage/mk-repo/docs/AUTHORING_COST.md
+--- r9base/mk-repo/docs/AUTHORING_COST.md	2026-11-30 18:31:18.000000000 +0200
++++ r10stage/mk-repo/docs/AUTHORING_COST.md	2026-12-01 09:40:48.000000000 +0200
+@@ -147,3 +147,28 @@
+ Final correctness checks: 113 SUnit tests, 0 failures, 0 errors; 4 Python cache-key tests pass. Every C++ preview frame was compared with memoization disabled/enabled: 831 frames, 437 reused, exact BGRA bytes. This is a direct pixel regression of the new memo path, separate from the historical 55-section gallery run. The single diff encoded before/after comparison and parallel probe also have PSNR infinity.
+ 
+ Final validator checks: C++ valid spec 219 ms (3,463 ms whole command), zero errors/warnings; broken copy 230 ms (3,512 ms command), five errors, exit 1. Python final spec 52 ms (3,711 ms command), zero errors/warnings. Final video frame counts are taken from ffprobe, not just duration arithmetic. The initial C++ content spec was 365 pretty-printed lines / 8,405 characters after the readability edits, with 12 scenes. Final authoring-system source changes add MKSpecValidator, MKSpecRenderJob and MKSpecFrameMemo, taking MK-Pipeline to 21 classes. No dependency installation or push.
++
++## Round 10: keeping work warm instead of redoing it
++
++Measured on the same one-CPU host, ffmpeg 8.1.3, Pharo 12. Two videos: the Python closure lesson (`examples/python/closure_spec.json`, 620 frames, 1920x1080 at 20 fps) and the C++ review (`examples/cpp/cpp_review_spec.json`, 2691 frames, 12 scenes).
++
++| Step | Round 9 | Round 10 | Note |
++| --- | ---: | ---: | --- |
++| Pharo startup per fresh image | 3.30 s | 0.25 s | preloaded image, no package load |
++| Spec validation, whole command | 4.5 s | 0.35 s | same preloaded image |
++| SUnit suite, whole command | 4.2 s | 1.7 s | 115 tests, 0 failures, 0 errors |
++| Python contact sheet | 5.10 s | 0.87 s | warm worker |
++| Python cold full render, warm worker | 25.02 s | 16.00 s | 620 frames |
++| Python cold full render, fresh worker | not measured | 18.71 s | class caches cold |
++| Python cold full render, from nothing | not measured | 21.62 s | includes the 3.78 s snapshot build |
++| Python one-caption re-render | 7.26 s | 1.99 s | 5 hits, 1 miss, 1.87 s of work |
++| Python rerun, all scenes cached | 0.11 s | 0.11 s | unchanged, floor of the cache path |
++| C++ cold full render | 123.88 s | 104.65 s | 2691 frames, 12 scenes |
++
++Both videos are byte-identical to their round 9 renders (md5 66b3c3c7... for the Python one, 7a6e3719... for the C++ one).
++
++Where the C++ 19 s comes from: the render itself still costs 70.0 s of drawing and 22.7 s of pipe/encode; the difference is one image startup plus text caches that are already warm from earlier commands. A fresh worker would pay those again, roughly 3 s.
++
++Measured limits on one CPU: a warm full-frame draw standalone is 20-28 ms, but inside the render loop it measures 54 ms per drawn frame because x264 runs on the same core; 188 of the 620 Python frames are drawn and 432 are reused by the frame memo. Encoding is 10.7 ms/frame at veryfast. Re-encoding the finished video single-threaded took 7.19 s at veryfast (252 KB), 6.87 s at superfast (398 KB) and 3.86 s at ultrafast (982 KB), so the encoder preset is the one remaining lever that trades size for time.
++
++Scale separation: the contact sheet draws at 640x360 and fills class-level text caches that a later 1080p render reuses; in one worker that shifted glyph antialiasing by up to 30/255 on a few thousand pixels per frame (mean 0.008, invisible, but not identical). Sheet and full renders now use separate workers, which restores byte identity. This is a property of the shared text caches, not of the preloaded image or the queue.
+diff -ruN r9base/mk-repo/examples/python/closure_spec.json r10stage/mk-repo/examples/python/closure_spec.json
+--- r9base/mk-repo/examples/python/closure_spec.json	1970-01-01 02:00:00.000000000 +0200
++++ r10stage/mk-repo/examples/python/closure_spec.json	2026-12-01 09:41:11.000000000 +0200
+@@ -0,0 +1,102 @@
++{
++  "format": "mk-video-spec",
++  "version": 1,
++  "title": "Python closure late binding",
++  "output": "../../out/python_closure.mp4",
++  "width": 1920,
++  "height": 1080,
++  "fps": 20,
++  "scenes": [
++    {
++      "kind": "title",
++      "text": "اللوب خلص واللامبدا لسه شايفة i",
++      "subtitle": "الدوال بتقرأ المتغير وقت التنفيذ، مش وقت الإنشاء",
++      "seconds": 3
++    },
++    {
++      "kind": "codeTour",
++      "file": "late_binding.py",
++      "heading": "تلات دوال، وكلها بترجع 2",
++      "size": 37,
++      "at": [
++        180,
++        300
++      ],
++      "cps": 200,
++      "seconds": 10,
++      "steps": [
++        {
++          "lines": [
++            3
++          ],
++          "say": "اللامبدا بتقرأ i وقت التنفيذ مش وقت الإنشاء",
++          "hold": 2
++        },
++        {
++          "lines": [
++            1,
++            5
++          ],
++          "say": "i بقت 2 فكل الدوال بترجع 2",
++          "hold": 2
++        }
++      ]
++    },
++    {
++      "kind": "terminal",
++      "file": "late_binding_output.txt",
++      "heading": "خرج حقيقي من python3",
++      "size": 45,
++      "at": [
++        430,
++        360
++      ],
++      "speed": 100,
++      "seconds": 4,
++      "caption": "المتوقع 0 و 1 و 2، اللي طلع 2 و 2 و 2"
++    },
++    {
++      "kind": "diff",
++      "heading": "الحل: نخلي i قيمة افتراضية",
++      "old": [
++        "funcs = []",
++        "for i in range(3):",
++        "    funcs.append(lambda: i)",
++        "",
++        "print([f() for f in funcs])"
++      ],
++      "new": [
++        "funcs = []",
++        "for i in range(3):",
++        "    funcs.append(lambda i=i: i)",
++        "",
++        "print([f() for f in funcs])"
++      ],
++      "at": [
++        210,
++        350
++      ],
++      "size": 38,
++      "seconds": 7,
++      "caption": "القيمة الافتراضية بتتحفظ وقت إنشاء الدالة"
++    },
++    {
++      "kind": "terminal",
++      "file": "late_binding_fixed_output.txt",
++      "heading": "بعد الإصلاح، تشغيل حقيقي",
++      "at": [
++        430,
++        360
++      ],
++      "size": 45,
++      "speed": 100,
++      "seconds": 4,
++      "caption": "كل دالة خدت قيمتها وقت الإنشاء"
++    },
++    {
++      "kind": "outro",
++      "text": "خد بالك من المتغير اللي بيتقفل عليه جوه اللوب",
++      "seconds": 3
++    }
++  ]
++}
+diff -ruN r9base/mk-repo/examples/python/late_binding.py r10stage/mk-repo/examples/python/late_binding.py
+--- r9base/mk-repo/examples/python/late_binding.py	1970-01-01 02:00:00.000000000 +0200
++++ r10stage/mk-repo/examples/python/late_binding.py	2026-12-01 09:15:29.000000000 +0200
+@@ -0,0 +1,5 @@
++funcs = []
++for i in range(3):
++    funcs.append(lambda: i)
++
++print([f() for f in funcs])
+diff -ruN r9base/mk-repo/examples/python/late_binding_fixed.py r10stage/mk-repo/examples/python/late_binding_fixed.py
+--- r9base/mk-repo/examples/python/late_binding_fixed.py	1970-01-01 02:00:00.000000000 +0200
++++ r10stage/mk-repo/examples/python/late_binding_fixed.py	2026-12-01 09:15:29.000000000 +0200
+@@ -0,0 +1,5 @@
++funcs = []
++for i in range(3):
++    funcs.append(lambda i=i: i)
++
++print([f() for f in funcs])
+diff -ruN r9base/mk-repo/examples/python/late_binding_fixed_output.txt r10stage/mk-repo/examples/python/late_binding_fixed_output.txt
+--- r9base/mk-repo/examples/python/late_binding_fixed_output.txt	1970-01-01 02:00:00.000000000 +0200
++++ r10stage/mk-repo/examples/python/late_binding_fixed_output.txt	2026-12-01 09:15:29.000000000 +0200
+@@ -0,0 +1 @@
++[0, 1, 2]
+diff -ruN r9base/mk-repo/examples/python/late_binding_output.txt r10stage/mk-repo/examples/python/late_binding_output.txt
+--- r9base/mk-repo/examples/python/late_binding_output.txt	1970-01-01 02:00:00.000000000 +0200
++++ r10stage/mk-repo/examples/python/late_binding_output.txt	2026-12-01 09:15:29.000000000 +0200
+@@ -0,0 +1 @@
++[2, 2, 2]
+diff -ruN r9base/mk-repo/scripts/build_snapshot.sh r10stage/mk-repo/scripts/build_snapshot.sh
+--- r9base/mk-repo/scripts/build_snapshot.sh	1970-01-01 02:00:00.000000000 +0200
++++ r10stage/mk-repo/scripts/build_snapshot.sh	2026-12-01 09:30:03.000000000 +0200
+@@ -0,0 +1,17 @@
++#!/bin/bash
++# Builds the preloaded Pharo image (MK baseline already loaded) that fresh_snap.sh runs.
++# Rebuild after changing sources: the renderer does this by itself, keyed on the source hash.
++set -u
++PHARO_DIR=${PHARO_DIR:-/downloads/pharo}
++SNAP=${MK_SNAP:-$PHARO_DIR/mk-preloaded}
++root=$(cd "$(dirname "$0")/.." && pwd)
++mkdir -p "$SNAP" || exit 1
++cp "$PHARO_DIR"/Pharo.image "$PHARO_DIR"/Pharo.changes "$SNAP/" || exit 1
++cp "$PHARO_DIR"/*.sources "$SNAP/" 2>/dev/null
++L=/lib/x86_64-linux-gnu
++export FONTCONFIG_FILE=/etc/fonts/fonts.conf
++export LD_PRELOAD="$L/libfreetype.so.6:$L/libharfbuzz.so.0:$L/libfontconfig.so.1:$L/libcairo.so.2"
++export MK_REPO="$root"
++out=$("$PHARO_DIR/pharo" --headless "$SNAP/Pharo.image" st "$root/scripts/save_repo.st" 2>&1)
++case "$out" in *MK-LOADED*) echo "snapshot built at $SNAP"; exit 0;; esac
++echo "$out" | tail -5 >&2; exit 1
+diff -ruN r9base/mk-repo/scripts/fresh_snap.sh r10stage/mk-repo/scripts/fresh_snap.sh
+--- r9base/mk-repo/scripts/fresh_snap.sh	1970-01-01 02:00:00.000000000 +0200
++++ r10stage/mk-repo/scripts/fresh_snap.sh	2026-12-01 09:29:26.000000000 +0200
+@@ -0,0 +1,14 @@
++#!/bin/bash
++# usage: scripts/fresh_snap.sh SCRIPT.st  -- runs a script in a throw-away copy of the PRELOADED image
++# The preloaded image already has the MK baseline loaded, so scripts skip load_repo.st.
++# Build it once per source change with scripts/build_snapshot.sh.
++# env: PHARO_DIR (dir with ./pharo and the base image), MK_SNAP (preloaded image dir), MK_REPO (repo root)
++PHARO_DIR=${PHARO_DIR:-/downloads/pharo}
++SNAP=${MK_SNAP:-$PHARO_DIR/mk-preloaded}
++export MK_REPO=${MK_REPO:-$(cd "$(dirname "$0")/.." && pwd)}
++T=$(mktemp -d); cp "$SNAP"/Pharo.image "$SNAP"/Pharo.changes "$PHARO_DIR"/*.sources "$T/" 2>/dev/null || cp "$SNAP"/Pharo.image "$SNAP"/Pharo.changes "$T/"
++L=/lib/x86_64-linux-gnu
++export FONTCONFIG_FILE=/etc/fonts/fonts.conf
++export LD_PRELOAD="$L/libfreetype.so.6:$L/libharfbuzz.so.0:$L/libfontconfig.so.1:$L/libcairo.so.2"
++cd "$MK_REPO" && "$PHARO_DIR/pharo" --headless "$T/Pharo.image" st "$@"
++rc=$?; rm -rf "$T"; exit $rc
+diff -ruN r9base/mk-repo/scripts/save_repo.st r10stage/mk-repo/scripts/save_repo.st
+--- r9base/mk-repo/scripts/save_repo.st	1970-01-01 02:00:00.000000000 +0200
++++ r10stage/mk-repo/scripts/save_repo.st	2026-12-01 09:29:20.000000000 +0200
+@@ -0,0 +1,11 @@
++"Loads the MK baseline from this repo, then saves the image so later runs skip the load.
++Env MK_REPO = repo root (default: current dir). Build with scripts/build_snapshot.sh."
++[ | repo |
++repo := (OSEnvironment current at: 'MK_REPO' ifAbsent: [ FileSystem workingDirectory fullName ]).
++Metacello new
++	baseline: 'MK';
++	repository: 'tonel://', repo, '/src';
++	onConflictUseLoaded;
++	load.
++Stdio stdout nextPutAll: 'MK-LOADED'; lf; flush ] on: Error do: [:e | Stdio stdout nextPutAll: 'ERR ', e messageText printString; lf; flush ].
++Smalltalk snapshot: true andQuit: true.
+diff -ruN r9base/mk-repo/scripts/spec_render.py r10stage/mk-repo/scripts/spec_render.py
+--- r9base/mk-repo/scripts/spec_render.py	2026-11-30 19:11:34.000000000 +0200
++++ r10stage/mk-repo/scripts/spec_render.py	2026-12-01 09:36:49.000000000 +0200
+@@ -2,7 +2,35 @@
+ """Cached scene renderer with a persistent worker image. Standard library only; ffmpeg required."""
+ import argparse,concurrent.futures,fcntl,hashlib,json,os,pathlib,re,subprocess,tempfile,time,sys
+ ROOT=pathlib.Path(__file__).resolve().parents[1]
+-ENGINE='worker-v2'
++ENGINE='worker-v3'
++PHARO=pathlib.Path(os.environ.get('PHARO_DIR','/downloads/pharo'))
++SNAP=pathlib.Path(os.environ.get('MK_SNAP',str(PHARO/'mk-preloaded')))
++IDLE_SECONDS=900
++
++def src_hash():
++    """Identity of the loaded code: every non-test source file plus the loader script."""
++    z=hashlib.sha256()
++    for p in sorted((ROOT/'src').rglob('*.st')):
++        if 'MK-Tests' not in str(p):z.update(str(p.relative_to(ROOT)).encode());z.update(p.read_bytes())
++    z.update((ROOT/'scripts'/'save_repo.st').read_bytes())
++    return z.hexdigest()
++
++def ensure_snapshot():
++    """A Pharo image with the MK baseline already loaded, rebuilt only when sources change.
++    Saves ~3 s of package loading on every run that needs a fresh image."""
++    h=src_hash();marker=SNAP/'built-from';img=SNAP/'Pharo.image'
++    if img.is_file() and marker.is_file() and marker.read_text().strip()==h:return h
++    r=subprocess.run([str(ROOT/'scripts'/'build_snapshot.sh')],cwd=ROOT,capture_output=True,text=True)
++    if r.returncode:raise RuntimeError('snapshot build failed: '+(r.stdout+r.stderr)[-400:])
++    marker.write_text(h)
++    return h
++
++def worker_dir(scale='full'):
++    """Keep-warm worker queue, keyed by the code it was built from and by render scale, so a
++    source change starts a new worker and the old one idles out instead of serving stale code.
++    Preview stills are drawn at 640x360 and share the text caches with the next job, which
++    shifts glyph antialiasing by up to 30/255 in the same worker, so they get their own."""
++    return ROOT/'out'/('.worker-'+src_hash()[:12]+'-'+scale)
+ def canonical(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
+ def _tool_versions():
+     z=hashlib.sha256()
+@@ -29,33 +57,54 @@
+     return '{'+', '.join(parts)+'}'
+ 
+ class Server:
++    """Keep-warm worker: one preloaded image serves jobs across CLI invocations.
++    A worker already running on this code is reused; otherwise one is started detached and
++    left running, and exits by itself after IDLE_SECONDS without a job."""
+     def __init__(self,queue):
+-        self.queue=pathlib.Path(queue);self.log=open(self.queue/'server.log','wb')
+-        env=os.environ.copy();env['MK_QUEUE']=str(self.queue)
+-        self.proc=subprocess.Popen([str(ROOT/'scripts/fresh.sh'),str(ROOT/'scripts/load_repo.st'),str(ROOT/'scripts/spec_serve.st')],cwd=ROOT,env=env,stdout=self.log,stderr=subprocess.STDOUT)
++        self.queue=pathlib.Path(queue);self.queue.mkdir(parents=True,exist_ok=True)
++        self.started=False;self.proc=None;self.reused=False
++        if self.alive():self.reused=True;return
++        self.start()
++    def alive(self):
++        try:
++            pid=int((self.queue/'pid').read_text().strip())
++        except Exception:return False
++        if not (self.queue/'ready').is_file():return False
++        try:os.kill(pid,0)
++        except OSError:return False
++        return True
++    def start(self):
++        for f in ('ready','pid','stop'):
++            try:(self.queue/f).unlink()
++            except FileNotFoundError:pass
++        self.log=open(self.queue/'server.log','ab')
++        env=os.environ.copy();env['MK_QUEUE']=str(self.queue);env['MK_IDLE']=str(IDLE_SECONDS)
++        self.proc=subprocess.Popen([str(ROOT/'scripts/fresh_snap.sh'),str(ROOT/'scripts/spec_serve.st')],cwd=ROOT,env=env,stdout=self.log,stderr=subprocess.STDOUT,start_new_session=True)
+         deadline=time.time()+90
+         while not (self.queue/'ready').exists():
+             if self.proc.poll() is not None:raise RuntimeError('worker server exited during startup')
+             if time.time()>deadline:raise RuntimeError('worker server startup timeout')
+-            time.sleep(0.2)
++            time.sleep(0.02)
++        self.started=True
+     def run(self,job,timeout=900):
+         n=job['scene'] if job.get('mode')=='scene' else 0
+-        name='job-%04d'%n
++        name='job-%d-%04d'%(os.getpid(),n)
+         req=self.queue/(name+'.json');tmp=self.queue/(name+'.tmp')
+         tmp.write_text(ston_job(job));os.replace(tmp,req)
+         done=self.queue/(name+'.done');deadline=time.time()+timeout
+         while not done.exists():
+-            if self.proc.poll() is not None:raise RuntimeError('worker server died mid-job')
++            if self.proc is not None and self.proc.poll() is not None:raise RuntimeError('worker server died mid-job')
++            if not (self.queue/'pid').is_file():raise RuntimeError('worker server went away mid-job')
+             if time.time()>deadline:raise RuntimeError('worker job timeout')
+-            time.sleep(0.3)
++            time.sleep(0.02)
+         text=done.read_text();done.unlink()
+         if text.startswith('WORKER-ERROR'):raise RuntimeError(text)
+         return text
+     def stop(self):
+-        try:
+-            (self.queue/'stop').write_text('stop');self.proc.wait(timeout=20)
+-        except Exception:self.proc.kill()
+-        self.log.close()
++        """Leave the worker warm for the next command; MK_WORKER_STOP=1 shuts it down."""
++        if self.started and os.environ.get('MK_WORKER_STOP')=='1':
++            try:(self.queue/'stop').write_text('stop')
++            except Exception:pass
+ 
+ def main():
+     a=argparse.ArgumentParser();a.add_argument('spec',type=pathlib.Path);a.add_argument('--mode',choices=['full','preview','sheet'],default='preview');a.add_argument('--scene',type=int);a.add_argument('--jobs',type=int,default=None);a.add_argument('--out',type=pathlib.Path);a.add_argument('--cache',type=pathlib.Path,default=ROOT/'out/scene-cache');a.add_argument('--cold',action='store_true');a.add_argument('--fresh-per-scene',action='store_true',help='old behaviour: one fresh image per scene (for benchmarking)');args=a.parse_args()
+@@ -72,11 +121,14 @@
+ 
+ def run(args,d,spec,w,h,fps,preset,cache,out,started):
+     toolver=_tool_versions()
++    t_snap=time.perf_counter();ensure_snapshot();snap_seconds=round(time.perf_counter()-t_snap,3)
+     env=os.environ.copy();env.update(MK_SPEC=str(spec),MK_W=str(w),MK_H=str(h),MK_FPS=str(fps))
+     if args.mode=='sheet':
+         with tempfile.TemporaryDirectory(prefix='mk-sheet-') as td:
+-            ee=env|dict(MK_MODE='sheet',MK_TARGET=td);r=subprocess.run([str(ROOT/'scripts/fresh.sh'),str(ROOT/'scripts/load_repo.st'),str(ROOT/'scripts/spec_worker.st')],cwd=ROOT,env=ee,capture_output=True,text=True);print(r.stdout)
+-            if r.returncode or 'WORKER-ERROR' in r.stdout:raise RuntimeError('sheet worker failed')
++            srv=Server(worker_dir('sheet'))
++            text=srv.run(dict(spec=str(spec),mode='sheet',target=td,w=w,h=h,fps=fps,preset=preset),timeout=600)
++            print(text)
++            if 'WORKER-ERROR' in text:raise RuntimeError('sheet worker failed')
+             files=sorted(pathlib.Path(td).glob('scene-*.bgra'),key=lambda p:int(p.stem.split('-')[1]))
+             if args.scene:files=[files[args.scene-1]]
+             if not files:raise RuntimeError('no stills produced')
+@@ -84,7 +136,7 @@
+             for i,p in enumerate(files):subprocess.run(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgra','-s',f'{w}x{h}','-i',str(p),'-frames:v','1',str(seq/f'{i:03}.png')],check=True)
+             cols=min(3,len(files));rows=(len(files)+cols-1)//cols
+             subprocess.run(['ffmpeg','-v','error','-y','-framerate','1','-i',str(seq/'%03d.png'),'-vf',f'tile={cols}x{rows}','-frames:v','1',str(out)],check=True)
+-        print(json.dumps(dict(mode='sheet',scenes=len(files),wall_seconds=round(time.perf_counter()-started,3),output=str(out))));return
++        print(json.dumps(dict(mode='sheet',scenes=len(files),snapshot_seconds=snap_seconds,wall_seconds=round(time.perf_counter()-started,3),output=str(out))));return
+     if any(sc.get('kind','').startswith('erd') for sc in d['scenes']):
+         raise ValueError('Cached scene rendering supports independent generic scenes only; use spec_video.st for stateful ER layout scenes')
+     tasks=[];hits=0
+@@ -97,12 +149,12 @@
+         key=z.hexdigest();target=cache/(key+'.mp4');hit=target.is_file() and target.stat().st_size>0 and not args.cold;hits+=int(hit);tasks.append((i,target,hit))
+     server=None;workdir=tempfile.TemporaryDirectory(prefix='mk-worker-')
+     if not args.fresh_per_scene and any(not h3 for _,_,h3 in tasks):
+-        try:server=Server(workdir.name)
++        try:server=Server(worker_dir())
+         except Exception as e:print('persistent worker unavailable, falling back to fresh images:',e,file=sys.stderr);server=None
+     def isolated(i,target):
+         tt=pathlib.Path(workdir.name)/('render-%03d.mp4'%i)
+         ee=env|dict(MK_MODE='scene',MK_SCENE=str(i),MK_TARGET=str(tt),MK_PRESET=preset)
+-        r=subprocess.run([str(ROOT/'scripts/fresh.sh'),str(ROOT/'scripts/load_repo.st'),str(ROOT/'scripts/spec_worker.st')],cwd=ROOT,env=ee,capture_output=True,text=True)
++        r=subprocess.run([str(ROOT/'scripts/fresh_snap.sh'),str(ROOT/'scripts/spec_worker.st')],cwd=ROOT,env=ee,capture_output=True,text=True)
+         (cache/(target.stem+'.log')).write_text(r.stdout+r.stderr)
+         if r.returncode or 'WORKER-ERROR' in r.stdout or not tt.exists():raise RuntimeError('worker failed scene '+str(i)+' '+r.stdout[-600:])
+         return tt,[l for l in r.stdout.splitlines() if l.startswith('PROFILE')]
+@@ -131,6 +183,6 @@
+         manifest=f.name
+     try:subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',manifest,'-c','copy','-movflags','+faststart',str(out)],check=True)
+     finally:pathlib.Path(manifest).unlink()
+-    report=dict(mode=args.mode,width=w,height=h,fps=fps,preset=preset,jobs=args.jobs,persistent=server is not None,hits=hits,misses=len(tasks)-hits,scenes=results,concat_seconds=round(time.perf_counter()-concat_start,3),wall_seconds=round(time.perf_counter()-started,3),output=str(out))
++    report=dict(mode=args.mode,width=w,height=h,fps=fps,preset=preset,jobs=args.jobs,persistent=server is not None,worker_reused=bool(server is not None and server.reused),snapshot_seconds=snap_seconds,hits=hits,misses=len(tasks)-hits,scenes=results,concat_seconds=round(time.perf_counter()-concat_start,3),wall_seconds=round(time.perf_counter()-started,3),output=str(out))
+     out.with_suffix('.profile.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
+ if __name__=='__main__':main()
+diff -ruN r9base/mk-repo/scripts/spec_serve.st r10stage/mk-repo/scripts/spec_serve.st
+--- r9base/mk-repo/scripts/spec_serve.st	2026-11-30 19:10:29.000000000 +0200
++++ r10stage/mk-repo/scripts/spec_serve.st	2026-12-01 09:36:56.000000000 +0200
+@@ -1,3 +1,30 @@
+-"Persistent render worker: loads the repo once (as a fresh.sh argument), then serves scene/still jobs from MK_QUEUE until a stop file appears."
+-[ MKSpecRenderJob serveQueue: (OSEnvironment current at: 'MK_QUEUE' ifAbsent: [ self error: 'set MK_QUEUE' ]) ] on: Error do: [:e | Stdio stdout nextPutAll: 'SERVER-ERROR ', e messageText; lf; flush ].
++"Keep-warm render worker: serves scene/still jobs from the MK_QUEUE directory until a stop file
++appears or it has been idle for MK_IDLE seconds (default 900). The image is preloaded
++(scripts/fresh_snap.sh), so nothing is loaded here. Publishes its pid so a later command can
++tell a live worker from a stale queue directory."
++[ | dir last idle running |
++dir := (OSEnvironment current at: 'MK_QUEUE' ifAbsent: [ self error: 'set MK_QUEUE' ]) asFileReference ensureCreateDirectory.
++idle := ((OSEnvironment current at: 'MK_IDLE' ifAbsent: [ '900' ]) asInteger max: 30) * 1000.
++(dir / 'pid') writeStreamDo: [:s | s nextPutAll: LibC uniqueInstance getpid printString ].
++(dir / 'ready') writeStreamDo: [:s | s nextPutAll: 'ready' ].
++last := Time millisecondClockValue.
++running := true.
++[ running ] whileTrue: [
++	(dir / 'stop') exists
++		ifTrue: [ running := false ]
++		ifFalse: [
++			((dir filesMatching: 'job-*.json') sorted: [:a :b | a basename < b basename ]) do: [:jf | | id job result |
++				id := jf basenameWithoutExtension.
++				[ job := STON fromString: jf contents.
++				  result := MKSpecRenderJob new runJob: job ]
++					on: Error do: [:e | result := 'WORKER-ERROR ', e messageText ].
++				(dir / (id, '.done.tmp')) writeStreamDo: [:s | s nextPutAll: result ].
++				(dir / (id, '.done.tmp')) renameTo: (id, '.done').
++				jf delete.
++				last := Time millisecondClockValue ].
++			(Time millisecondClockValue - last) > idle ifTrue: [ running := false ] ].
++	running ifTrue: [ (Delay forMilliseconds: 25 ) wait ] ].
++(dir / 'ready') ensureDelete.
++(dir / 'pid') ensureDelete.
++Stdio stdout nextPutAll: 'WORKER-EXIT'; lf; flush ] on: Error do: [:e | Stdio stdout nextPutAll: 'SERVER-ERROR ', e messageText; lf; flush ].
+ Smalltalk snapshot: false andQuit: true.

@@ -140,6 +140,13 @@ mk-repo/
     authoring.st         fluent builders: terminal, bar chart, bullets; renders out/authoring.mp4
   scripts/
     fresh.sh             run a script in a throw-away copy of the Pharo 12 image
+    fresh_snap.sh        same, but from the preloaded image (no package load, ~0.25 s startup)
+    build_snapshot.sh    build that preloaded image; save_repo.st loads the baseline and saves it
+    spec_serve.st        keep-warm render worker: serves jobs from a queue directory until idle
+    spec_worker.st       one scene or still job, driven by environment variables
+    spec_render.py       cached scene renderer: sheet, preview, full; reuses the warm worker
+    validate_spec.sh     pre-render check of a spec file, nonzero exit when invalid
+    test_spec_render.py  unit tests for the cache key and canonical form
     load_repo.st         load the baseline from src/ (Metacello, tonel://)
     run_tests.st         load and run MK-Tests
     spec_video.st        render any spec file (MK_SPEC=...), model or not
@@ -205,4 +212,4 @@ MK_SPEC=examples/cpp/cpp_review_spec.json scripts/fresh.sh scripts/load_repo.st 
 
 Errors/warnings have a scene index and field path. The report includes milliseconds for validation, whole-command wall time (fresh Pharo image and loading included), video length/frame count, and estimated rendering seconds. The estimate is machine-specific, not a deadline. See `examples/cpp/README.md` for compiler provenance and honest limits.
 
-Fast spec iteration (generic scenes): `python3 scripts/spec_render.py path.json --mode sheet` draws a contact sheet directly; `--mode preview --scene 5` makes a low-resolution single-scene preview; `--mode full` uses per-scene cache and stream-copy concatenation. `--jobs 2` enables isolated parallel images, subject to available CPU/memory. Detailed commands and limits: docs/AUTHORING.md.
+Fast spec iteration (generic scenes): `python3 scripts/spec_render.py path.json --mode sheet` draws a contact sheet directly; `--mode preview --scene 5` makes a low-resolution single-scene preview; `--mode full` uses per-scene cache and stream-copy concatenation. `--jobs 2` enables isolated parallel images, subject to available CPU/memory. The render worker is kept warm between commands: it is reused while it is alive, keyed by the source hash and by render scale, and stops after 15 idle minutes (`MK_WORKER_STOP=1` stops it at the end of a run). Detailed commands and limits: docs/AUTHORING.md.

@@ -1,0 +1,102 @@
+{
+  "format": "mk-video-spec",
+  "version": 1,
+  "title": "Python closure late binding",
+  "output": "../../out/python_closure.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "scenes": [
+    {
+      "kind": "title",
+      "text": "اللوب خلص واللامبدا لسه شايفة i",
+      "subtitle": "الدوال بتقرأ المتغير وقت التنفيذ، مش وقت الإنشاء",
+      "seconds": 3
+    },
+    {
+      "kind": "codeTour",
+      "file": "late_binding.py",
+      "heading": "تلات دوال، وكلها بترجع 2",
+      "size": 37,
+      "at": [
+        180,
+        300
+      ],
+      "cps": 200,
+      "seconds": 10,
+      "steps": [
+        {
+          "lines": [
+            3
+          ],
+          "say": "اللامبدا بتقرأ i وقت التنفيذ مش وقت الإنشاء",
+          "hold": 2
+        },
+        {
+          "lines": [
+            1,
+            5
+          ],
+          "say": "i بقت 2 فكل الدوال بترجع 2",
+          "hold": 2
+        }
+      ]
+    },
+    {
+      "kind": "terminal",
+      "file": "late_binding_output.txt",
+      "heading": "خرج حقيقي من python3",
+      "size": 45,
+      "at": [
+        430,
+        360
+      ],
+      "speed": 100,
+      "seconds": 4,
+      "caption": "المتوقع 0 و 1 و 2، اللي طلع 2 و 2 و 2"
+    },
+    {
+      "kind": "diff",
+      "heading": "الحل: نخلي i قيمة افتراضية",
+      "old": [
+        "funcs = []",
+        "for i in range(3):",
+        "    funcs.append(lambda: i)",
+        "",
+        "print([f() for f in funcs])"
+      ],
+      "new": [
+        "funcs = []",
+        "for i in range(3):",
+        "    funcs.append(lambda i=i: i)",
+        "",
+        "print([f() for f in funcs])"
+      ],
+      "at": [
+        210,
+        350
+      ],
+      "size": 38,
+      "seconds": 7,
+      "caption": "القيمة الافتراضية بتتحفظ وقت إنشاء الدالة"
+    },
+    {
+      "kind": "terminal",
+      "file": "late_binding_fixed_output.txt",
+      "heading": "بعد الإصلاح، تشغيل حقيقي",
+      "at": [
+        430,
+        360
+      ],
+      "size": 45,
+      "speed": 100,
+      "seconds": 4,
+      "caption": "كل دالة خدت قيمتها وقت الإنشاء"
+    },
+    {
+      "kind": "outro",
+      "text": "خد بالك من المتغير اللي بيتقفل عليه جوه اللوب",
+      "seconds": 3
+    }
+  ]
+}

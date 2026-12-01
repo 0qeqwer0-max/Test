@@ -147,3 +147,28 @@ Parallel feasibility probe, two independent short scenes at 640x360/6fps: sequen
 Final correctness checks: 113 SUnit tests, 0 failures, 0 errors; 4 Python cache-key tests pass. Every C++ preview frame was compared with memoization disabled/enabled: 831 frames, 437 reused, exact BGRA bytes. This is a direct pixel regression of the new memo path, separate from the historical 55-section gallery run. The single diff encoded before/after comparison and parallel probe also have PSNR infinity.
 
 Final validator checks: C++ valid spec 219 ms (3,463 ms whole command), zero errors/warnings; broken copy 230 ms (3,512 ms command), five errors, exit 1. Python final spec 52 ms (3,711 ms command), zero errors/warnings. Final video frame counts are taken from ffprobe, not just duration arithmetic. The initial C++ content spec was 365 pretty-printed lines / 8,405 characters after the readability edits, with 12 scenes. Final authoring-system source changes add MKSpecValidator, MKSpecRenderJob and MKSpecFrameMemo, taking MK-Pipeline to 21 classes. No dependency installation or push.
+
+## Round 10: keeping work warm instead of redoing it
+
+Measured on the same one-CPU host, ffmpeg 8.1.3, Pharo 12. Two videos: the Python closure lesson (`examples/python/closure_spec.json`, 620 frames, 1920x1080 at 20 fps) and the C++ review (`examples/cpp/cpp_review_spec.json`, 2691 frames, 12 scenes).
+
+| Step | Round 9 | Round 10 | Note |
+| --- | ---: | ---: | --- |
+| Pharo startup per fresh image | 3.30 s | 0.25 s | preloaded image, no package load |
+| Spec validation, whole command | 4.5 s | 0.35 s | same preloaded image |
+| SUnit suite, whole command | 4.2 s | 1.7 s | 115 tests, 0 failures, 0 errors |
+| Python contact sheet | 5.10 s | 0.87 s | warm worker |
+| Python cold full render, warm worker | 25.02 s | 16.00 s | 620 frames |
+| Python cold full render, fresh worker | not measured | 18.71 s | class caches cold |
+| Python cold full render, from nothing | not measured | 21.62 s | includes the 3.78 s snapshot build |
+| Python one-caption re-render | 7.26 s | 1.99 s | 5 hits, 1 miss, 1.87 s of work |
+| Python rerun, all scenes cached | 0.11 s | 0.11 s | unchanged, floor of the cache path |
+| C++ cold full render | 123.88 s | 104.65 s | 2691 frames, 12 scenes |
+
+Both videos are byte-identical to their round 9 renders (md5 66b3c3c7... for the Python one, 7a6e3719... for the C++ one).
+
+Where the C++ 19 s comes from: the render itself still costs 70.0 s of drawing and 22.7 s of pipe/encode; the difference is one image startup plus text caches that are already warm from earlier commands. A fresh worker would pay those again, roughly 3 s.
+
+Measured limits on one CPU: a warm full-frame draw standalone is 20-28 ms, but inside the render loop it measures 54 ms per drawn frame because x264 runs on the same core; 188 of the 620 Python frames are drawn and 432 are reused by the frame memo. Encoding is 10.7 ms/frame at veryfast. Re-encoding the finished video single-threaded took 7.19 s at veryfast (252 KB), 6.87 s at superfast (398 KB) and 3.86 s at ultrafast (982 KB), so the encoder preset is the one remaining lever that trades size for time.
+
+Scale separation: the contact sheet draws at 640x360 and fills class-level text caches that a later 1080p render reuses; in one worker that shifted glyph antialiasing by up to 30/255 on a few thousand pixels per frame (mean 0.008, invisible, but not identical). Sheet and full renders now use separate workers, which restores byte identity. This is a property of the shared text caches, not of the preloaded image or the queue.
