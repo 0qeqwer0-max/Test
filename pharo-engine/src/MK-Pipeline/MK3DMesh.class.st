@@ -7,7 +7,7 @@ assembled from, so no CAD file is needed; MKObjLoader reads a real OBJ file into
 Class {
 	#name : 'MK3DMesh',
 	#superclass : 'Object',
-	#instVars : [ 'vertices', 'faces', 'normals', 'colors' ],
+	#instVars : [ 'vertices', 'faces', 'normals', 'colors', 'uvs', 'texture' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -30,6 +30,21 @@ MK3DMesh >> colors [
 
 { #category : 'accessing' }
 MK3DMesh >> colors: anArray [ colors := anArray ]
+
+{ #category : 'accessing' }
+MK3DMesh >> uvs [
+	"per-vertex texture coordinates as an Array of {u. v} (v runs down the image, as in glTF), or nil"
+	^ uvs
+]
+
+{ #category : 'accessing' }
+MK3DMesh >> uvs: anArray [ uvs := anArray ]
+
+{ #category : 'accessing' }
+MK3DMesh >> texture [ ^ texture ]
+
+{ #category : 'accessing' }
+MK3DMesh >> texture: aTexture [ texture := aTexture ]
 
 { #category : 'accessing' }
 MK3DMesh >> vertices [ ^ vertices ]
@@ -114,12 +129,12 @@ MK3DMesh class >> ringOuter: ro inner: ri from: z0 to: z1 sides: n [
 
 { #category : 'transforming' }
 MK3DMesh >> scaledBy: s [
-	^ (MK3DMesh vertices: (vertices collect: [:v | v * s ]) faces: faces) colors: colors
+	^ (MK3DMesh vertices: (vertices collect: [:v | v * s ]) faces: faces) colors: colors; uvs: uvs; texture: texture; yourself
 ]
 
 { #category : 'transforming' }
 MK3DMesh >> translatedBy: t [
-	^ (MK3DMesh vertices: (vertices collect: [:v | v + t ]) faces: faces) colors: colors
+	^ (MK3DMesh vertices: (vertices collect: [:v | v + t ]) faces: faces) colors: colors; uvs: uvs; texture: texture; yourself
 ]
 
 { #category : 'accessing' }

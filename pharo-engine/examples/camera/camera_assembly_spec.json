@@ -1,0 +1,227 @@
+{
+ "format": "mk-video-spec",
+ "version": 1,
+ "title": "Assembly (Meshy parts)",
+ "width": 1920,
+ "height": 1080,
+ "fps": 20,
+ "output": "asm_demo.mp4",
+ "scenes": [
+  {
+   "kind": "scene3D",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "assembly/exploded.obj",
+   "scale": 346.53297217282,
+   "parts": [
+    {
+     "name": "steel",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_steel"
+    },
+    {
+     "name": "ring",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_ring"
+    },
+    {
+     "name": "leather",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_leather"
+    },
+    {
+     "name": "brass",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_brass"
+    },
+    {
+     "name": "glass",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_glass"
+    },
+    {
+     "name": "dials",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_dials"
+    },
+    {
+     "name": "interior",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_interior"
+    },
+    {
+     "name": "pcb",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_pcb",
+     "explode": [
+      -0.5556,
+      0.5556,
+      -1.0
+     ]
+    },
+    {
+     "name": "battery",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_battery",
+     "explode": [
+      0.5,
+      -0.2,
+      -1.0
+     ]
+    },
+    {
+     "name": "shutter",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_shutter",
+     "explode": [
+      0.0,
+      -1.0,
+      -0.1
+     ]
+    },
+    {
+     "name": "spool",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_spool",
+     "explode": [
+      -1.0,
+      0.2,
+      -0.2
+     ]
+    },
+    {
+     "name": "lens",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_lens",
+     "explode": [
+      0.1,
+      0.0,
+      1.0
+     ]
+    },
+    {
+     "name": "prism",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_prism",
+     "explode": [
+      0.0,
+      1.0,
+      0.2
+     ]
+    },
+    {
+     "name": "guides",
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "texture": "assembly/exploded_guides"
+    }
+   ],
+   "explode": [
+    [
+     0,
+     105
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "seconds": 0.05,
+   "heading": "",
+   "caption": "",
+   "camera": [
+    [
+     0,
+     -0.55,
+     -0.3,
+     440
+    ],
+    [
+     1,
+     -0.55,
+     -0.3,
+     440
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "quality": {
+    "trilinear": true,
+    "phong": true,
+    "env": true
+   }
+  },
+  {
+   "kind": "outro",
+   "seconds": 3,
+   "text": "Models: Meshy AI, CC BY 4.0"
+  }
+ ]
+}

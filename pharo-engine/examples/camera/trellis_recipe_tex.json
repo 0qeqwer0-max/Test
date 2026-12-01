@@ -1,0 +1,5 @@
+[{"op":"weld"},{"op":"components"},
+ {"op":"label","select":{"component":0},"name":"body"},
+ {"op":"remove","select":{"not":{"component":0}}},
+ {"op":"rotate","select":{"label":"body"},"axis":"y","degrees":90},
+ {"op":"decimate","select":{"label":"body"},"target":60000}]

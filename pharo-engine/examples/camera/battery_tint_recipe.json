@@ -1,0 +1,5 @@
+{"host":{"glb":"bat.glb","name":"battery","steps":[
+ {"op":"tint","select":{"fplane":["x",0.0,"pos"]},"rgb":[0.08,0.08,0.1],"mix":1.0},
+ {"op":"tint","select":{"fplane":["x",0.18,"pos"]},"rgb":[0.75,0.76,0.8],"mix":1.0},
+ {"op":"tint","select":{"fplane":["x",0.82,"pos"]},"rgb":[0.8,0.1,0.08],"mix":1.0}]},
+ "parts":[],"scale":260}

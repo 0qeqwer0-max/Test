@@ -64,3 +64,12 @@ Published: 2020-03-30
 Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
 Files: Camera_01_2k.gltf, Camera_01.bin (glTF 2.0, 2K set). Converted to examples/camera/camera01.obj
 by scripts/gltf2obj.py. CC0 requires no attribution; this credit is kept as courtesy.
+
+Battery model (battery_meshy.glb, used for the camera internals assembly)
+Generated with Meshy (free tier). Output licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Credit: "Meshy AI" generated model, tinted with scripts/mesh_edit.py. Credit it in any video that shows it.
+
+Other Meshy parts (body_meshy.glb, lens_stack_meshy.glb, mirror_prism_meshy.glb, shutter_meshy.glb, film_spool_meshy.glb)
+Generated with Meshy (free tier). Output licence: CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Credit: "Meshy AI" generated models, tinted and re-textured with scripts/assemble.py. Credit them in any video that shows them.
+The shutter and film spool were also processed by the same scripts. The leaf shutter model was not used.

@@ -12,7 +12,7 @@ fov, target ([x, y, z]), bgTop, bgBottom, shadow (true/false), plus the common h
 Class {
 	#name : 'MK3DSceneTemplate',
 	#superclass : 'MKSceneTemplate',
-	#instVars : [ 'model3D', 'renderer', 'rasterizer' ],
+	#instVars : [ 'model3D', 'renderer', 'rasterizer', 'textures' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -41,9 +41,26 @@ MK3DSceneTemplate >> buildModel [
 		ifFalse: [ (scene includesKey: 'kit')
 			ifTrue: [ MK3DKit build: (scene at: 'kit') ]
 			ifFalse: [ MK3DModel named: (scene at: 'model' ifAbsent: [ 'camera' ]) ] ].
+	self applyTexture: m.
 	self applyPartOverrides: m.
 	self buildExtras: m.
 	^ m
+]
+
+{ #category : 'accessing' }
+MK3DSceneTemplate >> textureNamed: prefix [
+	"one MK3DTexture per prefix, loaded once: parts that share a map share the object"
+	textures ifNil: [ textures := Dictionary new ].
+	^ textures at: prefix ifAbsentPut: [ MK3DTexture prefix: (spec resolvePath: prefix) levels: (scene at: 'textureLevels' ifAbsent: [ 6 ]) ]
+]
+
+{ #category : 'accessing' }
+MK3DSceneTemplate >> applyTexture: aModel [
+	"scene key texture: a prefix (relative to the spec) of the PNG mip chain written by mesh_edit.py; every
+	part whose mesh has texture coordinates samples it per pixel in the depth path"
+	scene at: 'texture' ifPresent: [:prefix | | tex |
+		tex := self textureNamed: prefix.
+		aModel parts do: [:p | p mesh uvs ifNotNil: [ p mesh texture: tex ] ] ]
 ]
 
 { #category : 'accessing' }
@@ -76,6 +93,7 @@ MK3DSceneTemplate >> applyPartOverrides: aModel [
 		p := aModel partNamed: (d at: 'name').
 		d at: 'explode' ifPresent: [:v | p explode: (MKVec3 x: (v at: 1) y: (v at: 2) z: (v at: 3)) ].
 		d at: 'color' ifPresent: [:v | p color: (self rgb: v) ].
+		d at: 'texture' ifPresent: [:prefix | p mesh uvs ifNotNil: [ p mesh texture: (self textureNamed: prefix) ] ].
 		d at: 'alpha' ifPresent: [:a | p alpha: a ].
 		d at: 'rotation' ifPresent: [:v | p rotation: (MKVec3 x: (v at: 1) y: (v at: 2) z: (v at: 3)) ] ]
 ]
@@ -98,7 +116,7 @@ MK3DSceneTemplate >> usesDepthBuffer [
 { #category : 'drawing' }
 MK3DSceneTemplate >> render3D: parts explode: exp on: c [
 	^ self usesDepthBuffer
-		ifTrue: [ self rasterizer render: parts explode: exp on: c ]
+		ifTrue: [ self rasterizer quality: (scene at: 'quality' ifAbsent: [ Dictionary new ]); render: parts explode: exp on: c ]
 		ifFalse: [ self renderer render: parts explode: exp on: c ]
 ]
 

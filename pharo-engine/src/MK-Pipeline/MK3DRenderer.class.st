@@ -158,6 +158,33 @@ MK3DRenderer >> shade: part normal: n center: ctr [
 ]
 
 { #category : 'shading' }
+MK3DRenderer >> lightingConstants [
+	"for the per-pixel path: light dir (3), fill dir (3), ambient, diffuse, fill strength, rim strength,
+	specular, shininess"
+	^ { light x. light y. light z. fill x. fill y. fill z. ambient. diffuse. fillStrength. rimStrength. specular. shininess }
+]
+
+{ #category : 'shading' }
+MK3DRenderer >> eyePosition [ ^ camera eye ]
+
+{ #category : 'shading' }
+MK3DRenderer >> lightWord: n center: ctr [
+	"the light only, for textured parts: red = diffuse factor / 2 (it can exceed 1), green = specular term.
+	The rasteriser multiplies the texture colour by the first and adds the second per pixel"
+	| lam lam2 vd rim h spec k |
+	lam := (n dot: light) max: 0.
+	lam2 := (n dot: fill) max: 0.
+	vd := (ctr - camera eye) normalized.
+	rim := 1.0 - ((n dot: vd) abs).
+	h := (light + vd) normalized.
+	spec := ((n dot: h) max: 0) raisedTo: shininess.
+	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
+	^ 4278190080
+		+ (((k * 127.5) rounded min: 255 max: 0) bitShift: 16)
+		+ (((spec * 255) rounded min: 255 max: 0) bitShift: 8)
+]
+
+{ #category : 'shading' }
 MK3DRenderer >> shadeWord: part normal: n center: ctr [
 	^ self shadeWord: part normal: n center: ctr r: part color red g: part color green b: part color blue
 ]

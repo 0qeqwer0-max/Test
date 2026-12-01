@@ -1,0 +1,749 @@
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/CHANGELOG.md r17stage/mk-repo/CHANGELOG.md
+--- r16base/mk-repo/CHANGELOG.md	2026-12-01 15:21:29.000000000 +0200
++++ r17stage/mk-repo/CHANGELOG.md	2026-12-01 15:46:06.000000000 +0200
+@@ -1,5 +1,8 @@
+ # Changelog
+ 
++## Round 17: textures
++- `MK3DTexture`, `MK3DMesh>>uvs/texture`, OBJ `vt`, scene key `texture`, `MK3DRasterizer>>fillRowsTex:` (per pixel perspective-correct bilinear base colour, metal/roughness), UV-preserving decimation in `scripts/mesh_edit.py`. Docs: `docs/ROUND17_TEXTURES.md`.
++
+ ## Round 16: GLB import and mesh editing
+ - `scripts/glb_load.py`, `scripts/mesh_edit.py` (weld, components, select, label, remove, tint, move, rotate, decimate, OBJ with vertex colours), `MKObjLoader` vertex colours, `MK3DMesh>>colors`, per-vertex lighting once per part. Recipes and spec `examples/camera/camera_trellis_spec.json`. Docs: `docs/ROUND16_MESH_EDIT.md`.
+ 
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/docs/ROUND17_TEXTURES.md r17stage/mk-repo/docs/ROUND17_TEXTURES.md
+--- r16base/mk-repo/docs/ROUND17_TEXTURES.md	1970-01-01 02:00:00.000000000 +0200
++++ r17stage/mk-repo/docs/ROUND17_TEXTURES.md	2026-12-01 15:46:05.000000000 +0200
+@@ -0,0 +1,22 @@
++# Round 17: textures as a mesh feature
++
++## What was added
++- `MK3DTexture` (prefix, levels): PNG mip chain `prefix_bc_L.png` (base colour) and `prefix_mr_L.png` (glTF
++  metallic/roughness: green = roughness, blue = metal). Level 0 is full size (2048 here).
++- `MK3DMesh>>uvs` / `texture`, copied by `translatedBy:` / `scaledBy:`. `MKObjLoader` reads `vt` and `f v/vt`.
++- Scene key `texture` (prefix, relative to the spec), `textureLevels` (default 6).
++- `MK3DRasterizer>>fillRowsTex:`: perspective-correct u,v (u/z and v/z interpolate linearly on screen), bilinear lookup
++  in one mip level per triangle (level from texel area / screen area, nearest level, no trilinear blend), colour =
++  texture * diffuse + specular. Metal lowers the diffuse part, tints and brightens the highlight and gets a soft
++  studio term that follows the diffuse light (there is no environment map); roughness dims the highlight.
++  Lighting stays per vertex (Gouraud), the texture is per pixel.
++- `scripts/mesh_edit.py`: UVs survive weld / components / remove / move / decimate; the clustering key includes a UV
++  cell so seams stay split; the mip PNGs are written next to the OBJ.
++
++## Limits
++- Gouraud light: a sharp specular highlight is smeared across big triangles; metal looks plastic-silver, not chrome.
++- Metal "environment" is a constant plus diffuse, not a reflection. Not physically based.
++- UV-seam artefacts remain where decimation averages UVs near island borders (white speckle on edges).
++- Edge-collapse decimation preserving UV seams is NOT implemented (vertex clustering only).
++- Nearest mip level per triangle: possible level pops in motion (not measured).
++- Untested: tiling UVs outside [0,1) other than by wrap, non-square textures, alpha textures.
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/examples/camera/camera_trellis_tex_spec.json r17stage/mk-repo/examples/camera/camera_trellis_tex_spec.json
+--- r16base/mk-repo/examples/camera/camera_trellis_tex_spec.json	1970-01-01 02:00:00.000000000 +0200
++++ r17stage/mk-repo/examples/camera/camera_trellis_tex_spec.json	2026-12-01 15:44:24.000000000 +0200
+@@ -0,0 +1,139 @@
++{
++ "format": "mk-video-spec",
++ "version": 1,
++ "title": "Parametric camera",
++ "width": 1920,
++ "height": 1080,
++ "fps": 20,
++ "output": "camera_trellis_tex.mp4",
++ "scenes": [
++  {
++   "kind": "title",
++   "seconds": 2,
++   "text": "Round 17: real texture sampling",
++   "subtitle": "2048 base colour + metal/rough, per pixel"
++  },
++  {
++   "kind": "scene3D",
++   "seconds": 5,
++   "heading": "Textured, per pixel",
++   "caption": "60k triangles, 2048 base colour + metal/rough",
++   "renderer": "depth",
++   "aa": 1,
++   "obj": "camera_trellis_tex.obj",
++   "scale": 260,
++   "camera": [
++    [
++     0,
++     0.4,
++     0.2,
++     380
++    ],
++    [
++     5,
++     1.0,
++     0.22,
++     360
++    ]
++   ],
++   "explode": [
++    [
++     0,
++     0
++    ]
++   ],
++   "shell": [
++    [
++     0,
++     1
++    ]
++   ],
++   "light": true,
++   "glow": false,
++   "bgTop": [
++    0.93,
++    0.93,
++    0.94
++   ],
++   "bgBottom": [
++    0.8,
++    0.8,
++    0.82
++   ],
++   "parts": [
++    {
++     "name": "body",
++     "color": [
++      1,
++      1,
++      1
++     ]
++    }
++   ],
++   "texture": "camera_trellis_tex"
++  },
++  {
++   "kind": "scene3D",
++   "seconds": 5,
++   "heading": "Round 16: vertex colours",
++   "caption": "same body, colour baked per vertex",
++   "renderer": "depth",
++   "aa": 1,
++   "obj": "camera_trellis_split.obj",
++   "scale": 260,
++   "camera": [
++    [
++     0,
++     0.4,
++     0.2,
++     380
++    ],
++    [
++     5,
++     1.0,
++     0.22,
++     360
++    ]
++   ],
++   "explode": [
++    [
++     0,
++     0
++    ]
++   ],
++   "shell": [
++    [
++     0,
++     1
++    ]
++   ],
++   "light": true,
++   "glow": false,
++   "bgTop": [
++    0.93,
++    0.93,
++    0.94
++   ],
++   "bgBottom": [
++    0.8,
++    0.8,
++    0.82
++   ],
++   "parts": [
++    {
++     "name": "body",
++     "color": [
++      1,
++      1,
++      1
++     ]
++    }
++   ]
++  },
++  {
++   "kind": "outro",
++   "seconds": 2.5,
++   "text": "UVs and textures are now a mesh feature"
++  }
++ ]
++}
+\ No newline at end of file
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/examples/camera/trellis_recipe_tex.json r17stage/mk-repo/examples/camera/trellis_recipe_tex.json
+--- r16base/mk-repo/examples/camera/trellis_recipe_tex.json	1970-01-01 02:00:00.000000000 +0200
++++ r17stage/mk-repo/examples/camera/trellis_recipe_tex.json	2026-12-01 15:41:13.000000000 +0200
+@@ -0,0 +1,5 @@
++[{"op":"weld"},{"op":"components"},
++ {"op":"label","select":{"component":0},"name":"body"},
++ {"op":"remove","select":{"not":{"component":0}}},
++ {"op":"rotate","select":{"label":"body"},"axis":"y","degrees":90},
++ {"op":"decimate","select":{"label":"body"},"target":60000}]
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/scripts/glb_load.py r17stage/mk-repo/scripts/glb_load.py
+--- r16base/mk-repo/scripts/glb_load.py	2026-12-01 15:14:57.000000000 +0200
++++ r17stage/mk-repo/scripts/glb_load.py	2026-12-01 15:41:12.000000000 +0200
+@@ -22,9 +22,11 @@
+     uv = acc(p['attributes']['TEXCOORD_0']).astype(np.float64)
+     idx = acc(p['indices']).reshape(-1, 3).astype(np.int64)
+     m = j['materials'][p['material']]['pbrMetallicRoughness']
+-    ti = m['baseColorTexture']['index']
+-    t = j['textures'][ti]
+-    src = t.get('source', t.get('extensions', {}).get('EXT_texture_webp', {}).get('source'))
+-    bv = j['bufferViews'][j['images'][src]['bufferView']]
+-    img = Image.open(io.BytesIO(bin_[bv.get('byteOffset', 0):bv.get('byteOffset', 0) + bv['byteLength']])).convert('RGB')
++    def image(ti):
++        t = j['textures'][ti]
++        src = t.get('source', t.get('extensions', {}).get('EXT_texture_webp', {}).get('source'))
++        bv = j['bufferViews'][j['images'][src]['bufferView']]
++        return Image.open(io.BytesIO(bin_[bv.get('byteOffset', 0):bv.get('byteOffset', 0) + bv['byteLength']])).convert('RGB')
++    img = image(m['baseColorTexture']['index'])
++    load_glb.mr = image(m['metallicRoughnessTexture']['index']) if 'metallicRoughnessTexture' in m else None
+     return pos, uv, idx, img
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/scripts/mesh_edit.py r17stage/mk-repo/scripts/mesh_edit.py
+--- r16base/mk-repo/scripts/mesh_edit.py	2026-12-01 15:16:52.000000000 +0200
++++ r17stage/mk-repo/scripts/mesh_edit.py	2026-12-01 15:41:12.000000000 +0200
+@@ -33,8 +33,8 @@
+     return out
+ 
+ class Mesh:
+-    def __init__(self, P, C, F, lab=None):
+-        self.P, self.C, self.F = P, C, F
++    def __init__(self, P, C, F, lab=None, UV=None):
++        self.P, self.C, self.F, self.UV = P, C, F, UV
+         self.lab = lab if lab is not None else np.array(['part'] * len(F), dtype=object)
+         self.comp = None
+ 
+@@ -45,10 +45,13 @@
+         h, w, _ = tex.shape
+         x = np.clip((uv[:, 0] * (w - 1)).round().astype(int), 0, w - 1)
+         y = np.clip((uv[:, 1] * (h - 1)).round().astype(int), 0, h - 1)  # glTF v runs top down
+-        return Mesh(pos, tex[y, x], idx)
++        m = Mesh(pos, tex[y, x], idx, None, uv)
++        m.base_image, m.mr_image = img, load_glb.mr
++        return m
+ 
+     def weld(self, digits=6):
+         key = np.round(self.P, digits)
++        if self.UV is not None: key = np.hstack([key, np.round(self.UV, 5)])   # seams stay split
+         _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
+         inv = inv.ravel()
+         cnt = np.bincount(inv)
+@@ -56,11 +59,13 @@
+         F = inv[self.F]
+         keep = (F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])
+         self.P, self.C, self.F, self.lab = self.P[first], C, F[keep], self.lab[keep]
++        if self.UV is not None: self.UV = self.UV[first]
+         self.comp = None
+         return self
+ 
+     def components(self):
+-        n = len(self.P); F = self.F
++        _, pid = np.unique(np.round(self.P, 6), axis=0, return_inverse=True)   # seams do not split components
++        pid = pid.ravel(); n = pid.max() + 1; F = pid[self.F]
+         r = np.concatenate([F[:, 0], F[:, 1]]); c = np.concatenate([F[:, 1], F[:, 2]])
+         k, lab = connected_components(coo_matrix((np.ones(len(r)), (r, c)), shape=(n, n)), directed=False)
+         fc = lab[F[:, 0]]
+@@ -112,6 +117,7 @@
+     def compact(self):
+         used = np.unique(self.F); remap = -np.ones(len(self.P), dtype=int); remap[used] = np.arange(len(used))
+         self.P, self.C, self.F = self.P[used], self.C[used], remap[self.F]
++        if self.UV is not None: self.UV = self.UV[used]
+         return self
+ 
+     def tint(self, sel, rgb, mix):
+@@ -125,19 +131,24 @@
+         if len(shared):
+             new = len(self.P) + np.arange(len(shared)); mp = np.arange(len(self.P)); mp[shared] = new
+             self.P = np.vstack([self.P, self.P[shared]]); self.C = np.vstack([self.C, self.C[shared]])
++            if self.UV is not None: self.UV = np.vstack([self.UV, self.UV[shared]])
+             self.F[sel] = mp[self.F[sel]]
+         v = np.unique(self.F[sel]); self.P[v] += np.array(by)
+         return self
+ 
+-    def decimate(self, sel, target):
++    def decimate(self, sel, target, uvcells=96):
+         """vertex clustering on the selected faces: pick the grid size by bisection so the face count
+         lands near target. Positions and colours are averaged per cell. Thin features can collapse."""
+         sub = self.F[sel]
+         v = np.unique(sub); P = self.P[v]; lo, hi = P.min(0), P.max(0)
+         remap_full = -np.ones(len(self.P), dtype=int); remap_full[v] = np.arange(len(v)); f = remap_full[sub]
++        UVs = None if self.UV is None else self.UV[v]
+         def run(cell):
+             q = np.floor((P - lo) / cell).astype(np.int64)
+             key = (q[:, 0] * 100003 + q[:, 1]) * 100003 + q[:, 2]
++            if UVs is not None:   # UV seams survive: vertices in one cell merge only when their UVs are close too
++                qu = np.floor(UVs * uvcells).astype(np.int64)
++                key = (key * 1009 + qu[:, 0]) * 1009 + qu[:, 1]
+             u, inv = np.unique(key, return_inverse=True); inv = inv.ravel()
+             g = inv[f]; ok = (g[:, 0] != g[:, 1]) & (g[:, 1] != g[:, 2]) & (g[:, 0] != g[:, 2])
+             g = g[ok]
+@@ -154,10 +165,12 @@
+         cnt = np.bincount(inv, minlength=nv)
+         NP = np.stack([np.bincount(inv, weights=P[:, k], minlength=nv) / cnt for k in range(3)], 1)
+         NC = group_median(inv, nv, self.C[v])
++        NUV = None if UVs is None else np.stack([np.bincount(inv, weights=UVs[:, k], minlength=nv) / cnt for k in range(2)], 1)
+         lab = self.lab[sel][0]
+         rest = ~sel
+         off = len(self.P)
+         self.P = np.vstack([self.P, NP]); self.C = np.vstack([self.C, NC])
++        if NUV is not None: self.UV = np.vstack([self.UV, NUV])
+         self.F = np.vstack([self.F[rest], g + off])
+         self.lab = np.concatenate([self.lab[rest], np.array([lab] * len(g), dtype=object)])
+         self.comp = None
+@@ -168,10 +181,20 @@
+             o.write('# mesh_edit.py export, vertex colours as v x y z r g b\n')
+             for p, c in zip(self.P * scale, self.C):
+                 o.write('v %.5f %.5f %.5f %.3f %.3f %.3f\n' % (p[0], p[1], p[2], c[0], c[1], c[2]))
++            if self.UV is not None:
++                for t in self.UV: o.write('vt %.5f %.5f\n' % (t[0], t[1]))
+             for name in dict.fromkeys(self.lab.tolist()):
+                 o.write('g %s\n' % name)
+                 for f in self.F[self.lab == name] + 1:
+-                    o.write('f %d %d %d\n' % tuple(f))
++                    if self.UV is not None: o.write('f %d/%d %d/%d %d/%d\n' % (f[0], f[0], f[1], f[1], f[2], f[2]))
++                    else: o.write('f %d %d %d\n' % tuple(f))
++
++def write_mips(img, prefix, levels=6):
++    """box-filtered mip chain as PNGs prefix_0.png (full size) ... prefix_{levels-1}.png"""
++    from PIL import Image
++    for L in range(levels):
++        img.save('%s_%d.png' % (prefix, L))
++        img = img.resize((max(1, img.width // 2), max(1, img.height // 2)), Image.BOX)
+ 
+ def run(inp, out, recipe, scale=1.0):
+     m = Mesh.from_glb(inp)
+@@ -187,6 +210,10 @@
+         elif op == 'decimate': m.decimate(m.select(st['select']), st['target'])
+         print(op, 'verts', len(m.P), 'faces', len(m.F), {k: int((m.lab == k).sum()) for k in dict.fromkeys(m.lab.tolist())})
+     m.write_obj(out, scale)
++    if m.UV is not None:
++        base = out[:-4]
++        write_mips(m.base_image, base + '_bc')
++        if m.mr_image is not None: write_mips(m.mr_image, base + '_mr')
+     return m
+ 
+ if __name__ == '__main__':
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/src/MK-Pipeline/MK3DMesh.class.st r17stage/mk-repo/src/MK-Pipeline/MK3DMesh.class.st
+--- r16base/mk-repo/src/MK-Pipeline/MK3DMesh.class.st	2026-12-01 15:16:01.000000000 +0200
++++ r17stage/mk-repo/src/MK-Pipeline/MK3DMesh.class.st	2026-12-01 15:42:00.000000000 +0200
+@@ -7,7 +7,7 @@
+ Class {
+ 	#name : 'MK3DMesh',
+ 	#superclass : 'Object',
+-	#instVars : [ 'vertices', 'faces', 'normals', 'colors' ],
++	#instVars : [ 'vertices', 'faces', 'normals', 'colors', 'uvs', 'texture' ],
+ 	#category : 'MK-Pipeline',
+ 	#package : 'MK-Pipeline'
+ }
+@@ -32,6 +32,21 @@
+ MK3DMesh >> colors: anArray [ colors := anArray ]
+ 
+ { #category : 'accessing' }
++MK3DMesh >> uvs [
++	"per-vertex texture coordinates as an Array of {u. v} (v runs down the image, as in glTF), or nil"
++	^ uvs
++]
++
++{ #category : 'accessing' }
++MK3DMesh >> uvs: anArray [ uvs := anArray ]
++
++{ #category : 'accessing' }
++MK3DMesh >> texture [ ^ texture ]
++
++{ #category : 'accessing' }
++MK3DMesh >> texture: aTexture [ texture := aTexture ]
++
++{ #category : 'accessing' }
+ MK3DMesh >> vertices [ ^ vertices ]
+ 
+ { #category : 'accessing' }
+@@ -114,12 +129,12 @@
+ 
+ { #category : 'transforming' }
+ MK3DMesh >> scaledBy: s [
+-	^ (MK3DMesh vertices: (vertices collect: [:v | v * s ]) faces: faces) colors: colors
++	^ (MK3DMesh vertices: (vertices collect: [:v | v * s ]) faces: faces) colors: colors; uvs: uvs; texture: texture; yourself
+ ]
+ 
+ { #category : 'transforming' }
+ MK3DMesh >> translatedBy: t [
+-	^ (MK3DMesh vertices: (vertices collect: [:v | v + t ]) faces: faces) colors: colors
++	^ (MK3DMesh vertices: (vertices collect: [:v | v + t ]) faces: faces) colors: colors; uvs: uvs; texture: texture; yourself
+ ]
+ 
+ { #category : 'accessing' }
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/src/MK-Pipeline/MK3DRasterizer.class.st r17stage/mk-repo/src/MK-Pipeline/MK3DRasterizer.class.st
+--- r16base/mk-repo/src/MK-Pipeline/MK3DRasterizer.class.st	2026-12-01 15:16:01.000000000 +0200
++++ r17stage/mk-repo/src/MK-Pipeline/MK3DRasterizer.class.st	2026-12-01 15:44:00.000000000 +0200
+@@ -10,7 +10,7 @@
+ Class {
+ 	#name : 'MK3DRasterizer',
+ 	#superclass : 'Object',
+-	#instVars : [ 'renderer', 'width', 'height', 'samples', 'w', 'h', 'bits', 'depth', 'paints', 'drawn', 'triangles', 'gU', 'gV', 'gAmp', 'gFu', 'gFv', 'tu0', 'tu1', 'tu2', 'tv0', 'tv1', 'tv2' ],
++	#instVars : [ 'renderer', 'width', 'height', 'samples', 'w', 'h', 'bits', 'depth', 'paints', 'drawn', 'triangles', 'curTex', 'curLod', 'tBits', 'tMr', 'tW', 'tH', 'sR', 'sG', 'sB', 'sMetal', 'sRough', 'q00', 'q10', 'q01', 'q11', 'w00', 'w10', 'w01', 'w11', 'gU', 'gV', 'gAmp', 'gFu', 'gFv', 'tu0', 'tu1', 'tu2', 'tv0', 'tv1', 'tv2' ],
+ 	#category : 'MK-Pipeline',
+ 	#package : 'MK-Pipeline'
+ }
+@@ -78,13 +78,14 @@
+ 		pts at: i put: (renderer camera project: v).
+ 		dep at: i put: 1.0 / (renderer camera lastDepth max: 1.0e-6) ].
+ 	nrm := part rotation isZero ifTrue: [ part mesh normals ] ifFalse: [ nil ].
++	curTex := (nrm notNil and: [ part mesh texture notNil and: [ part mesh uvs notNil ] ]) ifTrue: [ part mesh texture ] ifFalse: [ nil ].
+ 	nrm isNil ifFalse: [ vwords := self vertexWords: part normals: nrm verts: verts ].
+ 	part mesh faces do: [:f | | sp dp n ctr |
+ 		sp := Array new: f size.
+ 		dp := Array new: f size.
+ 		1 to: f size do: [:k | sp at: k put: (pts at: (f at: k)). dp at: k put: (dep at: (f at: k)) ].
+ 		((sp anySatisfy: [:q | q isNil ]) or: [ alpha < 1 ]) ifFalse: [
+-			gAmp > 0 ifTrue: [ self uvFor: f mesh: part mesh ].
++			curTex notNil ifTrue: [ self texUV: f mesh: part mesh ] ifFalse: [ gAmp > 0 ifTrue: [ self uvFor: f mesh: part mesh ] ].
+ 			n := renderer normalOf: f verts: verts.
+ 			ctr := renderer centerOf: f verts: verts.
+ 			(renderer camera seesNormal: n at: ctr) ifTrue: [
+@@ -116,6 +117,31 @@
+ ]
+ 
+ { #category : 'rendering' }
++MK3DRasterizer >> texUV: f mesh: mesh [
++	"the texture coordinates of the face corners"
++	| uvs |
++	uvs := mesh uvs.
++	gU := Array new: f size. gV := Array new: f size.
++	1 to: f size do: [:k | | t | t := uvs at: (f at: k). gU at: k put: t first. gV at: k put: t last ]
++]
++
++{ #category : 'rendering' }
++MK3DRasterizer >> texTriangle: i sp: sp depth: dp [
++	"u/z and v/z are what interpolates linearly on screen, so the corners carry u*(1/z) and v*(1/z) and the
++	pixel loop divides by the interpolated 1/z: perspective-correct. The mip level for the triangle comes
++	from the ratio of its texel area to its screen area."
++	| a b c uvArea scr ratio lod |
++	a := 1. b := i. c := i + 1.
++	tu0 := (gU at: a) * (dp at: a). tu1 := (gU at: b) * (dp at: b). tu2 := (gU at: c) * (dp at: c).
++	tv0 := (gV at: a) * (dp at: a). tv1 := (gV at: b) * (dp at: b). tv2 := (gV at: c) * (dp at: c).
++	uvArea := ((((gU at: b) - (gU at: a)) * ((gV at: c) - (gV at: a))) - (((gU at: c) - (gU at: a)) * ((gV at: b) - (gV at: a)))) abs.
++	scr := (((((sp at: b) x) - ((sp at: a) x)) * (((sp at: c) y) - ((sp at: a) y))) - ((((sp at: c) x) - ((sp at: a) x)) * (((sp at: b) y) - ((sp at: a) y)))) abs.
++	ratio := uvArea * (curTex widthAt: 0) * (curTex heightAt: 0) / (scr max: 0.01).
++	lod := ratio <= 1.0 ifTrue: [ 0 ] ifFalse: [ (ratio ln / 1.3862943611) rounded ].
++	curLod := (lod max: 0) min: curTex levelCount - 1
++]
++
++{ #category : 'rendering' }
+ MK3DRasterizer >> vertexWords: part normals: nrm verts: verts [
+ 	"one lit colour per vertex, once per part per frame (not once per face corner); a mesh with baked
+ 	vertex colours lights those instead of the part colour"
+@@ -123,6 +149,9 @@
+ 	out := Array new: verts size.
+ 	cols := part mesh colors.
+ 	pc := part color.
++	curTex notNil ifTrue: [
++		1 to: verts size do: [:i | out at: i put: (renderer lightWord: (nrm at: i) center: (verts at: i)) ].
++		^ out ].
+ 	1 to: verts size do: [:i | | c |
+ 		c := cols ifNil: [ nil ] ifNotNil: [:cc | cc at: i ].
+ 		out at: i put: (c isNil
+@@ -154,9 +183,11 @@
+ 	| n |
+ 	n := words size.
+ 	2 to: n - 1 do: [:i |
+-		gAmp > 0 ifTrue: [
+-			tu0 := gU at: 1. tu1 := gU at: i. tu2 := gU at: i + 1.
+-			tv0 := gV at: 1. tv1 := gV at: i. tv2 := gV at: i + 1 ].
++		curTex notNil
++			ifTrue: [ self texTriangle: i sp: sp depth: dp ]
++			ifFalse: [ gAmp > 0 ifTrue: [
++				tu0 := gU at: 1. tu1 := gU at: i. tu2 := gU at: i + 1.
++				tv0 := gV at: 1. tv1 := gV at: i. tv2 := gV at: i + 1 ] ].
+ 		self
+ 			triangleA: (sp at: 1) b: (sp at: i) c: (sp at: i + 1)
+ 			za: (dp at: 1) zb: (dp at: i) zc: (dp at: i + 1)
+@@ -185,6 +216,12 @@
+ 	minY := ((y0 min: (y1 min: y2)) floor max: 0).
+ 	maxY := ((y0 max: (y1 max: y2)) ceiling min: h - 1).
+ 	(minX > maxX or: [ minY > maxY ]) ifTrue: [ ^ self ].
++	curTex notNil ifTrue: [ ^ self
++		fillRowsTex: minY to: maxY cols: minX to: maxX
++		a: pa b: pb c: pc
++		za: za zb: zb zc: zc
++		ca: wa cb: wb cc: wc
++		area: area ].
+ 	self
+ 		fillRows: minY to: maxY cols: minX to: maxX
+ 		a: pa b: pb c: pc
+@@ -251,6 +288,102 @@
+ 		y := y + 1 ]
+ ]
+ 
++{ #category : 'rasterising' }
++MK3DRasterizer >> fillRowsTex: y0 to: y1 cols: x0 to: x1 a: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb cc: wc area: area [
++	"the textured fill: per pixel perspective-correct (u, v), bilinear lookup in the base colour map at the
++	triangle's mip level, then colour = texture * diffuse + specular, where the metallic/roughness map (nearest
++	texel) lowers the diffuse part of metal, tints its highlight with the base colour and dims the highlight
++	of rough surfaces. The light comes from the vertices (Gouraud), the texture from the pixel."
++	| inv x y py px e0 e1 e2 d0 d1 d2 zinv dzinv kN dk sN ds uz duz vz dvz idx dbuf bbuf lvl |
++	inv := 1.0 / area.
++	d0 := (pb y) - (pc y).
++	d1 := (pc y) - (pa y).
++	d2 := (pa y) - (pb y).
++	dbuf := depth.
++	bbuf := bits.
++	lvl := curLod.
++	tW := curTex widthAt: lvl. tH := curTex heightAt: lvl.
++	tBits := curTex bitsAt: lvl. tMr := curTex mrBitsAt: lvl.
++	y := y0.
++	[ y <= y1 ] whileTrue: [
++		py := y + 0.5.
++		px := x0 + 0.5.
++		e0 := (((pc x) - (pb x)) * (py - (pb y))) - (((pc y) - (pb y)) * (px - (pb x))).
++		e1 := (((pa x) - (pc x)) * (py - (pc y))) - (((pa y) - (pc y)) * (px - (pc x))).
++		e2 := (((pb x) - (pa x)) * (py - (pa y))) - (((pb y) - (pa y)) * (px - (pa x))).
++		zinv := ((e0 * za) + (e1 * zb) + (e2 * zc)) * inv.
++		dzinv := ((d0 * za) + (d1 * zb) + (d2 * zc)) * inv.
++		kN := ((((wa bitShift: -16) bitAnd: 255) * e0) + (((wb bitShift: -16) bitAnd: 255) * e1) + (((wc bitShift: -16) bitAnd: 255) * e2)) * inv.
++		dk := ((((wa bitShift: -16) bitAnd: 255) * d0) + (((wb bitShift: -16) bitAnd: 255) * d1) + (((wc bitShift: -16) bitAnd: 255) * d2)) * inv.
++		sN := ((((wa bitShift: -8) bitAnd: 255) * e0) + (((wb bitShift: -8) bitAnd: 255) * e1) + (((wc bitShift: -8) bitAnd: 255) * e2)) * inv.
++		ds := ((((wa bitShift: -8) bitAnd: 255) * d0) + (((wb bitShift: -8) bitAnd: 255) * d1) + (((wc bitShift: -8) bitAnd: 255) * d2)) * inv.
++		uz := ((tu0 * e0) + (tu1 * e1) + (tu2 * e2)) * inv.
++		duz := ((tu0 * d0) + (tu1 * d1) + (tu2 * d2)) * inv.
++		vz := ((tv0 * e0) + (tv1 * e1) + (tv2 * e2)) * inv.
++		dvz := ((tv0 * d0) + (tv1 * d1) + (tv2 * d2)) * inv.
++		x := x0.
++		[ x <= x1 ] whileTrue: [
++			(e0 >= 0 and: [ e1 >= 0 and: [ e2 >= 0 ] ]) ifTrue: [
++				idx := (y * w) + x + 1.
++				(dbuf at: idx) < zinv ifTrue: [
++					dbuf at: idx put: zinv.
++					bbuf at: idx put: (self texelWordU: uz / zinv v: vz / zinv light: kN spec: sN).
++					drawn := drawn + 1 ] ].
++			e0 := e0 + d0. e1 := e1 + d1. e2 := e2 + d2.
++			zinv := zinv + dzinv.
++			kN := kN + dk. sN := sN + ds.
++			uz := uz + duz. vz := vz + dvz.
++			x := x + 1 ].
++		y := y + 1 ]
++]
++
++{ #category : 'rasterising' }
++MK3DRasterizer >> channelShift: s [
++	"one colour channel of the four bilinear taps, 0..1"
++	^ (((((q00 bitShift: 0 - s) bitAnd: 255) * w00) + (((q10 bitShift: 0 - s) bitAnd: 255) * w10)) + ((((q01 bitShift: 0 - s) bitAnd: 255) * w01) + (((q11 bitShift: 0 - s) bitAnd: 255) * w11))) / 255.0
++]
++
++{ #category : 'rasterising' }
++MK3DRasterizer >> sampleU: u0 v: v0 [
++	"bilinear base colour at (u, v) wrapped to [0, 1), into sR sG sB (0..1); nearest metal / roughness into
++	sMetal sRough"
++	| u v fx fy ix iy ax ay xa xb ya yb m |
++	u := u0 - u0 floor. v := v0 - v0 floor.
++	fx := (u * tW) - 0.5. fy := (v * tH) - 0.5.
++	ix := fx floor. iy := fy floor.
++	ax := fx - ix. ay := fy - iy.
++	xa := ix \\ tW. xb := (ix + 1) \\ tW.
++	ya := (iy \\ tH) * tW. yb := ((iy + 1) \\ tH) * tW.
++	w00 := (1.0 - ax) * (1.0 - ay). w10 := ax * (1.0 - ay). w01 := (1.0 - ax) * ay. w11 := ax * ay.
++	q00 := tBits at: ya + xa + 1. q10 := tBits at: ya + xb + 1.
++	q01 := tBits at: yb + xa + 1. q11 := tBits at: yb + xb + 1.
++	sR := self channelShift: 16.
++	sG := self channelShift: 8.
++	sB := self channelShift: 0.
++	sMetal := 0.0. sRough := 0.6.
++	tMr isNil ifFalse: [
++		m := tMr at: (((iy + (ay > 0.5 ifTrue: [ 1 ] ifFalse: [ 0 ])) \\ tH) * tW) + ((ix + (ax > 0.5 ifTrue: [ 1 ] ifFalse: [ 0 ])) \\ tW) + 1.
++		sRough := ((m bitShift: -8) bitAnd: 255) / 255.0.
++		sMetal := (m bitAnd: 255) / 255.0 ]
++]
++
++{ #category : 'rasterising' }
++MK3DRasterizer >> texelWordU: u v: v light: kN spec: sN [
++	"packed ARGB for one pixel: texture * diffuse + specular, shaped by metal and roughness"
++	| kd sp rr gg bb env |
++	self sampleU: u v: v.
++	kd := kN * 2.0 / 255.0.
++	"no environment map: metal gets a soft studio term that follows the diffuse light, tinted by the base colour,
++	so it does not render black"
++	env := sMetal * (0.30 + (0.40 * kd)) * (1.0 - (0.4 * sRough)).
++	kd := kd * (1.0 - (0.5 * sMetal)).
++	sp := (sN / 255.0) * (1.0 - (0.8 * sRough)) * 0.9.
++	rr := ((sR * (kd + env)) + (sp * ((1.0 - sMetal) + (sMetal * sR)))) * 255.0.
++	gg := ((sG * (kd + env)) + (sp * ((1.0 - sMetal) + (sMetal * sG)))) * 255.0.
++	bb := ((sB * (kd + env)) + (sp * ((1.0 - sMetal) + (sMetal * sB)))) * 255.0.
++	^ 4278190080 + ((rr rounded min: 255 max: 0) bitShift: 16) + ((gg rounded min: 255 max: 0) bitShift: 8) + (bb rounded min: 255 max: 0)
++]
++
+ { #category : 'blitting' }
+ MK3DRasterizer >> blitOn: c [
+ 	| f paint |
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st r17stage/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st
+--- r16base/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st	2026-12-01 15:16:01.000000000 +0200
++++ r17stage/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st	2026-12-01 15:42:38.000000000 +0200
+@@ -158,6 +158,23 @@
+ ]
+ 
+ { #category : 'shading' }
++MK3DRenderer >> lightWord: n center: ctr [
++	"the light only, for textured parts: red = diffuse factor / 2 (it can exceed 1), green = specular term.
++	The rasteriser multiplies the texture colour by the first and adds the second per pixel"
++	| lam lam2 vd rim h spec k |
++	lam := (n dot: light) max: 0.
++	lam2 := (n dot: fill) max: 0.
++	vd := (ctr - camera eye) normalized.
++	rim := 1.0 - ((n dot: vd) abs).
++	h := (light + vd) normalized.
++	spec := ((n dot: h) max: 0) raisedTo: shininess.
++	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
++	^ 4278190080
++		+ (((k * 127.5) rounded min: 255 max: 0) bitShift: 16)
++		+ (((spec * 255) rounded min: 255 max: 0) bitShift: 8)
++]
++
++{ #category : 'shading' }
+ MK3DRenderer >> shadeWord: part normal: n center: ctr [
+ 	^ self shadeWord: part normal: n center: ctr r: part color red g: part color green b: part color blue
+ ]
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st r17stage/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st
+--- r16base/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st	2026-12-01 14:03:35.000000000 +0200
++++ r17stage/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st	2026-12-01 15:42:38.000000000 +0200
+@@ -41,12 +41,22 @@
+ 		ifFalse: [ (scene includesKey: 'kit')
+ 			ifTrue: [ MK3DKit build: (scene at: 'kit') ]
+ 			ifFalse: [ MK3DModel named: (scene at: 'model' ifAbsent: [ 'camera' ]) ] ].
++	self applyTexture: m.
+ 	self applyPartOverrides: m.
+ 	self buildExtras: m.
+ 	^ m
+ ]
+ 
+ { #category : 'accessing' }
++MK3DSceneTemplate >> applyTexture: aModel [
++	"scene key texture: a prefix (relative to the spec) of the PNG mip chain written by mesh_edit.py; every
++	part whose mesh has texture coordinates samples it per pixel in the depth path"
++	scene at: 'texture' ifPresent: [:prefix | | tex |
++		tex := MK3DTexture prefix: (spec resolvePath: prefix) levels: (scene at: 'textureLevels' ifAbsent: [ 6 ]).
++		aModel parts do: [:p | p mesh uvs ifNotNil: [ p mesh texture: tex ] ] ]
++]
++
++{ #category : 'accessing' }
+ MK3DSceneTemplate >> buildExtras: aModel [
+ 	"parts the imported mesh does not have - internals built from the engine's own primitives - so a
+ 	teardown can show something inside the shell. They are procedural and the docs say so."
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/src/MK-Pipeline/MK3DTexture.class.st r17stage/mk-repo/src/MK-Pipeline/MK3DTexture.class.st
+--- r16base/mk-repo/src/MK-Pipeline/MK3DTexture.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r17stage/mk-repo/src/MK-Pipeline/MK3DTexture.class.st	2026-12-01 15:41:54.000000000 +0200
+@@ -0,0 +1,49 @@
++"
++An image texture with a mip chain, for the depth rasteriser. The base colour map and, when present, the
++glTF metallic/roughness map (green = roughness, blue = metal) are read from PNG files named
++prefix_bc_0.png, prefix_bc_1.png (half size) ... and prefix_mr_0.png ...; scripts/mesh_edit.py writes
++them. Level 0 is the full size map. The rasteriser picks one level per triangle from the ratio of texel
++area to screen area and filters bilinearly inside it; there is no trilinear blending between levels.
++"
++Class {
++	#name : 'MK3DTexture',
++	#superclass : 'Object',
++	#instVars : [ 'colorForms', 'mrForms' ],
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'instance creation' }
++MK3DTexture class >> prefix: aPath levels: n [
++	"loads prefix_bc_L.png for L = 0 .. n-1 (and the _mr_ chain when the files exist)"
++	| t |
++	t := self new.
++	t setColor: ((0 to: n - 1) collect: [:l | PNGReadWriter formFromFileNamed: aPath, '_bc_', l printString, '.png' ])
++		mr: (((aPath, '_mr_0.png') asFileReference exists)
++			ifTrue: [ (0 to: n - 1) collect: [:l | PNGReadWriter formFromFileNamed: aPath, '_mr_', l printString, '.png' ] ]
++			ifFalse: [ nil ]).
++	^ t
++]
++
++{ #category : 'initialization' }
++MK3DTexture >> setColor: colors mr: mrs [
++	colorForms := colors. mrForms := mrs
++]
++
++{ #category : 'accessing' }
++MK3DTexture >> levelCount [ ^ colorForms size ]
++
++{ #category : 'accessing' }
++MK3DTexture >> widthAt: l [ ^ (colorForms at: l + 1) width ]
++
++{ #category : 'accessing' }
++MK3DTexture >> heightAt: l [ ^ (colorForms at: l + 1) height ]
++
++{ #category : 'accessing' }
++MK3DTexture >> bitsAt: l [ ^ (colorForms at: l + 1) bits ]
++
++{ #category : 'accessing' }
++MK3DTexture >> mrBitsAt: l [
++	"nil when the model has no metallic/roughness map"
++	^ mrForms ifNil: [ nil ] ifNotNil: [:m | (m at: l + 1) bits ]
++]
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/src/MK-Pipeline/MKObjLoader.class.st r17stage/mk-repo/src/MK-Pipeline/MKObjLoader.class.st
+--- r16base/mk-repo/src/MK-Pipeline/MKObjLoader.class.st	2026-12-01 15:16:01.000000000 +0200
++++ r17stage/mk-repo/src/MK-Pipeline/MKObjLoader.class.st	2026-12-01 15:42:06.000000000 +0200
+@@ -49,7 +49,9 @@
+ { #category : 'reading' }
+ MKObjLoader class >> groupsFromString: aString [
+ 	"one mesh per usemtl / o / g name, each with its own vertex array so a part can be moved alone"
+-	| verts groups current cols |
++	| verts groups current cols vts vtOf |
++	vts := OrderedCollection new.
++	vtOf := Dictionary new.
+ 	verts := OrderedCollection new.
+ 	cols := OrderedCollection new.
+ 	groups := OrderedDictionary new.
+@@ -68,11 +70,19 @@
+ 				name isEmpty ifFalse: [
+ 					current := name.
+ 					groups at: current ifAbsent: [ groups at: current put: OrderedCollection new ] ] ].
++			(t beginsWith: 'vt ') ifTrue: [ | p |
++				p := t substrings.
++				p size >= 3 ifTrue: [ vts add: { (p at: 2) asNumber. (p at: 3) asNumber } ] ].
+ 			(t beginsWith: 'f ') ifTrue: [ | idx |
+-				idx := (t substrings allButFirst collect: [:tok | (tok findTokens: '/') first asInteger ]) asArray.
++				idx := (t substrings allButFirst collect: [:tok | | parts k |
++					parts := tok findTokens: '/'.
++					k := parts first asInteger.
++					(parts size >= 2 and: [ (parts at: 2) isEmpty not ]) ifTrue: [ vtOf at: k ifAbsentPut: [ (parts at: 2) asInteger ] ].
++					k ]) asArray.
+ 				idx size >= 3 ifTrue: [ (groups at: current) add: idx ] ] ] ].
+ 	verts isEmpty ifTrue: [ self error: 'OBJ has no v lines' ].
+-	^ (groups associations select: [:a | a value notEmpty ]) collect: [:a | | map v f cv |
++	^ (groups associations select: [:a | a value notEmpty ]) collect: [:a | | map v f cv uv |
++		uv := OrderedCollection new.
+ 		map := Dictionary new.
+ 		v := OrderedCollection new.
+ 		cv := OrderedCollection new.
+@@ -80,7 +90,7 @@
+ 		a value do: [:idx |
+ 			f add: (idx collect: [:i | | k |
+ 				k := i > 0 ifTrue: [ i ] ifFalse: [ verts size + i + 1 ].
+-				map at: k ifAbsent: [ v add: (verts at: k). cv add: (cols at: k). map at: k put: v size ].
++				map at: k ifAbsent: [ v add: (verts at: k). cv add: (cols at: k). uv add: ((vtOf includesKey: k) ifTrue: [ vts at: (vtOf at: k) ] ifFalse: [ nil ]). map at: k put: v size ].
+ 				map at: k ]) ].
+-		a key -> ((MK3DMesh vertices: v asArray faces: f asArray) colors: ((cv anySatisfy: [:x | x isNil ]) ifTrue: [ nil ] ifFalse: [ cv asArray ])) ]
++		a key -> ((MK3DMesh vertices: v asArray faces: f asArray) colors: ((cv anySatisfy: [:x | x isNil ]) ifTrue: [ nil ] ifFalse: [ cv asArray ]); uvs: ((uv anySatisfy: [:x | x isNil ]) ifTrue: [ nil ] ifFalse: [ uv asArray ]); yourself) ]
+ ]
+diff -ruN -x '*.obj' -x '*.png' r16base/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st r17stage/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st
+--- r16base/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st	2026-12-01 14:03:03.000000000 +0200
++++ r17stage/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st	2026-12-01 15:42:38.000000000 +0200
+@@ -83,7 +83,7 @@
+ 	d at: 'erdHighlight' put: { #('nodes'). #() }.
+ 	d at: 'erdMove' put: { #('moves'). #() }.
+ 	d at: 'erdPinned' put: { #(). #('lines') }.
+-	d at: 'scene3D' put: { #(). #('model' 'obj' 'scale' 'kit' 'parts' 'extras' 'renderer' 'aa' 'camera' 'explode' 'shell' 'shellParts' 'labels' 'fov' 'target' 'bgTop' 'bgBottom' 'shadow' 'glow' 'light') }.
++	d at: 'scene3D' put: { #(). #('model' 'obj' 'scale' 'kit' 'parts' 'extras' 'renderer' 'aa' 'camera' 'explode' 'shell' 'shellParts' 'labels' 'fov' 'target' 'bgTop' 'bgBottom' 'shadow' 'glow' 'light' 'texture' 'textureLevels') }.
+ 	^ d
+ ]
+ 

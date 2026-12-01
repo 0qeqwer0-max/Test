@@ -1,0 +1,322 @@
+{
+ "format": "mk-video-spec",
+ "version": 1,
+ "title": "Parametric camera",
+ "width": 1920,
+ "height": 1080,
+ "fps": 20,
+ "output": "r19_q.mp4",
+ "scenes": [
+  {
+   "kind": "scene3D",
+   "seconds": 1,
+   "heading": "base (r17)",
+   "caption": "{}",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_tex.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.6,
+     0.2,
+     330
+    ],
+    [
+     1,
+     0.6,
+     0.2,
+     330
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    }
+   ],
+   "texture": "camera_trellis_tex",
+   "quality": {}
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 1,
+   "heading": "trilinear",
+   "caption": "{\"trilinear\": true}",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_tex.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.6,
+     0.2,
+     330
+    ],
+    [
+     1,
+     0.6,
+     0.2,
+     330
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    }
+   ],
+   "texture": "camera_trellis_tex",
+   "quality": {
+    "trilinear": true
+   }
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 1,
+   "heading": "phong",
+   "caption": "{\"phong\": true}",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_tex.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.6,
+     0.2,
+     330
+    ],
+    [
+     1,
+     0.6,
+     0.2,
+     330
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    }
+   ],
+   "texture": "camera_trellis_tex",
+   "quality": {
+    "phong": true
+   }
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 1,
+   "heading": "phong + env",
+   "caption": "{\"phong\": true, \"env\": true}",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_tex.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.6,
+     0.2,
+     330
+    ],
+    [
+     1,
+     0.6,
+     0.2,
+     330
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    }
+   ],
+   "texture": "camera_trellis_tex",
+   "quality": {
+    "phong": true,
+    "env": true
+   }
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 1,
+   "heading": "all three",
+   "caption": "{\"trilinear\": true, \"phong\": true, \"env\": true}",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_tex.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.6,
+     0.2,
+     330
+    ],
+    [
+     1,
+     0.6,
+     0.2,
+     330
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    }
+   ],
+   "texture": "camera_trellis_tex",
+   "quality": {
+    "trilinear": true,
+    "phong": true,
+    "env": true
+   }
+  }
+ ]
+}

@@ -1,5 +1,14 @@
 # Changelog
 
+## Rounds 18 and 19: assembly and per-pixel quality
+- `scripts/assemble.py`: places GLB parts inside a host body (fit, anchor, beside), per-label procedural materials (leather, steel, brass, glass), inner liner, openings, guide bars from socket to exploded position. `scripts/mesh_edit.py`: palette bake, `facing` and `disc` selectors. `scripts/glb_load.py`: GLBs without UVs or textures.
+- `MK3DRasterizer>>quality:` keys `trilinear`, `phong`, `env` (scene key `quality`). Measured 1 CPU at 1080p, textured 60k body: base 2039 ms, trilinear 2089, phong 2253, phong+env 2464, all three 2514 per frame.
+- Later in round 19: host `screws`, `subdivide` op (clean back-door cut), kept lens glass with env reflection, self-contained recipes in `examples/camera/assembly/` and `examples/camera/camera_assembly_spec.json` (exploded still plus credits scene for the Meshy parts).
+- Known limits: animated `explode` and `camera` keys did not move for real-part OBJ scenes in my tests (cause not found), so orbit clips are stepped, one scene per frame. Rear cavity edges are jagged. Docs for these rounds are still to be written.
+
+## Round 17: textures
+- `MK3DTexture`, `MK3DMesh>>uvs/texture`, OBJ `vt`, scene key `texture`, `MK3DRasterizer>>fillRowsTex:` (per pixel perspective-correct bilinear base colour, metal/roughness), UV-preserving decimation in `scripts/mesh_edit.py`. Docs: `docs/ROUND17_TEXTURES.md`.
+
 ## Round 16: GLB import and mesh editing
 - `scripts/glb_load.py`, `scripts/mesh_edit.py` (weld, components, select, label, remove, tint, move, rotate, decimate, OBJ with vertex colours), `MKObjLoader` vertex colours, `MK3DMesh>>colors`, per-vertex lighting once per part. Recipes and spec `examples/camera/camera_trellis_spec.json`. Docs: `docs/ROUND16_MESH_EDIT.md`.
 
@@ -249,3 +258,12 @@ Only MK-Pipeline, MK-Tests, scripts and docs changed. No engine package touched,
 ## Round 13 (built, NOT delivered in a report before the stop)
 - New mkt/mk_tk_r15.cls (MKTech7): sheet (spreadsheet grid), cellAt, rangeBox, formulaBar, solveChain (algebra steps with notes), stitch (scene stitcher, push and fade, Remotion TransitionSeries overlap timing). Sections 53, 54.
 - Sources read: Manim table.py (row/column labels, lines between rows, cell highlight idea), Remotion TransitionSeries.tsx (next scene starts at previous end minus transition time).
+
+- Fixed: the depth-buffer rasteriser cached its canvas paint per canvas, so every frame after the first showed the first frame's pixels. Animated camera and explode keys now move for depth-renderer scenes (found in round 19).
+- Added `panels` host option to scripts/assemble.py: flat inward-facing quads for the cavity floor and walls. Replaces the cracked liner floor in the rear-open recipe (assemble_rear_open.json).
+- `panels` also takes `shape: cyl` (inward-facing cylinder wall) for the lens tube inside the cavity.
+- New example assemble_rear_clean.json: the shell-copy liner is removed and the cavity is built only from `panels` (floor, ceiling, side walls, back wall, lens tube). No speckle, no ghost arcs; the liner was the source of both.
+- Subdividing the dial/knob faces before the `dials` label removes the jagged dark/steel edge on the knobs (all four assembly recipes).
+- assemble_rear_clean.json: inset seam bezel around the back-door opening (four thin `seam` quads hugging the cut edge) hides the ragged opening cut; two steel film rails on the cavity back wall; floor/wall panels overlap by 0.008 to close grazing-angle hairlines.
+- New example assemble_front_exploded.json: front three-quarter exploded view. Its cavity panels are clamped to z=-0.15 because the front plate is recessed (leather z=-0.06, viewfinder window z=-0.12) and full-depth panels poke through it from a front view.
+- Dropped the dead `liner` key from the clean recipes: steps_after removes all interior faces before panels are added, so the liner never survived to the render.

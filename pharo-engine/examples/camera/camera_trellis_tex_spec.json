@@ -1,0 +1,139 @@
+{
+ "format": "mk-video-spec",
+ "version": 1,
+ "title": "Parametric camera",
+ "width": 1920,
+ "height": 1080,
+ "fps": 20,
+ "output": "camera_trellis_tex.mp4",
+ "scenes": [
+  {
+   "kind": "title",
+   "seconds": 2,
+   "text": "Round 17: real texture sampling",
+   "subtitle": "2048 base colour + metal/rough, per pixel"
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 5,
+   "heading": "Textured, per pixel",
+   "caption": "60k triangles, 2048 base colour + metal/rough",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_tex.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.4,
+     0.2,
+     380
+    ],
+    [
+     5,
+     1.0,
+     0.22,
+     360
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    }
+   ],
+   "texture": "camera_trellis_tex"
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 5,
+   "heading": "Round 16: vertex colours",
+   "caption": "same body, colour baked per vertex",
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "camera_trellis_split.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.4,
+     0.2,
+     380
+    ],
+    [
+     5,
+     1.0,
+     0.22,
+     360
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      1,
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "outro",
+   "seconds": 2.5,
+   "text": "UVs and textures are now a mesh feature"
+  }
+ ]
+}
