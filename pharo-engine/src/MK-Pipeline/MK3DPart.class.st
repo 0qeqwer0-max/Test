@@ -47,6 +47,9 @@ MK3DPart >> alpha [ ^ alpha ]
 MK3DPart >> alpha: a [ alpha := a ]
 
 { #category : 'accessing' }
+MK3DPart >> rotation [ ^ rotation ]
+
+{ #category : 'accessing' }
 MK3DPart >> rotation: r [ rotation := r ]
 
 { #category : 'accessing' }

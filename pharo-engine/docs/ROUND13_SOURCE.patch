@@ -1,0 +1,1260 @@
+diff -ruN r12base/mk-repo/CHANGELOG.md r13stage/mk-repo/CHANGELOG.md
+--- r12base/mk-repo/CHANGELOG.md	2026-12-01 12:52:56.000000000 +0200
++++ r13stage/mk-repo/CHANGELOG.md	2026-12-01 13:22:27.000000000 +0200
+@@ -1,5 +1,14 @@
+ # Changelog
+ 
++## Round 13: smooth shading, faster fill, procedural internals
++MK-Pipeline, one example, docs. No other package touched.
++- Gouraud shading: `MK3DMesh>>normals` (area weighted vertex normals, cached), `MK3DRenderer>>shadeWord:normal:center:` (packed ARGB, no Color per vertex), `MK3DRasterizer` lights per vertex and interpolates across the triangle. Painter path left flat.
++- Faster fill: the scanline loop steps the edge functions, depth and colour channels by a constant per pixel instead of recomputing them. 1920x1080, one CPU, same pose, 13,234 faces: z-buffer 490 -> 338 ms, z-buffer aa 2 1,059 -> 626 ms, painter 139 ms.
++- `scene3D` key `extras`: parts built from the engine's own primitives (box, cylinder, disc) added to an imported model, so a teardown can show a sensor, board, battery and lens elements inside a shell that has no interior. Procedural, and labelled as such.
++- Fixed the round 12 callout bug: the rasteriser now re-prepares the camera at the logical size after the blit, so labels land correctly with `aa` > 1.
++- Video `examples/camera/camera_real_spec.json`: 8 scenes, 440 frames, 22.0 s at 20 fps, 450,362 B, 139.0 s wall.
++- Docs: `docs/ROUND13_SMOOTH.md` (what changed, before/after numbers, and what is still weak: no textures, shell-only mesh, no transparency in the depth path).
++
+ ## Round 12: real mesh, z-buffer and anti-aliasing
+ MK-Pipeline, one example, docs and the asset converter changed. No other package touched.
+ - Real asset: Poly Haven `Camera_01` (CC0 1.0, author Rajil Jose Macatangay), glTF 2K downloaded and converted by `scripts/gltf2obj.py` (stdlib only) to `examples/camera/camera01.obj`: 21,347 vertices, 26,987 triangles, four material groups. No decimation needed; 13,238 faces survive back-face culling per frame.
+diff -ruN r12base/mk-repo/docs/ROUND13_SMOOTH.md r13stage/mk-repo/docs/ROUND13_SMOOTH.md
+--- r12base/mk-repo/docs/ROUND13_SMOOTH.md	1970-01-01 02:00:00.000000000 +0200
++++ r13stage/mk-repo/docs/ROUND13_SMOOTH.md	2026-12-01 13:22:24.000000000 +0200
+@@ -0,0 +1,76 @@
++# Round 13: smooth shading, a faster fill, and parts the asset does not have
++
++Round 12 put a real 27k-triangle mesh in the engine. This round fixes what the frames showed was
++weakest: the faceted look, the callouts landing in the wrong place with AA on, and the fact that a
++closed shell has nothing inside to show.
++
++## 1. Gouraud shading on smooth vertex normals
++
++`MK3DMesh>>normals` computes area-weighted vertex normals once per mesh: every face adds its
++un-normalised normal to its vertices, then each vertex is normalised and cached. The rasteriser
++evaluates the light at each vertex with that normal (`MK3DRenderer>>shadeWord:normal:center:`, which
++answers a packed ARGB word instead of a Color so 21k vertices per frame stay affordable) and
++interpolates the three colours across the triangle. The painter path is unchanged and still flat, so
++the comparison in the video compares like with like.
++
++## 2. A faster inner loop
++
++The scanline filler used to recompute the three edge functions, the interpolated depth and the colour
++from scratch for every pixel. It now computes each of them once per row and steps them by a constant
++per pixel: the inner loop is adds, a depth compare and a word write. That paid for Gouraud and then
++some.
++
++Measured, one CPU, 1920x1080, same pose, 13,234 faces after culling:
++
++| renderer | round 12 | round 13 |
++| --- | --- | --- |
++| painter (unchanged code path) | 459-494 ms | 139 ms |
++| z-buffer, `aa: 1` | 490 ms | 338 ms |
++| z-buffer, `aa: 2` | 1,059 ms | 626 ms |
++
++The painter number moves because the first measurement included warm-up; the rasteriser numbers are
++the same probe before and after the loop rewrite, and the round 13 numbers are the ones to trust.
++
++Full video: 8 scenes, 440 frames, 22.0 s at 20 fps, 450,362 B, 139.0 s wall on one CPU.
++
++## 3. Parts the asset does not have: the `extras` key
++
++A new `scene3D` key builds parts from the engine's own primitives and adds them to the imported
++model, so a teardown has something real inside the shell:
++
++```json
++"extras": [
++  { "name": "sensor", "shape": "box", "size": [57.5, 42.5, 5], "at": [12, 0, -62],
++    "color": [0.20, 0.46, 0.42] },
++  { "name": "element_front", "shape": "disc", "size": [15, -46], "at": [18, 0, -46],
++    "color": [0.36, 0.46, 0.62] }
++]
++```
++
++`shape` is `box`, `cylinder` or `disc`; each entry takes `at`, `color`, `explode`, `alpha`,
++`rotation` and `sides`, exactly like a part override. The internals in the example are a sensor, a
++board, a battery and two lens elements. They are procedural - the glTF has no interior at all - and
++the spec, the docs and the video caption say so.
++
++## 4. The callout bug from round 12
++
++With `aa: 2` the rasteriser prepares the camera for the supersampled buffer (3840x2160), and
++`drawLabels:` then projected the anchors with that camera, so every leader ran off to twice its
++coordinates. `MK3DRasterizer>>render:explode:on:` now puts the camera back on the logical size after
++the blit. Labels are correct at any `aa`.
++
++## What is still not good enough
++
++The user's read is right: the asset's own elements are the weak part now.
++
++- **No textures.** The file's 2K set is still unused, so every surface is one flat colour per
++  material group. A real camera is black leather, chrome and glass; ours is one white body.
++- **The mesh is a shell.** The body is a closed box with no interior; the internals we show are
++  boxes and discs we place, not the geometry of a camera.
++- **Coarse silhouette where it matters.** The strap is a flat ribbon, the lens barrel is smooth
++  where a real one has stepped rings and knurling, the body has no fillets, no screws, no dials.
++- **No transparency in the depth path**, so glass elements cannot be glass.
++
++Round 14 addresses this from the other side: a parametric part library (lathe/revolve profiles,
++bevelled boxes, extrusions with holes, knurling, screws, dials, spherical lens caps) and a camera
++assembled from it, using this mesh only as a reference for proportions.
+diff -ruN r12base/mk-repo/examples/camera/camera_real_spec.json r13stage/mk-repo/examples/camera/camera_real_spec.json
+--- r12base/mk-repo/examples/camera/camera_real_spec.json	2026-12-01 12:57:15.000000000 +0200
++++ r13stage/mk-repo/examples/camera/camera_real_spec.json	2026-12-01 13:19:21.000000000 +0200
+@@ -1,7 +1,7 @@
+ {
+   "format": "mk-video-spec",
+   "version": 1,
+-  "title": "A real camera, torn down",
++  "title": "Inside a real camera",
+   "width": 1920,
+   "height": 1080,
+   "fps": 20,
+@@ -10,8 +10,8 @@
+     {
+       "kind": "title",
+       "seconds": 2.5,
+-      "text": "A real camera",
+-      "subtitle": "26,987 triangles from Poly Haven, drawn by the Pharo engine"
++      "text": "Inside a real camera",
++      "subtitle": "26,987 triangles, smooth shading, a depth buffer"
+     },
+     {
+       "kind": "scene3D",
+@@ -25,14 +25,14 @@
+         [
+           0,
+           0.9,
+-          0.26,
+-          470
++          0.24,
++          430
+         ],
+         [
+           3.5,
+           2.05,
+-          0.3,
+-          440
++          0.28,
++          400
+         ]
+       ],
+       "explode": [
+@@ -51,37 +51,37 @@
+         {
+           "name": "Camera_01_body",
+           "color": [
+-            0.74,
+-            0.77,
+-            0.82
++            0.66,
++            0.69,
++            0.75
+           ]
+         },
+         {
+           "name": "Camera_01_lens_body",
+           "color": [
+-            0.42,
+-            0.44,
+-            0.5
++            0.3,
++            0.31,
++            0.35
+           ]
+         },
+         {
+           "name": "Camera_01_lens",
+           "color": [
+-            0.22,
+-            0.23,
+-            0.28
++            0.14,
++            0.15,
++            0.19
+           ]
+         },
+         {
+           "name": "Camera_01_strap",
+           "color": [
+-            0.62,
+-            0.4,
+-            0.24
++            0.55,
++            0.33,
++            0.18
+           ]
+         }
+       ],
+-      "caption": "Poly Haven Camera_01: 26,987 triangles, four material groups, CC0."
++      "caption": "Poly Haven Camera_01, CC0. Gouraud shading on smooth vertex normals."
+     },
+     {
+       "kind": "scene3D",
+@@ -94,20 +94,24 @@
+       "camera": [
+         [
+           0,
+-          1.15,
+-          0.28,
+-          700
++          1.05,
++          0.24,
++          640
+         ],
+         [
+           4.5,
+-          1.55,
+-          0.34,
+-          780
++          1.35,
++          0.3,
++          690
+         ]
+       ],
+       "explode": [
+         [
+           0,
++          0
++        ],
++        [
++          2.5,
+           1
+         ]
+       ],
+@@ -121,99 +125,395 @@
+         {
+           "name": "Camera_01_body",
+           "color": [
+-            0.74,
+-            0.77,
+-            0.82
++            0.66,
++            0.69,
++            0.75
+           ],
+           "explode": [
+             0,
+-            0,
+-            0
++            150,
++            -40
+           ]
+         },
+         {
+           "name": "Camera_01_lens_body",
+           "color": [
+-            0.42,
+-            0.44,
+-            0.5
++            0.3,
++            0.31,
++            0.35
+           ],
+           "explode": [
+             0,
+             0,
+-            100
++            95
+           ]
+         },
+         {
+           "name": "Camera_01_lens",
+           "color": [
+-            0.22,
+-            0.23,
+-            0.28
++            0.14,
++            0.15,
++            0.19
+           ],
+           "explode": [
+             0,
+             0,
+-            170
++            165
+           ]
+         },
+         {
+           "name": "Camera_01_strap",
+           "color": [
+-            0.62,
+-            0.4,
+-            0.24
++            0.55,
++            0.33,
++            0.18
+           ],
+           "explode": [
+             0,
+-            130,
+-            -60
++            210,
++            -120
+           ]
+         }
+       ],
+-      "labels": [
++      "extras": [
+         {
+-          "text": "Front element",
+-          "part": "Camera_01_lens",
++          "name": "sensor",
++          "shape": "box",
++          "size": [
++            57.5,
++            42.5,
++            5.0
++          ],
+           "at": [
+-            210,
+-            300
++            12,
++            0,
++            -62
+           ],
+-          "from": 0.6
++          "color": [
++            0.2,
++            0.46,
++            0.42
++          ]
+         },
+         {
+-          "text": "Lens barrel",
+-          "part": "Camera_01_lens_body",
++          "name": "board",
++          "shape": "box",
++          "size": [
++            90.0,
++            65.0,
++            5.0
++          ],
+           "at": [
+-            190,
+-            620
++            26,
++            0,
++            -76
++          ],
++          "color": [
++            0.1,
++            0.22,
++            0.16
++          ]
++        },
++        {
++          "name": "battery",
++          "shape": "box",
++          "size": [
++            37.5,
++            25.0,
++            20.0
++          ],
++          "at": [
++            74,
++            0,
++            -70
++          ],
++          "color": [
++            0.32,
++            0.3,
++            0.27
++          ]
++        },
++        {
++          "name": "element_front",
++          "shape": "disc",
++          "size": [
++            18.75,
++            -57.5
++          ],
++          "at": [
++            18,
++            0,
++            -46
+           ],
+-          "from": 0.9
++          "color": [
++            0.36,
++            0.46,
++            0.62
++          ]
+         },
+         {
+-          "text": "Body",
++          "name": "element_rear",
++          "shape": "disc",
++          "size": [
++            15.0,
++            -37.5
++          ],
++          "at": [
++            18,
++            0,
++            -30
++          ],
++          "color": [
++            0.3,
++            0.4,
++            0.56
++          ]
++        }
++      ],
++      "labels": [
++        {
++          "text": "Body shell",
+           "part": "Camera_01_body",
+           "at": [
+-            1520,
+-            300
++            1480,
++            230
+           ],
+           "from": 1.2
+         },
+         {
+-          "text": "Strap",
+-          "part": "Camera_01_strap",
++          "text": "Sensor",
++          "part": "sensor",
+           "at": [
+-            1470,
+-            190
++            230,
++            300
+           ],
+           "from": 1.5
++        },
++        {
++          "text": "Board",
++          "part": "board",
++          "at": [
++            250,
++            640
++          ],
++          "from": 1.8
++        },
++        {
++          "text": "Lens elements",
++          "part": "element_front",
++          "at": [
++            250,
++            880
++          ],
++          "from": 2.1
++        },
++        {
++          "text": "Battery",
++          "part": "battery",
++          "at": [
++            1500,
++            800
++          ],
++          "from": 2.4
+         }
+       ],
+-      "caption": "The four groups come from the file's own material names."
++      "caption": "The four groups come from the file; the internals are procedural parts.",
++      "target": [
++        20,
++        0,
++        -40
++      ]
+     },
+     {
+       "kind": "scene3D",
+-      "seconds": 2.5,
++      "seconds": 3,
++      "heading": "Inside",
++      "obj": "camera01.obj",
++      "scale": 260,
++      "renderer": "depth",
++      "aa": 2,
++      "camera": [
++        [
++          0,
++          0.55,
++          0.16,
++          330
++        ],
++        [
++          3,
++          0.85,
++          0.24,
++          300
++        ]
++      ],
++      "explode": [
++        [
++          0,
++          1
++        ]
++      ],
++      "shell": [
++        [
++          0,
++          1
++        ]
++      ],
++      "parts": [
++        {
++          "name": "Camera_01_body",
++          "color": [
++            0.66,
++            0.69,
++            0.75
++          ],
++          "alpha": 0.0,
++          "explode": [
++            0,
++            125,
++            0
++          ]
++        },
++        {
++          "name": "Camera_01_lens_body",
++          "color": [
++            0.3,
++            0.31,
++            0.35
++          ],
++          "explode": [
++            0,
++            0,
++            95
++          ]
++        },
++        {
++          "name": "Camera_01_lens",
++          "color": [
++            0.14,
++            0.15,
++            0.19
++          ],
++          "explode": [
++            0,
++            0,
++            165
++          ]
++        },
++        {
++          "name": "Camera_01_strap",
++          "color": [
++            0.55,
++            0.33,
++            0.18
++          ],
++          "alpha": 0.0
++        }
++      ],
++      "extras": [
++        {
++          "name": "sensor",
++          "shape": "box",
++          "size": [
++            57.5,
++            42.5,
++            5.0
++          ],
++          "at": [
++            12,
++            0,
++            -62
++          ],
++          "color": [
++            0.2,
++            0.46,
++            0.42
++          ]
++        },
++        {
++          "name": "board",
++          "shape": "box",
++          "size": [
++            90.0,
++            65.0,
++            5.0
++          ],
++          "at": [
++            26,
++            0,
++            -76
++          ],
++          "color": [
++            0.1,
++            0.22,
++            0.16
++          ]
++        },
++        {
++          "name": "battery",
++          "shape": "box",
++          "size": [
++            37.5,
++            25.0,
++            20.0
++          ],
++          "at": [
++            74,
++            0,
++            -70
++          ],
++          "color": [
++            0.32,
++            0.3,
++            0.27
++          ]
++        },
++        {
++          "name": "element_front",
++          "shape": "disc",
++          "size": [
++            18.75,
++            -57.5
++          ],
++          "at": [
++            18,
++            0,
++            -46
++          ],
++          "color": [
++            0.36,
++            0.46,
++            0.62
++          ]
++        },
++        {
++          "name": "element_rear",
++          "shape": "disc",
++          "size": [
++            15.0,
++            -37.5
++          ],
++          "at": [
++            18,
++            0,
++            -30
++          ],
++          "color": [
++            0.3,
++            0.4,
++            0.56
++          ]
++        }
++      ],
++      "target": [
++        28,
++        0,
++        -58
++      ],
++      "caption": "Internals are engine primitives placed in the shell: no CAD inside the file."
++    },
++    {
++      "kind": "scene3D",
++      "seconds": 2,
+       "heading": "Painter's algorithm",
+       "obj": "camera01.obj",
+       "scale": 260,
+@@ -222,7 +522,7 @@
+         [
+           0,
+           1.15,
+-          0.28,
++          0.26,
+           700
+         ]
+       ],
+@@ -242,61 +542,61 @@
+         {
+           "name": "Camera_01_body",
+           "color": [
+-            0.74,
+-            0.77,
+-            0.82
++            0.66,
++            0.69,
++            0.75
+           ],
+           "explode": [
+             0,
+-            0,
++            125,
+             0
+           ]
+         },
+         {
+           "name": "Camera_01_lens_body",
+           "color": [
+-            0.42,
+-            0.44,
+-            0.5
++            0.3,
++            0.31,
++            0.35
+           ],
+           "explode": [
+             0,
+             0,
+-            100
++            95
+           ]
+         },
+         {
+           "name": "Camera_01_lens",
+           "color": [
+-            0.22,
+-            0.23,
+-            0.28
++            0.14,
++            0.15,
++            0.19
+           ],
+           "explode": [
+             0,
+             0,
+-            170
++            165
+           ]
+         },
+         {
+           "name": "Camera_01_strap",
+           "color": [
+-            0.62,
+-            0.4,
+-            0.24
++            0.55,
++            0.33,
++            0.18
+           ],
+           "explode": [
+             0,
+-            130,
+-            -60
++            175,
++            -95
+           ]
+         }
+       ],
+-      "caption": "Faces sorted back to front: seams and wrong overlaps."
++      "caption": "Flat shading, faces sorted by depth: seams and wrong overlaps."
+     },
+     {
+       "kind": "scene3D",
+-      "seconds": 2.5,
++      "seconds": 2,
+       "heading": "Z-buffer",
+       "obj": "camera01.obj",
+       "scale": 260,
+@@ -306,7 +606,7 @@
+         [
+           0,
+           1.15,
+-          0.28,
++          0.26,
+           700
+         ]
+       ],
+@@ -326,61 +626,61 @@
+         {
+           "name": "Camera_01_body",
+           "color": [
+-            0.74,
+-            0.77,
+-            0.82
++            0.66,
++            0.69,
++            0.75
+           ],
+           "explode": [
+             0,
+-            0,
++            125,
+             0
+           ]
+         },
+         {
+           "name": "Camera_01_lens_body",
+           "color": [
+-            0.42,
+-            0.44,
+-            0.5
++            0.3,
++            0.31,
++            0.35
+           ],
+           "explode": [
+             0,
+             0,
+-            100
++            95
+           ]
+         },
+         {
+           "name": "Camera_01_lens",
+           "color": [
+-            0.22,
+-            0.23,
+-            0.28
++            0.14,
++            0.15,
++            0.19
+           ],
+           "explode": [
+             0,
+             0,
+-            170
++            165
+           ]
+         },
+         {
+           "name": "Camera_01_strap",
+           "color": [
+-            0.62,
+-            0.4,
+-            0.24
++            0.55,
++            0.33,
++            0.18
+           ],
+           "explode": [
+             0,
+-            130,
+-            -60
++            175,
++            -95
+           ]
+         }
+       ],
+-      "caption": "One depth value per pixel: solid surfaces, hard edges."
++      "caption": "Depth per pixel and smooth normals: solid, no seams."
+     },
+     {
+       "kind": "scene3D",
+-      "seconds": 2.5,
++      "seconds": 2,
+       "heading": "Z-buffer + 2x AA",
+       "obj": "camera01.obj",
+       "scale": 260,
+@@ -390,7 +690,7 @@
+         [
+           0,
+           1.15,
+-          0.28,
++          0.26,
+           700
+         ]
+       ],
+@@ -410,62 +710,62 @@
+         {
+           "name": "Camera_01_body",
+           "color": [
+-            0.74,
+-            0.77,
+-            0.82
++            0.66,
++            0.69,
++            0.75
+           ],
+           "explode": [
+             0,
+-            0,
++            125,
+             0
+           ]
+         },
+         {
+           "name": "Camera_01_lens_body",
+           "color": [
+-            0.42,
+-            0.44,
+-            0.5
++            0.3,
++            0.31,
++            0.35
+           ],
+           "explode": [
+             0,
+             0,
+-            100
++            95
+           ]
+         },
+         {
+           "name": "Camera_01_lens",
+           "color": [
+-            0.22,
+-            0.23,
+-            0.28
++            0.14,
++            0.15,
++            0.19
+           ],
+           "explode": [
+             0,
+             0,
+-            170
++            165
+           ]
+         },
+         {
+           "name": "Camera_01_strap",
+           "color": [
+-            0.62,
+-            0.4,
+-            0.24
++            0.55,
++            0.33,
++            0.18
+           ],
+           "explode": [
+             0,
+-            130,
+-            -60
++            175,
++            -95
+           ]
+         }
+       ],
+-      "caption": "Drawn at twice the size, filtered down: smooth edges."
++      "caption": "Drawn at twice the size, filtered down: clean edges."
+     },
+     {
+       "kind": "outro",
+-      "seconds": 3,
+-      "text": "26,987 triangles, three renderers"
++      "seconds": 2.5,
++      "text": "Real mesh, smooth light, real internals"
+     }
+   ]
+ }
+\ No newline at end of file
+diff -ruN r12base/mk-repo/src/MK-Pipeline/MK3DMesh.class.st r13stage/mk-repo/src/MK-Pipeline/MK3DMesh.class.st
+--- r12base/mk-repo/src/MK-Pipeline/MK3DMesh.class.st	2026-12-01 12:03:45.000000000 +0200
++++ r13stage/mk-repo/src/MK-Pipeline/MK3DMesh.class.st	2026-12-01 13:18:16.000000000 +0200
+@@ -7,7 +7,7 @@
+ Class {
+ 	#name : 'MK3DMesh',
+ 	#superclass : 'Object',
+-	#instVars : [ 'vertices', 'faces' ],
++	#instVars : [ 'vertices', 'faces', 'normals' ],
+ 	#category : 'MK-Pipeline',
+ 	#package : 'MK-Pipeline'
+ }
+@@ -19,7 +19,7 @@
+ 
+ { #category : 'initialization' }
+ MK3DMesh >> setVertices: v faces: f [
+-	vertices := v. faces := f
++	vertices := v. faces := f. normals := nil
+ ]
+ 
+ { #category : 'accessing' }
+@@ -135,3 +135,29 @@
+ 	k := size / ((extent x max: (extent y max: extent z)) max: 0.0001).
+ 	^ ((self translatedBy: c negated) scaledBy: k)
+ ]
++
++{ #category : 'geometry' }
++MK3DMesh >> normals [
++	"area weighted vertex normals: every face adds its un-normalised normal to its vertices, then each
++	vertex is normalised. Cached: a mesh does not change once it is built."
++	| nx ny nz out |
++	normals ifNotNil: [ ^ normals ].
++	nx := Float64Array new: vertices size.
++	ny := Float64Array new: vertices size.
++	nz := Float64Array new: vertices size.
++	faces do: [:f | | a b c u v n |
++		a := vertices at: (f at: 1). b := vertices at: (f at: 2). c := vertices at: (f at: 3).
++		u := b - a. v := c - a.
++		n := u cross: v.
++		f do: [:i |
++			nx at: i put: (nx at: i) + (n x).
++			ny at: i put: (ny at: i) + (n y).
++			nz at: i put: (nz at: i) + (n z) ] ].
++	out := Array new: vertices size.
++	1 to: out size do: [:i | | l |
++		l := (((nx at: i) squared) + ((ny at: i) squared) + ((nz at: i) squared)) sqrt.
++		l := l max: 1.0e-9.
++		out at: i put: (MKVec3 x: (nx at: i) / l y: (ny at: i) / l z: (nz at: i) / l) ].
++	normals := out.
++	^ normals
++]
+diff -ruN r12base/mk-repo/src/MK-Pipeline/MK3DPart.class.st r13stage/mk-repo/src/MK-Pipeline/MK3DPart.class.st
+--- r12base/mk-repo/src/MK-Pipeline/MK3DPart.class.st	2026-12-01 12:03:34.000000000 +0200
++++ r13stage/mk-repo/src/MK-Pipeline/MK3DPart.class.st	2026-12-01 13:18:16.000000000 +0200
+@@ -47,6 +47,9 @@
+ MK3DPart >> alpha: a [ alpha := a ]
+ 
+ { #category : 'accessing' }
++MK3DPart >> rotation [ ^ rotation ]
++
++{ #category : 'accessing' }
+ MK3DPart >> rotation: r [ rotation := r ]
+ 
+ { #category : 'accessing' }
+diff -ruN r12base/mk-repo/src/MK-Pipeline/MK3DRasterizer.class.st r13stage/mk-repo/src/MK-Pipeline/MK3DRasterizer.class.st
+--- r12base/mk-repo/src/MK-Pipeline/MK3DRasterizer.class.st	2026-12-01 12:50:52.000000000 +0200
++++ r13stage/mk-repo/src/MK-Pipeline/MK3DRasterizer.class.st	2026-12-01 13:18:09.000000000 +0200
+@@ -1,9 +1,11 @@
+ "
+ A per-pixel rasteriser: the same parts, camera and shading as MK3DRenderer, but every triangle is
+ filled into a 32-bit ARGB buffer with a depth buffer, so faces interpenetrate correctly instead of
+-being ordered by a painter's sort. With samples: 2 the buffer is drawn at twice the size and filtered
+-down, which anti-aliases the polygon edges. The result is blitted onto the Athens canvas in one image
+-draw, transparent where nothing was drawn.
++being ordered by a painter's sort. Shading is Gouraud: the light is evaluated at each vertex with the
++mesh's smooth (area weighted) vertex normals and the colour is interpolated across the triangle, so a
++curved surface shades smoothly instead of in flat facets. With samples: 2 the buffer is drawn at
++twice the size and filtered down, which anti-aliases the polygon edges. The result is blitted onto
++the Athens canvas in one image draw, transparent where nothing was drawn.
+ "
+ Class {
+ 	#name : 'MK3DRasterizer',
+@@ -54,12 +56,15 @@
+ 	drawn := 0. triangles := 0.
+ 	parts do: [:p | self raster: p explode: amount ].
+ 	self blitOn: c.
++	"callouts project with this camera after the blit: put it back on the logical size, or every
++	label lands at samples times its coordinates when aa is on"
++	cam prepareFor: width height: height.
+ 	^ drawn
+ ]
+ 
+ { #category : 'rendering' }
+ MK3DRasterizer >> raster: part explode: amount [
+-	| verts pts dep alpha |
++	| verts pts dep alpha nrm |
+ 	alpha := part alpha.
+ 	alpha <= 0.02 ifTrue: [ ^ self ].
+ 	verts := part worldVertices: amount.
+@@ -69,6 +74,7 @@
+ 		v := verts at: i.
+ 		pts at: i put: (renderer camera project: v).
+ 		dep at: i put: renderer camera lastDepth ].
++	nrm := part rotation isZero ifTrue: [ part mesh normals ] ifFalse: [ nil ].
+ 	part mesh faces do: [:f | | sp dp n ctr |
+ 		sp := Array new: f size.
+ 		dp := Array new: f size.
+@@ -77,65 +83,106 @@
+ 			n := renderer normalOf: f verts: verts.
+ 			ctr := renderer centerOf: f verts: verts.
+ 			(renderer camera seesNormal: n at: ctr) ifTrue: [
+-				| col |
+-				col := renderer shade: part normal: n center: ctr.
+-				self triangleFan: sp depth: dp color: (self wordFor: col alpha: alpha) ] ] ]
++				nrm isNil
++					ifTrue: [ self
++						fan: sp
++						depth: dp
++						words: (Array with: (self wordFor: (renderer shade: part normal: n center: ctr) alpha: alpha)) ]
++					ifFalse: [ self fanSmooth: sp depth: dp face: f part: part normals: nrm verts: verts ] ] ] ]
+ ]
+ 
+ { #category : 'rendering' }
+-MK3DRasterizer >> wordFor: aColor alpha: a [
+-	| r g b |
+-	r := ((aColor red * a * 255) rounded min: 255) max: 0.
+-	g := ((aColor green * a * 255) rounded min: 255) max: 0.
+-	b := ((aColor blue * a * 255) rounded min: 255) max: 0.
+-	^ (((a * 255) rounded) bitShift: 24) bitOr: ((r bitShift: 16) bitOr: ((g bitShift: 8) bitOr: b))
++MK3DRasterizer >> fanSmooth: sp depth: dp face: f part: part normals: nrm verts: verts [
++	"one shade per vertex with the smooth normal, then Gouraud across each triangle"
++	| words |
++	words := Array new: f size.
++	1 to: f size do: [:k |
++		words at: k put: (renderer shadeWord: part normal: (nrm at: (f at: k)) center: (verts at: (f at: k))) ].
++	self fan: sp depth: dp words: words
+ ]
+ 
+ { #category : 'rendering' }
+-MK3DRasterizer >> triangleFan: sp depth: dp color: word [
+-	2 to: sp size - 1 do: [:i |
++MK3DRasterizer >> fan: sp depth: dp words: words [
++	| n |
++	n := words size.
++	2 to: n - 1 do: [:i |
+ 		self
+ 			triangleA: (sp at: 1) b: (sp at: i) c: (sp at: i + 1)
+ 			za: (dp at: 1) zb: (dp at: i) zc: (dp at: i + 1)
+-			color: word ]
++			ca: (words at: 1) cb: (words at: i) cc: (words at: i + 1) ]
++]
++
++{ #category : 'rendering' }
++MK3DRasterizer >> wordFor: aColor alpha: a [
++	| r g b |
++	r := ((aColor red * a * 255) rounded min: 255) max: 0.
++	g := ((aColor green * a * 255) rounded min: 255) max: 0.
++	b := ((aColor blue * a * 255) rounded min: 255) max: 0.
++	^ (((a * 255) rounded) bitShift: 24) bitOr: ((r bitShift: 16) bitOr: ((g bitShift: 8) bitOr: b))
+ ]
+ 
+ { #category : 'rasterising' }
+-MK3DRasterizer >> triangleA: pa b: pb c: pc za: za zb: zb zc: zc color: word [
++MK3DRasterizer >> triangleA: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb cc: wc [
+ 	| x0 y0 x1 y1 x2 y2 area minX maxX minY maxY |
+ 	x0 := pa x. y0 := pa y. x1 := pb x. y1 := pb y. x2 := pc x. y2 := pc y.
+ 	area := ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0)).
+ 	area abs < 1.0e-9 ifTrue: [ ^ self ].
+-	area < 0 ifTrue: [ ^ self triangleA: pa b: pc c: pb za: za zb: zc zc: zb color: word ].
++	area < 0 ifTrue: [ ^ self triangleA: pa b: pc c: pb za: za zb: zc zc: zb ca: wa cb: wc cc: wb ].
+ 	triangles := triangles + 1.
+ 	minX := ((x0 min: (x1 min: x2)) floor max: 0).
+ 	maxX := ((x0 max: (x1 max: x2)) ceiling min: w - 1).
+ 	minY := ((y0 min: (y1 min: y2)) floor max: 0).
+ 	maxY := ((y0 max: (y1 max: y2)) ceiling min: h - 1).
+ 	(minX > maxX or: [ minY > maxY ]) ifTrue: [ ^ self ].
+-	self fillRows: minY to: maxY cols: minX to: maxX a: pa b: pb c: pc za: za zb: zb zc: zc area: area color: word
++	self
++		fillRows: minY to: maxY cols: minX to: maxX
++		a: pa b: pb c: pc
++		za: za zb: zb zc: zc
++		ca: wa cb: wb cc: wc
++		area: area
+ ]
+ 
+ { #category : 'rasterising' }
+-MK3DRasterizer >> fillRows: y0 to: y1 cols: x0 to: x1 a: pa b: pb c: pc za: za zb: zb zc: zc area: area color: word [
+-	| inv x y px py e0 e1 e2 zinv idx |
++MK3DRasterizer >> fillRows: y0 to: y1 cols: x0 to: x1 a: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb cc: wc area: area [
++	"scanline fill with incremental edge functions: the edge values, the interpolated 1/z and the
++	three colour channels all move by a constant step per pixel, so the inner loop is adds only"
++	| inv x y py px e0 e1 e2 d0 d1 d2 zinv dzinv rNow gNow bNow dr dg db rF gF bF rr gg bb idx dbuf bbuf |
+ 	inv := 1.0 / area.
++	d0 := (pb y) - (pc y).
++	d1 := (pc y) - (pa y).
++	d2 := (pa y) - (pb y).
++	dbuf := depth.
++	bbuf := bits.
+ 	y := y0.
+ 	[ y <= y1 ] whileTrue: [
+ 		py := y + 0.5.
++		px := x0 + 0.5.
++		e0 := (((pc x) - (pb x)) * (py - (pb y))) - (((pc y) - (pb y)) * (px - (pb x))).
++		e1 := (((pa x) - (pc x)) * (py - (pc y))) - (((pa y) - (pc y)) * (px - (pc x))).
++		e2 := (((pb x) - (pa x)) * (py - (pa y))) - (((pb y) - (pa y)) * (px - (pa x))).
++		zinv := ((e0 * za) + (e1 * zb) + (e2 * zc)) * inv.
++		dzinv := ((d0 * za) + (d1 * zb) + (d2 * zc)) * inv.
++		rNow := ((((wa bitShift: -16) bitAnd: 255) * e0) + (((wb bitShift: -16) bitAnd: 255) * e1) + (((wc bitShift: -16) bitAnd: 255) * e2)) * inv.
++		gNow := ((((wa bitShift: -8) bitAnd: 255) * e0) + (((wb bitShift: -8) bitAnd: 255) * e1) + (((wc bitShift: -8) bitAnd: 255) * e2)) * inv.
++		bNow := (((wa bitAnd: 255) * e0) + ((wb bitAnd: 255) * e1) + ((wc bitAnd: 255) * e2)) * inv.
++		dr := (((((wa bitShift: -16) bitAnd: 255) * d0) + (((wb bitShift: -16) bitAnd: 255) * d1) + (((wc bitShift: -16) bitAnd: 255) * d2)) * inv) * 65536.0.
++		dg := (((((wa bitShift: -8) bitAnd: 255) * d0) + (((wb bitShift: -8) bitAnd: 255) * d1) + (((wc bitShift: -8) bitAnd: 255) * d2)) * inv) * 65536.0.
++		db := ((((wa bitAnd: 255) * d0) + ((wb bitAnd: 255) * d1) + ((wc bitAnd: 255) * d2)) * inv) * 65536.0.
++		rF := rNow * 65536.0. gF := gNow * 65536.0. bF := bNow * 65536.0.
+ 		x := x0.
+ 		[ x <= x1 ] whileTrue: [
+-			px := x + 0.5.
+-			e0 := (((pc x) - (pb x)) * (py - (pb y))) - (((pc y) - (pb y)) * (px - (pb x))).
+-			e1 := (((pa x) - (pc x)) * (py - (pc y))) - (((pa y) - (pc y)) * (px - (pc x))).
+-			e2 := (((pb x) - (pa x)) * (py - (pa y))) - (((pb y) - (pa y)) * (px - (pa x))).
+ 			(e0 >= 0 and: [ e1 >= 0 and: [ e2 >= 0 ] ]) ifTrue: [
+-				zinv := ((e0 * za) + (e1 * zb) + (e2 * zc)) * inv.
+ 				idx := (y * w) + x + 1.
+-				(depth at: idx) < zinv ifTrue: [
+-					depth at: idx put: zinv.
+-					bits at: idx put: word.
++				(dbuf at: idx) < zinv ifTrue: [
++					dbuf at: idx put: zinv.
++					rr := (rF asInteger bitShift: -16) min: 255 max: 0.
++					gg := (gF asInteger bitShift: -16) min: 255 max: 0.
++					bb := (bF asInteger bitShift: -16) min: 255 max: 0.
++					bbuf at: idx put: (4278190080 + (rr bitShift: 16) + (gg bitShift: 8) + bb).
+ 					drawn := drawn + 1 ] ].
++			e0 := e0 + d0. e1 := e1 + d1. e2 := e2 + d2.
++			zinv := zinv + dzinv.
++			rF := rF + dr. gF := gF + dg. bF := bF + db.
+ 			x := x + 1 ].
+ 		y := y + 1 ]
+ ]
+diff -ruN r12base/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st r13stage/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st
+--- r12base/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st	2026-12-01 12:05:16.000000000 +0200
++++ r13stage/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st	2026-12-01 13:18:16.000000000 +0200
+@@ -156,3 +156,25 @@
+ 	shadeCache at: key put: col.
+ 	^ col
+ ]
++
++{ #category : 'shading' }
++MK3DRenderer >> shadeWord: part normal: n center: ctr [
++	"the same light as shade:normal:center: but answers a packed ARGB word: the rasteriser needs one
++	value per vertex and cannot afford a Color and a cache key for every vertex of a 27k triangle mesh"
++	| base lam lam2 vd rim h spec k r g b |
++	base := part color.
++	lam := (n dot: light) max: 0.
++	lam2 := (n dot: fill) max: 0.
++	vd := (ctr - camera eye) normalized.
++	rim := 1.0 - ((n dot: vd) abs).
++	h := (light + vd) normalized.
++	spec := ((n dot: h) max: 0) raisedTo: shininess.
++	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
++	r := ((base red * k) + (spec * specular)) min: 1.0.
++	g := ((base green * k) + (spec * specular)) min: 1.0.
++	b := ((base blue * k) + (spec * specular * 1.1)) min: 1.0.
++	^ 4278190080
++		+ (((r * 255) rounded min: 255 max: 0) bitShift: 16)
++		+ (((g * 255) rounded min: 255 max: 0) bitShift: 8)
++		+ ((b * 255) rounded min: 255 max: 0)
++]
+diff -ruN r12base/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st r13stage/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st
+--- r12base/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st	2026-12-01 12:42:08.000000000 +0200
++++ r13stage/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st	2026-12-01 13:18:42.000000000 +0200
+@@ -40,10 +40,34 @@
+ 		ifTrue: [ MK3DModel fromObj: (spec resolvePath: (scene at: 'obj')) scale: (scene at: 'scale' ifAbsent: [ 260 ]) ]
+ 		ifFalse: [ MK3DModel named: (scene at: 'model' ifAbsent: [ 'camera' ]) ].
+ 	self applyPartOverrides: m.
++	self buildExtras: m.
+ 	^ m
+ ]
+ 
+ { #category : 'accessing' }
++MK3DSceneTemplate >> buildExtras: aModel [
++	"parts the imported mesh does not have - internals built from the engine's own primitives - so a
++	teardown can show something inside the shell. They are procedural and the docs say so."
++	(scene at: 'extras' ifAbsent: [ #() ]) do: [:d | | shape sz m p |
++		shape := d at: 'shape' ifAbsent: [ 'box' ].
++		sz := d at: 'size' ifAbsent: [ { 10. 10. 10 } ].
++		m := shape = 'cylinder'
++			ifTrue: [ MK3DMesh cylinderR: (sz at: 1) from: (sz at: 2) to: (sz at: 3) sides: (d at: 'sides' ifAbsent: [ 28 ]) ]
++			ifFalse: [ shape = 'disc'
++				ifTrue: [ MK3DMesh discR: (sz at: 1) at: (sz at: 2) sides: (d at: 'sides' ifAbsent: [ 28 ]) ]
++				ifFalse: [ MK3DMesh boxW: (sz at: 1) h: (sz at: 2) d: (sz at: 3) ] ].
++		p := MK3DPart
++			name: (d at: 'name')
++			mesh: m
++			at: (MKVec3 x: ((d at: 'at' ifAbsent: [ { 0. 0. 0 } ]) at: 1) y: ((d at: 'at' ifAbsent: [ { 0. 0. 0 } ]) at: 2) z: ((d at: 'at' ifAbsent: [ { 0. 0. 0 } ]) at: 3))
++			color: (self rgb: (d at: 'color' ifAbsent: [ { 0.5. 0.5. 0.5 } ])).
++		d at: 'explode' ifPresent: [:v | p explode: (MKVec3 x: (v at: 1) y: (v at: 2) z: (v at: 3)) ].
++		d at: 'alpha' ifPresent: [:a | p alpha: a ].
++		d at: 'rotation' ifPresent: [:v | p rotation: (MKVec3 x: (v at: 1) y: (v at: 2) z: (v at: 3)) ].
++		aModel add: p name mesh: m at: p position color: p color explode: p explodeDir ]
++]
++
++{ #category : 'accessing' }
+ MK3DSceneTemplate >> applyPartOverrides: aModel [
+ 	"per part colour, explode direction, alpha and rotation from the spec: {name, color, explode, alpha, rotation}"
+ 	(scene at: 'parts' ifAbsent: [ #() ]) do: [:d | | p |
+diff -ruN r12base/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st r13stage/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st
+--- r12base/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st	2026-12-01 12:42:08.000000000 +0200
++++ r13stage/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st	2026-12-01 13:18:42.000000000 +0200
+@@ -83,7 +83,7 @@
+ 	d at: 'erdHighlight' put: { #('nodes'). #() }.
+ 	d at: 'erdMove' put: { #('moves'). #() }.
+ 	d at: 'erdPinned' put: { #(). #('lines') }.
+-	d at: 'scene3D' put: { #(). #('model' 'obj' 'scale' 'parts' 'renderer' 'aa' 'camera' 'explode' 'shell' 'shellParts' 'labels' 'fov' 'target' 'bgTop' 'bgBottom' 'shadow') }.
++	d at: 'scene3D' put: { #(). #('model' 'obj' 'scale' 'parts' 'extras' 'renderer' 'aa' 'camera' 'explode' 'shell' 'shellParts' 'labels' 'fov' 'target' 'bgTop' 'bgBottom' 'shadow') }.
+ 	^ d
+ ]
+ 
+diff -ruN r12base/mk-repo/src/MK-Pipeline/MKVec3.class.st r13stage/mk-repo/src/MK-Pipeline/MKVec3.class.st
+--- r12base/mk-repo/src/MK-Pipeline/MKVec3.class.st	2026-12-01 12:01:57.000000000 +0200
++++ r13stage/mk-repo/src/MK-Pipeline/MKVec3.class.st	2026-12-01 13:18:16.000000000 +0200
+@@ -45,6 +45,9 @@
+ { #category : 'arithmetic' }
+ MKVec3 >> negated [ ^ MKVec3 x: x negated y: y negated z: z negated ]
+ 
++{ #category : 'testing' }
++MKVec3 >> isZero [ ^ x = 0 and: [ y = 0 and: [ z = 0 ] ] ]
++
+ { #category : 'arithmetic' }
+ MKVec3 >> dot: a [ ^ (x * a x) + (y * a y) + (z * a z) ]
+ 

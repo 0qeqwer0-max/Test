@@ -1,0 +1,199 @@
+"
+A per-pixel rasteriser: the same parts, camera and shading as MK3DRenderer, but every triangle is
+filled into a 32-bit ARGB buffer with a depth buffer, so faces interpenetrate correctly instead of
+being ordered by a painter's sort. Shading is Gouraud: the light is evaluated at each vertex with the
+mesh's smooth (area weighted) vertex normals and the colour is interpolated across the triangle, so a
+curved surface shades smoothly instead of in flat facets. With samples: 2 the buffer is drawn at
+twice the size and filtered down, which anti-aliases the polygon edges. The result is blitted onto
+the Athens canvas in one image draw, transparent where nothing was drawn.
+"
+Class {
+	#name : 'MK3DRasterizer',
+	#superclass : 'Object',
+	#instVars : [ 'renderer', 'width', 'height', 'samples', 'w', 'h', 'bits', 'depth', 'paints', 'drawn', 'triangles' ],
+	#category : 'MK-Pipeline',
+	#package : 'MK-Pipeline'
+}
+
+{ #category : 'instance creation' }
+MK3DRasterizer class >> renderer: r width: w height: h samples: n [
+	^ self new setRenderer: r width: w height: h samples: n
+]
+
+{ #category : 'initialization' }
+MK3DRasterizer >> setRenderer: r width: aWidth height: aHeight samples: n [
+	renderer := r.
+	width := aWidth. height := aHeight. samples := n max: 1.
+	w := width * samples. h := height * samples.
+	paints := Dictionary new.
+	drawn := 0. triangles := 0
+]
+
+{ #category : 'accessing' }
+MK3DRasterizer >> width [ ^ width ]
+
+{ #category : 'accessing' }
+MK3DRasterizer >> height [ ^ height ]
+
+{ #category : 'accessing' }
+MK3DRasterizer >> samples [ ^ samples ]
+
+{ #category : 'accessing' }
+MK3DRasterizer >> drawn [ ^ drawn ]
+
+{ #category : 'accessing' }
+MK3DRasterizer >> triangles [ ^ triangles ]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> render: parts explode: amount on: c [
+	"draws the parts into the depth buffer and blits the result on the canvas"
+	| cam |
+	cam := renderer camera.
+	cam prepareFor: w height: h.
+	bits isNil ifTrue: [ bits := WordArray new: w * h. depth := Float64Array new: w * h ].
+	bits atAllPut: 0.
+	depth atAllPut: 0.0.
+	drawn := 0. triangles := 0.
+	parts do: [:p | self raster: p explode: amount ].
+	self blitOn: c.
+	"callouts project with this camera after the blit: put it back on the logical size, or every
+	label lands at samples times its coordinates when aa is on"
+	cam prepareFor: width height: height.
+	^ drawn
+]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> raster: part explode: amount [
+	| verts pts dep alpha nrm |
+	alpha := part alpha.
+	alpha <= 0.02 ifTrue: [ ^ self ].
+	verts := part worldVertices: amount.
+	pts := Array new: verts size.
+	dep := Array new: verts size.
+	1 to: verts size do: [:i | | v |
+		v := verts at: i.
+		pts at: i put: (renderer camera project: v).
+		dep at: i put: 1.0 / (renderer camera lastDepth max: 1.0e-6) ].
+	nrm := part rotation isZero ifTrue: [ part mesh normals ] ifFalse: [ nil ].
+	part mesh faces do: [:f | | sp dp n ctr |
+		sp := Array new: f size.
+		dp := Array new: f size.
+		1 to: f size do: [:k | sp at: k put: (pts at: (f at: k)). dp at: k put: (dep at: (f at: k)) ].
+		((sp anySatisfy: [:q | q isNil ]) or: [ alpha < 1 ]) ifFalse: [
+			n := renderer normalOf: f verts: verts.
+			ctr := renderer centerOf: f verts: verts.
+			(renderer camera seesNormal: n at: ctr) ifTrue: [
+				nrm isNil
+					ifTrue: [ self
+						fan: sp
+						depth: dp
+						words: (Array with: (self wordFor: (renderer shade: part normal: n center: ctr) alpha: alpha)) ]
+					ifFalse: [ self fanSmooth: sp depth: dp face: f part: part normals: nrm verts: verts ] ] ] ]
+]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> fanSmooth: sp depth: dp face: f part: part normals: nrm verts: verts [
+	"one shade per vertex with the smooth normal, then Gouraud across each triangle"
+	| words |
+	words := Array new: f size.
+	1 to: f size do: [:k |
+		words at: k put: (renderer shadeWord: part normal: (nrm at: (f at: k)) center: (verts at: (f at: k))) ].
+	self fan: sp depth: dp words: words
+]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> fan: sp depth: dp words: words [
+	| n |
+	n := words size.
+	2 to: n - 1 do: [:i |
+		self
+			triangleA: (sp at: 1) b: (sp at: i) c: (sp at: i + 1)
+			za: (dp at: 1) zb: (dp at: i) zc: (dp at: i + 1)
+			ca: (words at: 1) cb: (words at: i) cc: (words at: i + 1) ]
+]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> wordFor: aColor alpha: a [
+	| r g b |
+	r := ((aColor red * a * 255) rounded min: 255) max: 0.
+	g := ((aColor green * a * 255) rounded min: 255) max: 0.
+	b := ((aColor blue * a * 255) rounded min: 255) max: 0.
+	^ (((a * 255) rounded) bitShift: 24) bitOr: ((r bitShift: 16) bitOr: ((g bitShift: 8) bitOr: b))
+]
+
+{ #category : 'rasterising' }
+MK3DRasterizer >> triangleA: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb cc: wc [
+	| x0 y0 x1 y1 x2 y2 area minX maxX minY maxY |
+	x0 := pa x. y0 := pa y. x1 := pb x. y1 := pb y. x2 := pc x. y2 := pc y.
+	area := ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0)).
+	area abs < 1.0e-9 ifTrue: [ ^ self ].
+	area < 0 ifTrue: [ ^ self triangleA: pa b: pc c: pb za: za zb: zc zc: zb ca: wa cb: wc cc: wb ].
+	triangles := triangles + 1.
+	minX := ((x0 min: (x1 min: x2)) floor max: 0).
+	maxX := ((x0 max: (x1 max: x2)) ceiling min: w - 1).
+	minY := ((y0 min: (y1 min: y2)) floor max: 0).
+	maxY := ((y0 max: (y1 max: y2)) ceiling min: h - 1).
+	(minX > maxX or: [ minY > maxY ]) ifTrue: [ ^ self ].
+	self
+		fillRows: minY to: maxY cols: minX to: maxX
+		a: pa b: pb c: pc
+		za: za zb: zb zc: zc
+		ca: wa cb: wb cc: wc
+		area: area
+]
+
+{ #category : 'rasterising' }
+MK3DRasterizer >> fillRows: y0 to: y1 cols: x0 to: x1 a: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb cc: wc area: area [
+	"scanline fill with incremental edge functions: the edge values, the interpolated 1/z and the
+	three colour channels all move by a constant step per pixel, so the inner loop is adds only"
+	| inv x y py px e0 e1 e2 d0 d1 d2 zinv dzinv rNow gNow bNow dr dg db rF gF bF rr gg bb idx dbuf bbuf |
+	inv := 1.0 / area.
+	d0 := (pb y) - (pc y).
+	d1 := (pc y) - (pa y).
+	d2 := (pa y) - (pb y).
+	dbuf := depth.
+	bbuf := bits.
+	y := y0.
+	[ y <= y1 ] whileTrue: [
+		py := y + 0.5.
+		px := x0 + 0.5.
+		e0 := (((pc x) - (pb x)) * (py - (pb y))) - (((pc y) - (pb y)) * (px - (pb x))).
+		e1 := (((pa x) - (pc x)) * (py - (pc y))) - (((pa y) - (pc y)) * (px - (pc x))).
+		e2 := (((pb x) - (pa x)) * (py - (pa y))) - (((pb y) - (pa y)) * (px - (pa x))).
+		zinv := ((e0 * za) + (e1 * zb) + (e2 * zc)) * inv.
+		dzinv := ((d0 * za) + (d1 * zb) + (d2 * zc)) * inv.
+		rNow := ((((wa bitShift: -16) bitAnd: 255) * e0) + (((wb bitShift: -16) bitAnd: 255) * e1) + (((wc bitShift: -16) bitAnd: 255) * e2)) * inv.
+		gNow := ((((wa bitShift: -8) bitAnd: 255) * e0) + (((wb bitShift: -8) bitAnd: 255) * e1) + (((wc bitShift: -8) bitAnd: 255) * e2)) * inv.
+		bNow := (((wa bitAnd: 255) * e0) + ((wb bitAnd: 255) * e1) + ((wc bitAnd: 255) * e2)) * inv.
+		dr := (((((wa bitShift: -16) bitAnd: 255) * d0) + (((wb bitShift: -16) bitAnd: 255) * d1) + (((wc bitShift: -16) bitAnd: 255) * d2)) * inv) * 65536.0.
+		dg := (((((wa bitShift: -8) bitAnd: 255) * d0) + (((wb bitShift: -8) bitAnd: 255) * d1) + (((wc bitShift: -8) bitAnd: 255) * d2)) * inv) * 65536.0.
+		db := ((((wa bitAnd: 255) * d0) + ((wb bitAnd: 255) * d1) + ((wc bitAnd: 255) * d2)) * inv) * 65536.0.
+		rF := rNow * 65536.0. gF := gNow * 65536.0. bF := bNow * 65536.0.
+		x := x0.
+		[ x <= x1 ] whileTrue: [
+			(e0 >= 0 and: [ e1 >= 0 and: [ e2 >= 0 ] ]) ifTrue: [
+				idx := (y * w) + x + 1.
+				(dbuf at: idx) < zinv ifTrue: [
+					dbuf at: idx put: zinv.
+					rr := (rF asInteger bitShift: -16) min: 255 max: 0.
+					gg := (gF asInteger bitShift: -16) min: 255 max: 0.
+					bb := (bF asInteger bitShift: -16) min: 255 max: 0.
+					bbuf at: idx put: (4278190080 + (rr bitShift: 16) + (gg bitShift: 8) + bb).
+					drawn := drawn + 1 ] ].
+			e0 := e0 + d0. e1 := e1 + d1. e2 := e2 + d2.
+			zinv := zinv + dzinv.
+			rF := rF + dr. gF := gF + dg. bF := bF + db.
+			x := x + 1 ].
+		y := y + 1 ]
+]
+
+{ #category : 'blitting' }
+MK3DRasterizer >> blitOn: c [
+	| f paint |
+	f := Form extent: w @ h depth: 32.
+	f bits replaceFrom: 1 to: bits size with: bits.
+	samples > 1 ifTrue: [ f := f scaledToSize: width @ height ].
+	paint := paints at: (c identityHash) ifAbsent: [ paints at: (c identityHash) put: (f asAthensPaintOn: c) ].
+	c setPaint: paint.
+	c drawShape: (0 @ 0 corner: width @ height)
+]

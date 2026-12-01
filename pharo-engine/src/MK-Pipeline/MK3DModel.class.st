@@ -97,3 +97,54 @@ MK3DModel >> faceCount [
 MK3DModel >> vertexCount [
 	^ parts inject: 0 into: [:a :p | a + p mesh vertices size ]
 ]
+
+{ #category : 'instance creation' }
+MK3DModel class >> boundsOf: groupPairs [
+	"the bounds of a whole imported model, so every group is centred and scaled the same way"
+	| lo hi |
+	lo := nil. hi := nil.
+	groupPairs do: [:a | | b |
+		a value vertices isEmpty ifFalse: [
+			b := a value bounds.
+			lo isNil ifTrue: [ lo := b first. hi := b last ] ifFalse: [
+				lo := MKVec3 x: (lo x min: (b first) x) y: (lo y min: (b first) y) z: (lo z min: (b first) z).
+				hi := MKVec3 x: (hi x max: (b last) x) y: (hi y max: (b last) y) z: (hi z max: (b last) z) ] ] ].
+	lo isNil ifTrue: [ self error: 'no geometry to import' ].
+	^ { lo. hi }
+]
+
+{ #category : 'instance creation' }
+MK3DModel class >> fromObj: aPath scale: aSize [
+	"a real mesh: one part per usemtl/o/g group, centred on the origin and scaled so the longest side
+	is aSize. The caller sets colours and explode directions (MK3DSceneTemplate reads them from the spec)."
+	| groups b lo hi c ext k m |
+	groups := MKObjLoader groupsFromFile: aPath.
+	b := self boundsOf: groups.
+	lo := b first. hi := b last.
+	c := (lo + hi) * 0.5.
+	ext := hi - lo.
+	k := aSize / ((ext x max: (ext y max: ext z)) max: 0.0001).
+	m := self new.
+	groups do: [:a | | mesh |
+		mesh := ((a value translatedBy: c negated) scaledBy: k).
+		m add: a key mesh: mesh at: (MKVec3 x: 0 y: 0 z: 0) color: (self paletteFor: a key) explode: (MKVec3 x: 0 y: 0 z: 0) ].
+	m name: 'imported'.
+	^ m
+]
+
+{ #category : 'instance creation' }
+MK3DModel class >> paletteFor: aName [
+	| n |
+	n := aName asLowercase.
+	(n includesSubstring: 'strap') ifTrue: [ ^ Color r: 0.42 g: 0.26 b: 0.16 ].
+	(n includesSubstring: 'leather') ifTrue: [ ^ Color r: 0.30 g: 0.20 b: 0.14 ].
+	(n includesSubstring: 'lens') ifTrue: [ ^ Color r: 0.20 g: 0.21 b: 0.24 ].
+	(n includesSubstring: 'glass') ifTrue: [ ^ Color r: 0.55 g: 0.72 b: 0.88 ].
+	(n includesSubstring: 'metal') ifTrue: [ ^ Color r: 0.66 g: 0.68 b: 0.73 ].
+	^ Color r: 0.36 g: 0.37 b: 0.41
+]
+
+{ #category : 'accessing' }
+MK3DModel >> name: aString [
+	name := aString
+]

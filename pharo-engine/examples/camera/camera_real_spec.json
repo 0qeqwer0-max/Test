@@ -1,0 +1,771 @@
+{
+  "format": "mk-video-spec",
+  "version": 1,
+  "title": "Inside a real camera",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "output": "camera_3d_real.mp4",
+  "scenes": [
+    {
+      "kind": "title",
+      "seconds": 2.5,
+      "text": "Inside a real camera",
+      "subtitle": "26,987 triangles, smooth shading, a depth buffer"
+    },
+    {
+      "kind": "scene3D",
+      "seconds": 3.5,
+      "heading": "The real model",
+      "obj": "camera01.obj",
+      "scale": 260,
+      "renderer": "depth",
+      "aa": 2,
+      "camera": [
+        [
+          0,
+          0.9,
+          0.24,
+          430
+        ],
+        [
+          3.5,
+          2.05,
+          0.28,
+          400
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          0
+        ]
+      ],
+      "shell": [
+        [
+          0,
+          1
+        ]
+      ],
+      "parts": [
+        {
+          "name": "Camera_01_body",
+          "color": [
+            0.66,
+            0.69,
+            0.75
+          ]
+        },
+        {
+          "name": "Camera_01_lens_body",
+          "color": [
+            0.3,
+            0.31,
+            0.35
+          ]
+        },
+        {
+          "name": "Camera_01_lens",
+          "color": [
+            0.14,
+            0.15,
+            0.19
+          ]
+        },
+        {
+          "name": "Camera_01_strap",
+          "color": [
+            0.55,
+            0.33,
+            0.18
+          ]
+        }
+      ],
+      "caption": "Poly Haven Camera_01, CC0. Gouraud shading on smooth vertex normals."
+    },
+    {
+      "kind": "scene3D",
+      "seconds": 4.5,
+      "heading": "Teardown",
+      "obj": "camera01.obj",
+      "scale": 260,
+      "renderer": "depth",
+      "aa": 1,
+      "camera": [
+        [
+          0,
+          1.05,
+          0.24,
+          640
+        ],
+        [
+          4.5,
+          1.35,
+          0.3,
+          690
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          0
+        ],
+        [
+          2.5,
+          1
+        ]
+      ],
+      "shell": [
+        [
+          0,
+          1
+        ]
+      ],
+      "parts": [
+        {
+          "name": "Camera_01_body",
+          "color": [
+            0.66,
+            0.69,
+            0.75
+          ],
+          "explode": [
+            0,
+            150,
+            -40
+          ]
+        },
+        {
+          "name": "Camera_01_lens_body",
+          "color": [
+            0.3,
+            0.31,
+            0.35
+          ],
+          "explode": [
+            0,
+            0,
+            95
+          ]
+        },
+        {
+          "name": "Camera_01_lens",
+          "color": [
+            0.14,
+            0.15,
+            0.19
+          ],
+          "explode": [
+            0,
+            0,
+            165
+          ]
+        },
+        {
+          "name": "Camera_01_strap",
+          "color": [
+            0.55,
+            0.33,
+            0.18
+          ],
+          "explode": [
+            0,
+            210,
+            -120
+          ]
+        }
+      ],
+      "extras": [
+        {
+          "name": "sensor",
+          "shape": "box",
+          "size": [
+            57.5,
+            42.5,
+            5.0
+          ],
+          "at": [
+            12,
+            0,
+            -62
+          ],
+          "color": [
+            0.2,
+            0.46,
+            0.42
+          ]
+        },
+        {
+          "name": "board",
+          "shape": "box",
+          "size": [
+            90.0,
+            65.0,
+            5.0
+          ],
+          "at": [
+            26,
+            0,
+            -76
+          ],
+          "color": [
+            0.1,
+            0.22,
+            0.16
+          ]
+        },
+        {
+          "name": "battery",
+          "shape": "box",
+          "size": [
+            37.5,
+            25.0,
+            20.0
+          ],
+          "at": [
+            74,
+            0,
+            -70
+          ],
+          "color": [
+            0.32,
+            0.3,
+            0.27
+          ]
+        },
+        {
+          "name": "element_front",
+          "shape": "disc",
+          "size": [
+            18.75,
+            -57.5
+          ],
+          "at": [
+            18,
+            0,
+            -46
+          ],
+          "color": [
+            0.36,
+            0.46,
+            0.62
+          ]
+        },
+        {
+          "name": "element_rear",
+          "shape": "disc",
+          "size": [
+            15.0,
+            -37.5
+          ],
+          "at": [
+            18,
+            0,
+            -30
+          ],
+          "color": [
+            0.3,
+            0.4,
+            0.56
+          ]
+        }
+      ],
+      "labels": [
+        {
+          "text": "Body shell",
+          "part": "Camera_01_body",
+          "at": [
+            1480,
+            230
+          ],
+          "from": 1.2
+        },
+        {
+          "text": "Sensor",
+          "part": "sensor",
+          "at": [
+            230,
+            300
+          ],
+          "from": 1.5
+        },
+        {
+          "text": "Board",
+          "part": "board",
+          "at": [
+            250,
+            640
+          ],
+          "from": 1.8
+        },
+        {
+          "text": "Lens elements",
+          "part": "element_front",
+          "at": [
+            250,
+            880
+          ],
+          "from": 2.1
+        },
+        {
+          "text": "Battery",
+          "part": "battery",
+          "at": [
+            1500,
+            800
+          ],
+          "from": 2.4
+        }
+      ],
+      "caption": "The four groups come from the file; the internals are procedural parts.",
+      "target": [
+        20,
+        0,
+        -40
+      ]
+    },
+    {
+      "kind": "scene3D",
+      "seconds": 3,
+      "heading": "Inside",
+      "obj": "camera01.obj",
+      "scale": 260,
+      "renderer": "depth",
+      "aa": 2,
+      "camera": [
+        [
+          0,
+          0.55,
+          0.16,
+          330
+        ],
+        [
+          3,
+          0.85,
+          0.24,
+          300
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          1
+        ]
+      ],
+      "shell": [
+        [
+          0,
+          1
+        ]
+      ],
+      "parts": [
+        {
+          "name": "Camera_01_body",
+          "color": [
+            0.66,
+            0.69,
+            0.75
+          ],
+          "alpha": 0.0,
+          "explode": [
+            0,
+            125,
+            0
+          ]
+        },
+        {
+          "name": "Camera_01_lens_body",
+          "color": [
+            0.3,
+            0.31,
+            0.35
+          ],
+          "explode": [
+            0,
+            0,
+            95
+          ]
+        },
+        {
+          "name": "Camera_01_lens",
+          "color": [
+            0.14,
+            0.15,
+            0.19
+          ],
+          "explode": [
+            0,
+            0,
+            165
+          ]
+        },
+        {
+          "name": "Camera_01_strap",
+          "color": [
+            0.55,
+            0.33,
+            0.18
+          ],
+          "alpha": 0.0
+        }
+      ],
+      "extras": [
+        {
+          "name": "sensor",
+          "shape": "box",
+          "size": [
+            57.5,
+            42.5,
+            5.0
+          ],
+          "at": [
+            12,
+            0,
+            -62
+          ],
+          "color": [
+            0.2,
+            0.46,
+            0.42
+          ]
+        },
+        {
+          "name": "board",
+          "shape": "box",
+          "size": [
+            90.0,
+            65.0,
+            5.0
+          ],
+          "at": [
+            26,
+            0,
+            -76
+          ],
+          "color": [
+            0.1,
+            0.22,
+            0.16
+          ]
+        },
+        {
+          "name": "battery",
+          "shape": "box",
+          "size": [
+            37.5,
+            25.0,
+            20.0
+          ],
+          "at": [
+            74,
+            0,
+            -70
+          ],
+          "color": [
+            0.32,
+            0.3,
+            0.27
+          ]
+        },
+        {
+          "name": "element_front",
+          "shape": "disc",
+          "size": [
+            18.75,
+            -57.5
+          ],
+          "at": [
+            18,
+            0,
+            -46
+          ],
+          "color": [
+            0.36,
+            0.46,
+            0.62
+          ]
+        },
+        {
+          "name": "element_rear",
+          "shape": "disc",
+          "size": [
+            15.0,
+            -37.5
+          ],
+          "at": [
+            18,
+            0,
+            -30
+          ],
+          "color": [
+            0.3,
+            0.4,
+            0.56
+          ]
+        }
+      ],
+      "target": [
+        28,
+        0,
+        -58
+      ],
+      "caption": "Internals are engine primitives placed in the shell: no CAD inside the file."
+    },
+    {
+      "kind": "scene3D",
+      "seconds": 2,
+      "heading": "Painter's algorithm",
+      "obj": "camera01.obj",
+      "scale": 260,
+      "renderer": "painter",
+      "camera": [
+        [
+          0,
+          1.15,
+          0.26,
+          700
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          1
+        ]
+      ],
+      "shell": [
+        [
+          0,
+          1
+        ]
+      ],
+      "parts": [
+        {
+          "name": "Camera_01_body",
+          "color": [
+            0.66,
+            0.69,
+            0.75
+          ],
+          "explode": [
+            0,
+            125,
+            0
+          ]
+        },
+        {
+          "name": "Camera_01_lens_body",
+          "color": [
+            0.3,
+            0.31,
+            0.35
+          ],
+          "explode": [
+            0,
+            0,
+            95
+          ]
+        },
+        {
+          "name": "Camera_01_lens",
+          "color": [
+            0.14,
+            0.15,
+            0.19
+          ],
+          "explode": [
+            0,
+            0,
+            165
+          ]
+        },
+        {
+          "name": "Camera_01_strap",
+          "color": [
+            0.55,
+            0.33,
+            0.18
+          ],
+          "explode": [
+            0,
+            175,
+            -95
+          ]
+        }
+      ],
+      "caption": "Flat shading, faces sorted by depth: seams and wrong overlaps."
+    },
+    {
+      "kind": "scene3D",
+      "seconds": 2,
+      "heading": "Z-buffer",
+      "obj": "camera01.obj",
+      "scale": 260,
+      "renderer": "depth",
+      "aa": 1,
+      "camera": [
+        [
+          0,
+          1.15,
+          0.26,
+          700
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          1
+        ]
+      ],
+      "shell": [
+        [
+          0,
+          1
+        ]
+      ],
+      "parts": [
+        {
+          "name": "Camera_01_body",
+          "color": [
+            0.66,
+            0.69,
+            0.75
+          ],
+          "explode": [
+            0,
+            125,
+            0
+          ]
+        },
+        {
+          "name": "Camera_01_lens_body",
+          "color": [
+            0.3,
+            0.31,
+            0.35
+          ],
+          "explode": [
+            0,
+            0,
+            95
+          ]
+        },
+        {
+          "name": "Camera_01_lens",
+          "color": [
+            0.14,
+            0.15,
+            0.19
+          ],
+          "explode": [
+            0,
+            0,
+            165
+          ]
+        },
+        {
+          "name": "Camera_01_strap",
+          "color": [
+            0.55,
+            0.33,
+            0.18
+          ],
+          "explode": [
+            0,
+            175,
+            -95
+          ]
+        }
+      ],
+      "caption": "Depth per pixel and smooth normals: solid, no seams."
+    },
+    {
+      "kind": "scene3D",
+      "seconds": 2,
+      "heading": "Z-buffer + 2x AA",
+      "obj": "camera01.obj",
+      "scale": 260,
+      "renderer": "depth",
+      "aa": 2,
+      "camera": [
+        [
+          0,
+          1.15,
+          0.26,
+          700
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          1
+        ]
+      ],
+      "shell": [
+        [
+          0,
+          1
+        ]
+      ],
+      "parts": [
+        {
+          "name": "Camera_01_body",
+          "color": [
+            0.66,
+            0.69,
+            0.75
+          ],
+          "explode": [
+            0,
+            125,
+            0
+          ]
+        },
+        {
+          "name": "Camera_01_lens_body",
+          "color": [
+            0.3,
+            0.31,
+            0.35
+          ],
+          "explode": [
+            0,
+            0,
+            95
+          ]
+        },
+        {
+          "name": "Camera_01_lens",
+          "color": [
+            0.14,
+            0.15,
+            0.19
+          ],
+          "explode": [
+            0,
+            0,
+            165
+          ]
+        },
+        {
+          "name": "Camera_01_strap",
+          "color": [
+            0.55,
+            0.33,
+            0.18
+          ],
+          "explode": [
+            0,
+            175,
+            -95
+          ]
+        }
+      ],
+      "caption": "Drawn at twice the size, filtered down: clean edges."
+    },
+    {
+      "kind": "outro",
+      "seconds": 2.5,
+      "text": "Real mesh, smooth light, real internals"
+    }
+  ]
+}

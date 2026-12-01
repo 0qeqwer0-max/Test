@@ -156,3 +156,25 @@ MK3DRenderer >> shade: part normal: n center: ctr [
 	shadeCache at: key put: col.
 	^ col
 ]
+
+{ #category : 'shading' }
+MK3DRenderer >> shadeWord: part normal: n center: ctr [
+	"the same light as shade:normal:center: but answers a packed ARGB word: the rasteriser needs one
+	value per vertex and cannot afford a Color and a cache key for every vertex of a 27k triangle mesh"
+	| base lam lam2 vd rim h spec k r g b |
+	base := part color.
+	lam := (n dot: light) max: 0.
+	lam2 := (n dot: fill) max: 0.
+	vd := (ctr - camera eye) normalized.
+	rim := 1.0 - ((n dot: vd) abs).
+	h := (light + vd) normalized.
+	spec := ((n dot: h) max: 0) raisedTo: shininess.
+	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
+	r := ((base red * k) + (spec * specular)) min: 1.0.
+	g := ((base green * k) + (spec * specular)) min: 1.0.
+	b := ((base blue * k) + (spec * specular * 1.1)) min: 1.0.
+	^ 4278190080
+		+ (((r * 255) rounded min: 255 max: 0) bitShift: 16)
+		+ (((g * 255) rounded min: 255 max: 0) bitShift: 8)
+		+ ((b * 255) rounded min: 255 max: 0)
+]

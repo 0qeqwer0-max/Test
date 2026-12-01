@@ -45,6 +45,9 @@ MKVec3 >> * a [ ^ MKVec3 x: x * a y: y * a z: z * a ]
 { #category : 'arithmetic' }
 MKVec3 >> negated [ ^ MKVec3 x: x negated y: y negated z: z negated ]
 
+{ #category : 'testing' }
+MKVec3 >> isZero [ ^ x = 0 and: [ y = 0 and: [ z = 0 ] ] ]
+
 { #category : 'arithmetic' }
 MKVec3 >> dot: a [ ^ (x * a x) + (y * a y) + (z * a z) ]
 

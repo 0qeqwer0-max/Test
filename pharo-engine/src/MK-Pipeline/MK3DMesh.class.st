@@ -7,7 +7,7 @@ assembled from, so no CAD file is needed; MKObjLoader reads a real OBJ file into
 Class {
 	#name : 'MK3DMesh',
 	#superclass : 'Object',
-	#instVars : [ 'vertices', 'faces' ],
+	#instVars : [ 'vertices', 'faces', 'normals' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -19,7 +19,7 @@ MK3DMesh class >> vertices: v faces: f [
 
 { #category : 'initialization' }
 MK3DMesh >> setVertices: v faces: f [
-	vertices := v. faces := f
+	vertices := v. faces := f. normals := nil
 ]
 
 { #category : 'accessing' }
@@ -134,4 +134,131 @@ MK3DMesh >> centeredScaledTo: size [
 	extent := (hi - lo).
 	k := size / ((extent x max: (extent y max: extent z)) max: 0.0001).
 	^ ((self translatedBy: c negated) scaledBy: k)
+]
+
+{ #category : 'geometry' }
+MK3DMesh >> normals [
+	"area weighted vertex normals: every face adds its un-normalised normal to its vertices, then each
+	vertex is normalised. Cached: a mesh does not change once it is built."
+	| nx ny nz out |
+	normals ifNotNil: [ ^ normals ].
+	nx := Float64Array new: vertices size.
+	ny := Float64Array new: vertices size.
+	nz := Float64Array new: vertices size.
+	faces do: [:f | | a b c u v n |
+		a := vertices at: (f at: 1). b := vertices at: (f at: 2). c := vertices at: (f at: 3).
+		u := b - a. v := c - a.
+		n := u cross: v.
+		f do: [:i |
+			nx at: i put: (nx at: i) + (n x).
+			ny at: i put: (ny at: i) + (n y).
+			nz at: i put: (nz at: i) + (n z) ] ].
+	out := Array new: vertices size.
+	1 to: out size do: [:i | | l |
+		l := (((nx at: i) squared) + ((ny at: i) squared) + ((nz at: i) squared)) sqrt.
+		l := l max: 1.0e-9.
+		out at: i put: (MKVec3 x: (nx at: i) / l y: (ny at: i) / l z: (nz at: i) / l) ].
+	normals := out.
+	^ normals
+]
+
+{ #category : 'building' }
+MK3DMesh class >> lathe: profile sides: n [
+	"revolve a profile of {radius. z} pairs around the z axis. A radius of 0 at either end closes the
+	solid with a pole, so a lens cap, a screw head or a whole lens barrel is one call."
+	| verts faces idx |
+	verts := OrderedCollection new.
+	faces := OrderedCollection new.
+	idx := Array new: profile size.
+	1 to: profile size do: [:i | | p r z |
+		p := profile at: i. r := (p at: 1) asFloat. z := (p at: 2) asFloat.
+		r <= 1.0e-9
+			ifTrue: [ verts add: (MKVec3 x: 0 y: 0 z: z). idx at: i put: { verts size } ]
+			ifFalse: [ | row |
+				row := Array new: n.
+				1 to: n do: [:j | | a |
+					a := (j - 1) / n * 2 * Float pi.
+					verts add: (MKVec3 x: (a cos * r) y: (a sin * r) z: z).
+					row at: j put: verts size ].
+				idx at: i put: row ] ].
+	1 to: profile size - 1 do: [:i | | lo hi |
+		lo := idx at: i. hi := idx at: i + 1.
+		lo size = 1
+			ifTrue: [ 1 to: n do: [:j | | j2 | j2 := (j \\ n) + 1. faces add: { lo first. (hi at: j2). (hi at: j) } ] ]
+			ifFalse: [ hi size = 1
+				ifTrue: [ 1 to: n do: [:j | | j2 | j2 := (j \\ n) + 1. faces add: { (lo at: j). (lo at: j2). hi first } ] ]
+				ifFalse: [ 1 to: n do: [:j | | j2 | j2 := (j \\ n) + 1.
+					faces add: { (lo at: j). (lo at: j2). (hi at: j2). (hi at: j) } ] ] ] ].
+	^ self vertices: verts asArray faces: faces asArray
+]
+
+{ #category : 'building' }
+MK3DMesh class >> knurledRingR: r height: h teeth: n depth: d [
+	"a grip ring: the radius alternates between r and r + d around the circumference, which reads as
+	knurling once it is lit"
+	| verts faces m hb ht c0 c1 |
+	m := n * 2.
+	hb := h negated / 2.0. ht := h / 2.0.
+	verts := OrderedCollection new.
+	faces := OrderedCollection new.
+	{ hb. ht } do: [:z | 1 to: m do: [:j | | a rr |
+		a := (j - 1) / m * 2 * Float pi.
+		rr := j odd ifTrue: [ r + d ] ifFalse: [ r ].
+		verts add: (MKVec3 x: (a cos * rr) y: (a sin * rr) z: z) ] ].
+	1 to: m do: [:j | | j2 | j2 := (j \\ m) + 1.
+		faces add: { j2. j. m + j. m + j2 } ].
+	verts add: (MKVec3 x: 0 y: 0 z: hb). c0 := verts size.
+	verts add: (MKVec3 x: 0 y: 0 z: ht). c1 := verts size.
+	1 to: m do: [:j | | j2 | j2 := (j \\ m) + 1.
+		faces add: { c0. j. j2 }.
+		faces add: { c1. m + j2. m + j } ].
+	^ self vertices: verts asArray faces: faces asArray
+]
+
+{ #category : 'building' }
+MK3DMesh class >> roundedBoxW: w h: h d: d radius: r segments: k [
+	"a box with rounded vertical edges and flat ends: a rounded rectangle extruded along z. The cap
+	rings are separate vertices from the side rings, so the caps stay flat instead of picking up the
+	side normals and shading like a pillow."
+	| verts faces outline hw hh rr cx cy n zt zb |
+	hw := w / 2.0. hh := h / 2.0. rr := (r min: (hw min: hh)) max: 0.0.
+	zt := d / 2.0. zb := d / -2.0.
+	outline := OrderedCollection new.
+	{ { hw - rr. hh - rr. 0. }. { (hw - rr) negated. hh - rr. 1. }.
+	  { (hw - rr) negated. (hh - rr) negated. 2. }. { hw - rr. (hh - rr) negated. 3. } } do: [:q |
+		cx := q at: 1. cy := q at: 2.
+		0 to: k do: [:i | | a |
+			a := ((q at: 3) * 0.5 * Float pi) + (i / k * 0.5 * Float pi).
+			outline add: ((cx + (a cos * rr)) @ (cy + (a sin * rr))) ] ].
+	n := outline size.
+	verts := OrderedCollection new.
+	faces := OrderedCollection new.
+	outline do: [:pt | verts add: (MKVec3 x: (pt x) y: (pt y) z: zt) ].
+	outline do: [:pt | verts add: (MKVec3 x: (pt x) y: (pt y) z: zb) ].
+	outline do: [:pt | verts add: (MKVec3 x: (pt x) y: (pt y) z: zt) ].
+	outline do: [:pt | verts add: (MKVec3 x: (pt x) y: (pt y) z: zb) ].
+	1 to: n do: [:j | | j2 | j2 := (j \\ n) + 1.
+		faces add: { j2. j. n + j. n + j2 } ].
+	verts add: (MKVec3 x: 0 y: 0 z: zt).
+	verts add: (MKVec3 x: 0 y: 0 z: zb).
+	1 to: n do: [:j | | j2 | j2 := (j \\ n) + 1.
+		faces add: { (4 * n) + 1. (2 * n) + j. (2 * n) + j2 }.
+		faces add: { (4 * n) + 2. (3 * n) + j2. (3 * n) + j } ].
+	^ self vertices: verts asArray faces: faces asArray
+]
+
+{ #category : 'building' }
+MK3DMesh class >> sphereCapR: r height: sag sides: n [
+	"a spherical cap of radius r and height sag, sitting on the z = 0 plane and bulging towards +z:
+	the front element of a lens. Built as a lathe so it shares the vertex normals of everything else."
+	| R profile k |
+	R := ((r * r) + (sag * sag)) / (2.0 * sag).
+	profile := OrderedCollection new.
+	k := 10.
+	0 to: k do: [:i | | t rr z |
+		t := i / k.
+		rr := r * (1.0 - t).
+		z := ((R * R) - (rr * rr)) sqrt - (R - sag).
+		profile add: { rr. z } ].
+	^ self lathe: profile asArray sides: n
 ]

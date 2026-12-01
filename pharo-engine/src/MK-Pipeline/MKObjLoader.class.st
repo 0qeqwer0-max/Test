@@ -40,3 +40,43 @@ MKObjLoader class >> fromString: aString [
 MKObjLoader class >> fromString: aString scale: s [
 	^ (self fromString: aString) scaledBy: s
 ]
+
+{ #category : 'reading' }
+MKObjLoader class >> groupsFromFile: aPath [
+	^ self groupsFromString: aPath asFileReference contents
+]
+
+{ #category : 'reading' }
+MKObjLoader class >> groupsFromString: aString [
+	"one mesh per usemtl / o / g name, each with its own vertex array so a part can be moved alone"
+	| verts groups current |
+	verts := OrderedCollection new.
+	groups := OrderedDictionary new.
+	current := 'default'.
+	groups at: current put: OrderedCollection new.
+	aString lines do: [:line | | t |
+		t := line trimBoth.
+		t isEmpty ifFalse: [
+			(t beginsWith: 'v ') ifTrue: [ | p |
+				p := t substrings.
+				p size >= 4 ifTrue: [ verts add: (MKVec3 x: (p at: 2) asNumber y: (p at: 3) asNumber z: (p at: 4) asNumber) ] ].
+			((t beginsWith: 'usemtl ') or: [ (t beginsWith: 'o ') or: [ t beginsWith: 'g ' ] ]) ifTrue: [ | name |
+				name := (t copyFrom: (t indexOf: Character space) + 1 to: t size) trimBoth.
+				name isEmpty ifFalse: [
+					current := name.
+					groups at: current ifAbsent: [ groups at: current put: OrderedCollection new ] ] ].
+			(t beginsWith: 'f ') ifTrue: [ | idx |
+				idx := (t substrings allButFirst collect: [:tok | (tok findTokens: '/') first asInteger ]) asArray.
+				idx size >= 3 ifTrue: [ (groups at: current) add: idx ] ] ] ].
+	verts isEmpty ifTrue: [ self error: 'OBJ has no v lines' ].
+	^ (groups associations select: [:a | a value notEmpty ]) collect: [:a | | map v f |
+		map := Dictionary new.
+		v := OrderedCollection new.
+		f := OrderedCollection new.
+		a value do: [:idx |
+			f add: (idx collect: [:i | | k |
+				k := i > 0 ifTrue: [ i ] ifFalse: [ verts size + i + 1 ].
+				map at: k ifAbsent: [ v add: (verts at: k). map at: k put: v size ].
+				map at: k ]) ].
+		a key -> (MK3DMesh vertices: v asArray faces: f asArray) ]
+]

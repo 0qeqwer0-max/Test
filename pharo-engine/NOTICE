@@ -56,3 +56,11 @@ Round 8b (MK-Pipeline): the SQL importer (MKSqlSchemaImporter) is an original te
 Round 8c/8d (MK-Pipeline): generic scene templates and the validator are original Smalltalk. The C++ student source was supplied by the user and is preserved verbatim. Compiler diagnostics are real output of the locally installed g++ 11.4.0, not invented compiler messages. The wrapper, syntax-only probes, excerpts, review captions and proposed fixes are original work. No third-party compiler source was read, copied or bundled; no packages were installed.
 
 Round 8d speed addendum: frame memoization, isolated render workers, the Python standard-library cache coordinator and the mutable-default Python example are original work. ffmpeg/ffprobe and Python are existing external programs, not bundled; no third-party source or unknown code was fetched or executed, and nothing was installed.
+
+Poly Haven - Camera_01 (3D model)
+Source: https://polyhaven.com/a/Camera_01
+Authors: Rajil Jose Macatangay
+Published: 2020-03-30
+Licence: CC0 1.0 Universal (public domain dedication), https://polyhaven.com/license
+Files: Camera_01_2k.gltf, Camera_01.bin (glTF 2.0, 2K set). Converted to examples/camera/camera01.obj
+by scripts/gltf2obj.py. CC0 requires no attribution; this credit is kept as courtesy.

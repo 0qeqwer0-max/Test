@@ -12,7 +12,7 @@ fov, target ([x, y, z]), bgTop, bgBottom, shadow (true/false), plus the common h
 Class {
 	#name : 'MK3DSceneTemplate',
 	#superclass : 'MKSceneTemplate',
-	#instVars : [ 'model3D', 'renderer' ],
+	#instVars : [ 'model3D', 'renderer', 'rasterizer' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -29,12 +29,77 @@ MK3DSceneTemplate >> autoSeconds [
 
 { #category : 'accessing' }
 MK3DSceneTemplate >> model3D [
-	^ model3D ifNil: [ model3D := MK3DModel named: (scene at: 'model' ifAbsent: [ 'camera' ]) ]
+	^ model3D ifNil: [ model3D := self buildModel ]
+]
+
+{ #category : 'accessing' }
+MK3DSceneTemplate >> buildModel [
+	"a procedural model by name, or a real mesh from an OBJ file (one part per material group)"
+	| m |
+	m := (scene includesKey: 'obj')
+		ifTrue: [ MK3DModel fromObj: (spec resolvePath: (scene at: 'obj')) scale: (scene at: 'scale' ifAbsent: [ 260 ]) ]
+		ifFalse: [ (scene includesKey: 'kit')
+			ifTrue: [ MK3DKit build: (scene at: 'kit') ]
+			ifFalse: [ MK3DModel named: (scene at: 'model' ifAbsent: [ 'camera' ]) ] ].
+	self applyPartOverrides: m.
+	self buildExtras: m.
+	^ m
+]
+
+{ #category : 'accessing' }
+MK3DSceneTemplate >> buildExtras: aModel [
+	"parts the imported mesh does not have - internals built from the engine's own primitives - so a
+	teardown can show something inside the shell. They are procedural and the docs say so."
+	(scene at: 'extras' ifAbsent: [ #() ]) do: [:d | | shape sz m p |
+		shape := d at: 'shape' ifAbsent: [ 'box' ].
+		sz := d at: 'size' ifAbsent: [ { 10. 10. 10 } ].
+		m := shape = 'cylinder'
+			ifTrue: [ MK3DMesh cylinderR: (sz at: 1) from: (sz at: 2) to: (sz at: 3) sides: (d at: 'sides' ifAbsent: [ 28 ]) ]
+			ifFalse: [ shape = 'disc'
+				ifTrue: [ MK3DMesh discR: (sz at: 1) at: (sz at: 2) sides: (d at: 'sides' ifAbsent: [ 28 ]) ]
+				ifFalse: [ MK3DMesh boxW: (sz at: 1) h: (sz at: 2) d: (sz at: 3) ] ].
+		p := MK3DPart
+			name: (d at: 'name')
+			mesh: m
+			at: (MKVec3 x: ((d at: 'at' ifAbsent: [ { 0. 0. 0 } ]) at: 1) y: ((d at: 'at' ifAbsent: [ { 0. 0. 0 } ]) at: 2) z: ((d at: 'at' ifAbsent: [ { 0. 0. 0 } ]) at: 3))
+			color: (self rgb: (d at: 'color' ifAbsent: [ { 0.5. 0.5. 0.5 } ])).
+		d at: 'explode' ifPresent: [:v | p explode: (MKVec3 x: (v at: 1) y: (v at: 2) z: (v at: 3)) ].
+		d at: 'alpha' ifPresent: [:a | p alpha: a ].
+		d at: 'rotation' ifPresent: [:v | p rotation: (MKVec3 x: (v at: 1) y: (v at: 2) z: (v at: 3)) ].
+		aModel add: p name mesh: m at: p position color: p color explode: p explodeDir ]
+]
+
+{ #category : 'accessing' }
+MK3DSceneTemplate >> applyPartOverrides: aModel [
+	"per part colour, explode direction, alpha and rotation from the spec: {name, color, explode, alpha, rotation}"
+	(scene at: 'parts' ifAbsent: [ #() ]) do: [:d | | p |
+		p := aModel partNamed: (d at: 'name').
+		d at: 'explode' ifPresent: [:v | p explode: (MKVec3 x: (v at: 1) y: (v at: 2) z: (v at: 3)) ].
+		d at: 'color' ifPresent: [:v | p color: (self rgb: v) ].
+		d at: 'alpha' ifPresent: [:a | p alpha: a ].
+		d at: 'rotation' ifPresent: [:v | p rotation: (MKVec3 x: (v at: 1) y: (v at: 2) z: (v at: 3)) ] ]
 ]
 
 { #category : 'accessing' }
 MK3DSceneTemplate >> renderer [
 	^ renderer ifNil: [ renderer := MK3DRenderer camera: self defaultCamera width: 1920 height: 1080 ]
+]
+
+{ #category : 'accessing' }
+MK3DSceneTemplate >> rasterizer [
+	^ rasterizer ifNil: [ rasterizer := MK3DRasterizer renderer: self renderer width: 1920 height: 1080 samples: (scene at: 'aa' ifAbsent: [ 1 ]) ]
+]
+
+{ #category : 'accessing' }
+MK3DSceneTemplate >> usesDepthBuffer [
+	^ (scene at: 'renderer' ifAbsent: [ 'painter' ]) = 'depth'
+]
+
+{ #category : 'drawing' }
+MK3DSceneTemplate >> render3D: parts explode: exp on: c [
+	^ self usesDepthBuffer
+		ifTrue: [ self rasterizer render: parts explode: exp on: c ]
+		ifFalse: [ self renderer render: parts explode: exp on: c ]
 ]
 
 { #category : 'accessing' }
@@ -63,7 +128,7 @@ MK3DSceneTemplate >> paint: c nc: nc t: t tl: tl [
 	shellAlpha := self valueAt: t keys: (scene at: 'shell' ifAbsent: [ { { 0. 1 } } ]) column: 2.
 	parts := self model3D parts.
 	parts do: [:p | ((scene at: 'shellParts' ifAbsent: [ { 'shell' } ]) includes: p name) ifTrue: [ p alpha: shellAlpha ] ].
-	self renderer render: parts explode: exp on: c.
+	self render3D: parts explode: exp on: c.
 	self drawLabels: c nc: nc t: t cam: cam explode: exp.
 	tl paintLayer: c at: t ctx: { 0. 0. 1. 0. 1. 1. 0 }
 ]

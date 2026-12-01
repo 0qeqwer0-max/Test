@@ -1,5 +1,28 @@
 # Changelog
 
+## Round 14: own parametric camera
+- `MK3DMesh`: `lathe:sides:`, `knurledRingR:height:teeth:depth:`, `roundedBoxW:h:d:radius:segments:`, `sphereCapR:height:sides:`. New `MK3DKit` (`camera35`, 17 parts). `scene3D` key `kit`.
+- Fix: `MK3DRasterizer` stored z instead of 1/z in the depth buffer (wrong occlusion in rounds 12/13).
+- Video `examples/camera/camera_param_spec.json`: 18 s. Docs: `docs/ROUND14_PARTS.md`.
+
+## Round 13: smooth shading, faster fill, procedural internals
+MK-Pipeline, one example, docs. No other package touched.
+- Gouraud shading: `MK3DMesh>>normals` (area weighted vertex normals, cached), `MK3DRenderer>>shadeWord:normal:center:` (packed ARGB, no Color per vertex), `MK3DRasterizer` lights per vertex and interpolates across the triangle. Painter path left flat.
+- Faster fill: the scanline loop steps the edge functions, depth and colour channels by a constant per pixel instead of recomputing them. 1920x1080, one CPU, same pose, 13,234 faces: z-buffer 490 -> 338 ms, z-buffer aa 2 1,059 -> 626 ms, painter 139 ms.
+- `scene3D` key `extras`: parts built from the engine's own primitives (box, cylinder, disc) added to an imported model, so a teardown can show a sensor, board, battery and lens elements inside a shell that has no interior. Procedural, and labelled as such.
+- Fixed the round 12 callout bug: the rasteriser now re-prepares the camera at the logical size after the blit, so labels land correctly with `aa` > 1.
+- Video `examples/camera/camera_real_spec.json`: 8 scenes, 440 frames, 22.0 s at 20 fps, 450,362 B, 139.0 s wall.
+- Docs: `docs/ROUND13_SMOOTH.md` (what changed, before/after numbers, and what is still weak: no textures, shell-only mesh, no transparency in the depth path).
+
+## Round 12: real mesh, z-buffer and anti-aliasing
+MK-Pipeline, one example, docs and the asset converter changed. No other package touched.
+- Real asset: Poly Haven `Camera_01` (CC0 1.0, author Rajil Jose Macatangay), glTF 2K downloaded and converted by `scripts/gltf2obj.py` (stdlib only) to `examples/camera/camera01.obj`: 21,347 vertices, 26,987 triangles, four material groups. No decimation needed; 13,238 faces survive back-face culling per frame.
+- `MKObjLoader class>>groupsFromString:` / `groupsFromFile:` (one mesh per `usemtl`/`o`/`g`), `MK3DModel class>>boundsOf:` / `fromObj:scale:` / `paletteFor:`, `MK3DModel>>name:`.
+- New `MK3DRasterizer`: per-pixel z-buffer (1/z), ARGB `WordArray` + 64-bit depth buffer, scanline barycentric fill, `samples: n` supersampling filtered with `Form>>scaledToSize:`, blitted as one Athens paint. `MK3DSceneTemplate` gained `renderer` (`painter`/`depth`), `aa`, per-part `parts` overrides and `obj`/`scale`; `MKSpecValidator` knows the new keys.
+- Measured, one CPU, 1920x1080, same pose, 13,238 painted faces: painter 459-494 ms/frame; z-buffer 490 ms; z-buffer with `aa: 2` 1,059 ms. Video `examples/camera/camera_real_spec.json`: 420 frames, 21.0 s at 20 fps.
+- Honest limits: the depth path drops transparent parts instead of blending them (one depth buffer cannot order them), so the shell fade only works in the painter path; no clipping and no textures in either.
+- Docs: `docs/ROUND12_REALMESH.md` (source, licence, conversion, measurements, what looks better and what it costs).
+
 ## Round 11: software 3D (scene kind scene3D)
 Nine classes added to MK-Pipeline, plus a spec kind, an example, tests and docs. No other package touched.
 - Software renderer in Smalltalk: `MKVec3`, `MK3DMesh` (box, cylinder, ring, disc), `MK3DPart`, `MK3DCamera` (orbit + perspective), `MK3DFace`, `MK3DRenderer` (back-face culling, ambient + Lambert + fill + rim + small specular, painter's algorithm far to near, per-part alpha), `MK3DModel` (procedural camera, 26 parts / 1288 faces / 1050 vertices), `MK3DSceneTemplate` (spec kind `scene3D`) and `MKObjLoader` (Wavefront OBJ, n-gons and negative indices).
