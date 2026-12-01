@@ -1,5 +1,13 @@
 # Changelog
 
+## Round 9: cold-render speed
+Only MK-Pipeline, MK-Tests, scripts and docs changed. No engine package touched, so the 55-section regression was not rerun (8b run still describes the engine).
+- Persistent worker (kept): `MKSpecRenderJob >> serveQueue:` plus `scripts/spec_serve.st`; `spec_render.py` starts one Pharo image per run and feeds it scene jobs through a file queue (job-N.json -> job-N.done), falling back to isolated images. Measured cold full C++ render: 123.88 s vs 152.83 s (8d, isolated images); output vs 8d video PSNR avg 60.7 dB over 2771 frames (1281 frames identical, none below 45 dB; not byte-identical because the encoder preset changed to veryfast for final, same as 8d, and encoder is not bit-deterministic across runs of different framing).
+- Cache key (kept): now includes ENGINE version tag, ffmpeg version, fontconfig family hash and encoder preset. Atomic cache lock (flock): a second concurrent render is refused. Default jobs = nproc (1 here, so no speed gain measured; earlier 2-worker probe was slower on 1 CPU).
+- Validator estimate (kept, mixed result): per-scene-kind ms/frame rates from the 8d cold profiles, scaled to the measured 187 s classic render. C++ spec: 187 s (exact by construction, old fixed rate said 144 s). T-SQL spec: 289 s; its real classic render time was not re-measured this round, so treat as unverified. `flow` kind is unmeasured (uses 50 ms/frame).
+- Header-bbox visual test (kept): heading pixel bounding box is identical at 5 camera positions of a codeTour. 115 SUnit + 6 Python tests pass.
+- Not done: static background-layer caching in animated scenes (not attempted, no pixel-verified implementation); pipe-buffer tuning (not measured; encoder pipe was 24.9 s of the 8d total, on a 1 CPU box a larger buffer is not expected to help).
+
 ## Round 8d speed addendum
 - `scripts/spec_render.py`: direct still/contact-sheet preview, 640x360/6fps preview, single-scene selection, full render, per-scene SHA-256 cache and stream-copy concat. Isolated worker images and optional `--jobs` concurrency. Generic independent scenes only; stateful ER cached rendering explicitly refused.
 - MKSpecRenderJob profiles build/draw/copy/pipe/encoder-tail costs. MKSpecFrameMemo reuses exact static pixel buffers only for known clamped animations without updaters/trackers. All requested frames still go to the encoder. No shared renderer/animation class changed.

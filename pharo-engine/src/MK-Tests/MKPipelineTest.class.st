@@ -493,3 +493,33 @@ MKPipelineTest >> testFrameMemoDoesNotReuseUpdaterFrames [
  self deny: (memo unchangedAt: 1).
  self deny: (memo unchangedAt: 2)
 ]
+
+{ #category : 'tests generic' }
+MKPipelineTest >> testHeadingStaysFixedAcrossCameraMoves [
+	"visual regression: the heading pixel bbox is identical at five times across a codeTour whose camera pans between steps"
+	| spec sc job bboxOf b0 |
+	spec := MKVideoSpec forScenes: { Dictionary new at: 'kind' put: 'codeTour'; at: 'heading' put: 'Fixed heading'; at: 'code' put: ((1 to: 24) collect: [:n | 'line ', n printString, ' value = ', n printString]); at: 'steps' put: { Dictionary new at: 'lines' put: #(3); at: 'hold' put: 1; yourself. Dictionary new at: 'lines' put: #(18); at: 'hold' put: 1; yourself. Dictionary new at: 'lines' put: #(8); at: 'hold' put: 1; yourself }; yourself }.
+	sc := (spec templateFor: spec scenes first) build.
+	job := MKSpecRenderJob new.
+	bboxOf := [:u | | nc ba top left right bottom |
+		nc := MKNCanvas width: 480 height: 270.
+		job draw: sc on: nc fraction: u width: 480 height: 270.
+		ba := ByteArray new: 480*270*4. LibC uniqueInstance memCopy: nc surface getDataPtr to: ba size: ba size.
+		top := 68. bottom := -1. left := 481. right := -1.
+		0 to: 67 do: [:y | 0 to: 479 do: [:x | | o b g r |
+			o := (y*480+x)*4. b := ba at: o+1. g := ba at: o+2. r := ba at: o+3.
+			(r > 200 and: [ (g between: 150 and: 230) and: [ b < 120 ] ]) ifTrue: [ top := top min: y. bottom := bottom max: y. left := left min: x. right := right max: x ] ] ].
+		{ top. left. bottom. right } ].
+	b0 := bboxOf value: 0.55.
+	self assert: b0 first < 68.
+	#(0.15 0.35 0.75 0.95) do: [:u | self assert: (bboxOf value: u) equals: b0 ]
+]
+
+{ #category : 'tests validator' }
+MKPipelineTest >> testValidatorEstimateUsesSceneKinds [
+	| v |
+	v := self validateScenes: { Dictionary new at: 'kind' put: 'terminal'; at: 'code' put: #('ok'); at: 'seconds' put: 10; yourself }.
+	self assert: v estimatedRenderSeconds equals: (5 + (200 * 44.4 / 1000)) rounded.
+	v := self validateScenes: { Dictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'seconds' put: 10; at: 'steps' put: #(); yourself }.
+	self assert: v estimatedRenderSeconds > (5 + (200 * 44.4 / 1000)) rounded
+]

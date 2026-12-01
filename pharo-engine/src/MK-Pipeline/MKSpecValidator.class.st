@@ -12,7 +12,8 @@ Class {
 		'fps',
 		'seconds',
 		'frames',
-		'hasModel'
+		'hasModel',
+		'sceneFrames'
 	],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
@@ -25,7 +26,7 @@ MKSpecValidator class >> validateFile: aPath [
 
 { #category : 'initialization' }
 MKSpecValidator >> initialize [
-	super initialize. issues := OrderedCollection new. seconds := 0. frames := 0. width := 1920. height := 1080. fps := 20
+	super initialize. issues := OrderedCollection new. seconds := 0. frames := 0. width := 1920. height := 1080. fps := 20. sceneFrames := OrderedCollection new
 ]
 
 { #category : 'accessing' }
@@ -54,9 +55,16 @@ MKSpecValidator >> totalSeconds [
 ]
 
 { #category : 'accessing' }
+MKSpecValidator >> renderRates [
+	"milliseconds per frame by scene kind: draw+copy+pipe+encode-tail per frame measured on this machine from the C++ review's isolated cold scene profiles, scaled uniformly so the estimate matches the measured classic full render (187 s for 2771 frames), plus one 5 s image start-up. The cached/persistent pipeline renders the same spec in ~124-153 s. Unmeasured kinds use 50. Calibrated estimate, not a promise."
+	^ Dictionary newFrom: { 'codeTour' -> 74.7. 'diff' -> 60.8. 'outro' -> 70.1. 'table' -> 36.3. 'terminal' -> 44.4. 'title' -> 47.6 }
+]
+
+{ #category : 'accessing' }
 MKSpecValidator >> estimatedRenderSeconds [
-	"frames x 0.05 s, measured on this machine (213 s video, 4262 frames, about 3.5 min), plus 5 s start-up. An estimate, not a promise."
-	^ (frames * 0.05 + 5) rounded
+	| rates |
+	rates := self renderRates.
+	^ (sceneFrames inject: 5 into: [:sum :kf | sum + ((kf value * (rates at: kf key ifAbsent: [ 50.0 ])) / 1000) ]) rounded
 ]
 
 { #category : 'schema' }
@@ -161,6 +169,7 @@ MKSpecValidator >> addDuration: sc index: i [
 	t isNil ifTrue: [ ^ self ].
 	s := [ t plannedSeconds ] on: Error do: [:e | (sc at: 'seconds' ifAbsent: [ 5 ]) ].
 	seconds := seconds + s.
+	sceneFrames add: (sc at: 'kind') -> ((s * fps) rounded).
 	(sc at: 'seconds' ifAbsent: [ nil ]) ifNotNil: [:given | | auto |
 		(given isNumber and: [ (sc at: 'kind') = 'codeTour' ]) ifTrue: [
 			auto := [ t tourPlannedSeconds ] on: Error do: [:e | nil ].

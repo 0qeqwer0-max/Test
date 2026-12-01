@@ -2,7 +2,7 @@
 
 A Pharo 12 video engine and toolkit for technical and educational explainer videos. Scenes are built from mobjects (shapes, text, code, diagrams), animated on a timeline with Manim-style rate functions, and rendered to mp4 through Cairo, Pango and an ffmpeg-side native library. No mouth or face animation, by design.
 
-Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 95 SUnit tests pass.
+Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 115 SUnit tests pass.
 
 > Everything in the Usage section below was run in this repo unless it says **untested**.
 

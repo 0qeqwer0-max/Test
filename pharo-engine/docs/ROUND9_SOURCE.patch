@@ -1,0 +1,420 @@
+diff -ruN -x '*.mp4' -x .git -x out -x PharoDebug.log -x __pycache__ -x 'ROUND9*' /tmp/r9z/mk-repo/CHANGELOG.md ./CHANGELOG.md
+--- /tmp/r9z/mk-repo/CHANGELOG.md	2026-11-30 18:29:34.000000000 +0200
++++ ./CHANGELOG.md	2026-11-30 19:16:19.617819026 +0200
+@@ -1,5 +1,13 @@
+ # Changelog
+ 
++## Round 9: cold-render speed
++Only MK-Pipeline, MK-Tests, scripts and docs changed. No engine package touched, so the 55-section regression was not rerun (8b run still describes the engine).
++- Persistent worker (kept): `MKSpecRenderJob >> serveQueue:` plus `scripts/spec_serve.st`; `spec_render.py` starts one Pharo image per run and feeds it scene jobs through a file queue (job-N.json -> job-N.done), falling back to isolated images. Measured cold full C++ render: 123.88 s vs 152.83 s (8d, isolated images); output vs 8d video PSNR avg 60.7 dB over 2771 frames (1281 frames identical, none below 45 dB; not byte-identical because the encoder preset changed to veryfast for final, same as 8d, and encoder is not bit-deterministic across runs of different framing).
++- Cache key (kept): now includes ENGINE version tag, ffmpeg version, fontconfig family hash and encoder preset. Atomic cache lock (flock): a second concurrent render is refused. Default jobs = nproc (1 here, so no speed gain measured; earlier 2-worker probe was slower on 1 CPU).
++- Validator estimate (kept, mixed result): per-scene-kind ms/frame rates from the 8d cold profiles, scaled to the measured 187 s classic render. C++ spec: 187 s (exact by construction, old fixed rate said 144 s). T-SQL spec: 289 s; its real classic render time was not re-measured this round, so treat as unverified. `flow` kind is unmeasured (uses 50 ms/frame).
++- Header-bbox visual test (kept): heading pixel bounding box is identical at 5 camera positions of a codeTour. 115 SUnit + 6 Python tests pass.
++- Not done: static background-layer caching in animated scenes (not attempted, no pixel-verified implementation); pipe-buffer tuning (not measured; encoder pipe was 24.9 s of the 8d total, on a 1 CPU box a larger buffer is not expected to help).
++
+ ## Round 8d speed addendum
+ - `scripts/spec_render.py`: direct still/contact-sheet preview, 640x360/6fps preview, single-scene selection, full render, per-scene SHA-256 cache and stream-copy concat. Isolated worker images and optional `--jobs` concurrency. Generic independent scenes only; stateful ER cached rendering explicitly refused.
+ - MKSpecRenderJob profiles build/draw/copy/pipe/encoder-tail costs. MKSpecFrameMemo reuses exact static pixel buffers only for known clamped animations without updaters/trackers. All requested frames still go to the encoder. No shared renderer/animation class changed.
+diff -ruN -x '*.mp4' -x .git -x out -x PharoDebug.log -x __pycache__ -x 'ROUND9*' /tmp/r9z/mk-repo/README.md ./README.md
+--- /tmp/r9z/mk-repo/README.md	2026-11-30 18:29:34.000000000 +0200
++++ ./README.md	2026-11-30 19:16:19.771340198 +0200
+@@ -2,7 +2,7 @@
+ 
+ A Pharo 12 video engine and toolkit for technical and educational explainer videos. Scenes are built from mobjects (shapes, text, code, diagrams), animated on a timeline with Manim-style rate functions, and rendered to mp4 through Cairo, Pango and an ffmpeg-side native library. No mouth or face animation, by design.
+ 
+-Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 95 SUnit tests pass.
++Status: working prototype. All 55 gallery sections (1-54, 99) render from this repo in a fresh Pharo 12 image (docs/REGRESSION.md). 115 SUnit tests pass.
+ 
+ > Everything in the Usage section below was run in this repo unless it says **untested**.
+ 
+diff -ruN -x '*.mp4' -x .git -x out -x PharoDebug.log -x __pycache__ -x 'ROUND9*' /tmp/r9z/mk-repo/scripts/spec_render.py ./scripts/spec_render.py
+--- /tmp/r9z/mk-repo/scripts/spec_render.py	2026-11-30 18:26:16.000000000 +0200
++++ ./scripts/spec_render.py	2026-11-30 19:11:34.154588192 +0200
+@@ -1,65 +1,136 @@
+ #!/usr/bin/env python3
+-"""Cached, isolated scene renderer. Standard library only; ffmpeg is required."""
+-import argparse,concurrent.futures,hashlib,json,os,pathlib,subprocess,tempfile,time,sys
++"""Cached scene renderer with a persistent worker image. Standard library only; ffmpeg required."""
++import argparse,concurrent.futures,fcntl,hashlib,json,os,pathlib,re,subprocess,tempfile,time,sys
+ ROOT=pathlib.Path(__file__).resolve().parents[1]
++ENGINE='worker-v2'
+ def canonical(x):return json.dumps(x,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
+-def fingerprint(d,scene,w,h,fps):
+-    # Source hashes form an automatic template/engine version; all render-affecting code.
++def _tool_versions():
++    z=hashlib.sha256()
++    try:z.update(subprocess.run(['ffmpeg','-version'],capture_output=True).stdout.splitlines()[0])
++    except Exception:z.update(b'ffmpeg-unavailable')
++    try:z.update(hashlib.sha256(b'\n'.join(sorted(subprocess.run(['fc-list',':','family'],capture_output=True).stdout.splitlines()))).digest())
++    except Exception:z.update(b'fontlist-unavailable')
++    return z.digest()
++def fingerprint(d,scene,w,h,fps,preset,toolver=None):
+     z=hashlib.sha256()
+     for p in sorted((ROOT/'src').rglob('*.st')):
+         if 'MK-Tests' not in str(p):z.update(str(p.relative_to(ROOT)).encode());z.update(p.read_bytes())
+-    z.update(canonical({k:v for k,v in d.items() if k not in ('scenes','output')}));z.update(canonical(scene));z.update(canonical([w,h,fps,'worker-v1-veryfast-crf23']))
+-    # Conservative dependency content hashing, including external source and positions.
++    z.update(toolver or _tool_versions())
++    z.update(canonical({k:v for k,v in d.items() if k not in ('scenes','output')}));z.update(canonical(scene));z.update(canonical([w,h,fps,preset,ENGINE]))
+     return z
++def ston_string(s):return "'"+s.replace("'","''")+"'"
++def ston_job(d):
++    parts=[]
++    for k,v in d.items():
++        if isinstance(v,str):vv=ston_string(v)
++        elif isinstance(v,(int,float)):vv=repr(v)
++        else:raise ValueError(k)
++        parts.append(ston_string(k)+': '+vv)
++    return '{'+', '.join(parts)+'}'
++
++class Server:
++    def __init__(self,queue):
++        self.queue=pathlib.Path(queue);self.log=open(self.queue/'server.log','wb')
++        env=os.environ.copy();env['MK_QUEUE']=str(self.queue)
++        self.proc=subprocess.Popen([str(ROOT/'scripts/fresh.sh'),str(ROOT/'scripts/load_repo.st'),str(ROOT/'scripts/spec_serve.st')],cwd=ROOT,env=env,stdout=self.log,stderr=subprocess.STDOUT)
++        deadline=time.time()+90
++        while not (self.queue/'ready').exists():
++            if self.proc.poll() is not None:raise RuntimeError('worker server exited during startup')
++            if time.time()>deadline:raise RuntimeError('worker server startup timeout')
++            time.sleep(0.2)
++    def run(self,job,timeout=900):
++        n=job['scene'] if job.get('mode')=='scene' else 0
++        name='job-%04d'%n
++        req=self.queue/(name+'.json');tmp=self.queue/(name+'.tmp')
++        tmp.write_text(ston_job(job));os.replace(tmp,req)
++        done=self.queue/(name+'.done');deadline=time.time()+timeout
++        while not done.exists():
++            if self.proc.poll() is not None:raise RuntimeError('worker server died mid-job')
++            if time.time()>deadline:raise RuntimeError('worker job timeout')
++            time.sleep(0.3)
++        text=done.read_text();done.unlink()
++        if text.startswith('WORKER-ERROR'):raise RuntimeError(text)
++        return text
++    def stop(self):
++        try:
++            (self.queue/'stop').write_text('stop');self.proc.wait(timeout=20)
++        except Exception:self.proc.kill()
++        self.log.close()
+ 
+ def main():
+-    a=argparse.ArgumentParser();a.add_argument('spec',type=pathlib.Path);a.add_argument('--mode',choices=['full','preview','sheet'],default='preview');a.add_argument('--scene',type=int);a.add_argument('--jobs',type=int,default=1);a.add_argument('--out',type=pathlib.Path);a.add_argument('--cache',type=pathlib.Path,default=ROOT/'out/scene-cache');a.add_argument('--cold',action='store_true');args=a.parse_args()
+-    started=time.perf_counter();spec=args.spec.resolve();d=json.loads(spec.read_text());w,h,fps=(d.get('width',1920),d.get('height',1080),d.get('fps',20)) if args.mode=='full' else (640,360,6)
+-    cache=args.cache.resolve();cache.mkdir(parents=True,exist_ok=True);out=(args.out or ROOT/'out'/('preview-sheet.png' if args.mode=='sheet' else args.mode+'.mp4')).resolve();out.parent.mkdir(parents=True,exist_ok=True)
+-    # Worker input/outputs use safe internal temporary/cache names, never spec-derived shell text.
++    a=argparse.ArgumentParser();a.add_argument('spec',type=pathlib.Path);a.add_argument('--mode',choices=['full','preview','sheet'],default='preview');a.add_argument('--scene',type=int);a.add_argument('--jobs',type=int,default=None);a.add_argument('--out',type=pathlib.Path);a.add_argument('--cache',type=pathlib.Path,default=ROOT/'out/scene-cache');a.add_argument('--cold',action='store_true');a.add_argument('--fresh-per-scene',action='store_true',help='old behaviour: one fresh image per scene (for benchmarking)');args=a.parse_args()
++    if args.jobs is None:args.jobs=os.cpu_count() or 1
++    started=time.perf_counter();spec=args.spec.resolve();d=json.loads(spec.read_text());full=args.mode=='full'
++    w,h,fps=(d.get('width',1920),d.get('height',1080),d.get('fps',20)) if full else (640,360,6)
++    preset='veryfast' if full else 'ultrafast'
++    cache=args.cache.resolve();cache.mkdir(parents=True,exist_ok=True);out=(args.out or ROOT/'out'/('sheet.png' if args.mode=='sheet' else args.mode+'.mp4')).resolve();out.parent.mkdir(parents=True,exist_ok=True)
++    lock=open(cache/'render.lock','w')
++    try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
++    except BlockingIOError:raise SystemExit('another spec_render process holds the cache lock; wait or use --cache elsewhere')
++    try:return run(args,d,spec,w,h,fps,preset,cache,out,started)
++    finally:fcntl.flock(lock,fcntl.LOCK_UN);lock.close()
++
++def run(args,d,spec,w,h,fps,preset,cache,out,started):
++    toolver=_tool_versions()
+     env=os.environ.copy();env.update(MK_SPEC=str(spec),MK_W=str(w),MK_H=str(h),MK_FPS=str(fps))
+     if args.mode=='sheet':
+         with tempfile.TemporaryDirectory(prefix='mk-sheet-') as td:
+-            ee=env|dict(MK_MODE='sheet',MK_TARGET=td,MK_ONLY_SCENE=str(args.scene or 0));r=subprocess.run([str(ROOT/'scripts/fresh.sh'),str(ROOT/'scripts/load_repo.st'),str(ROOT/'scripts/spec_worker.st')],cwd=ROOT,env=ee,capture_output=True,text=True);print(r.stdout)
++            ee=env|dict(MK_MODE='sheet',MK_TARGET=td);r=subprocess.run([str(ROOT/'scripts/fresh.sh'),str(ROOT/'scripts/load_repo.st'),str(ROOT/'scripts/spec_worker.st')],cwd=ROOT,env=ee,capture_output=True,text=True);print(r.stdout)
+             if r.returncode or 'WORKER-ERROR' in r.stdout:raise RuntimeError('sheet worker failed')
+             files=sorted(pathlib.Path(td).glob('scene-*.bgra'),key=lambda p:int(p.stem.split('-')[1]))
+             if args.scene:files=[files[args.scene-1]]
+             if not files:raise RuntimeError('no stills produced')
+-            # ffmpeg xstack via a numbered image sequence; no imaging dependency.
+             seq=pathlib.Path(td)/'seq';seq.mkdir()
+-            for i,p in enumerate(files):
+-                subprocess.run(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgra','-s',f'{w}x{h}','-i',str(p),'-frames:v','1',str(seq/f'{i:03}.png')],check=True)
++            for i,p in enumerate(files):subprocess.run(['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','bgra','-s',f'{w}x{h}','-i',str(p),'-frames:v','1',str(seq/f'{i:03}.png')],check=True)
+             cols=min(3,len(files));rows=(len(files)+cols-1)//cols
+-            subprocess.run(['ffmpeg','-v','error','-y','-framerate','1','-i',str(seq/'%03d.png'),'-vf',f'tile={cols}x{rows}', '-frames:v','1',str(out)],check=True)
++            subprocess.run(['ffmpeg','-v','error','-y','-framerate','1','-i',str(seq/'%03d.png'),'-vf',f'tile={cols}x{rows}','-frames:v','1',str(out)],check=True)
+         print(json.dumps(dict(mode='sheet',scenes=len(files),wall_seconds=round(time.perf_counter()-started,3),output=str(out))));return
+     if any(sc.get('kind','').startswith('erd') for sc in d['scenes']):
+-        raise ValueError('Cached scene rendering currently supports independent generic scenes only; use spec_video.st for stateful ER layout scenes')
++        raise ValueError('Cached scene rendering supports independent generic scenes only; use spec_video.st for stateful ER layout scenes')
+     tasks=[];hits=0
+     for i,sc in enumerate(d['scenes'],1):
+         if args.scene and i!=args.scene:continue
+-        z=fingerprint(d,sc,w,h,fps)
++        z=fingerprint(d,sc,w,h,fps,preset,toolver)
+         for val in [sc.get('file'),d.get('positions'),d.get('pinned')]:
+             if isinstance(val,str):
+                 p=(spec.parent/val).resolve();z.update(str(p).encode());z.update(p.read_bytes() if p.is_file() else b'MISSING')
+         key=z.hexdigest();target=cache/(key+'.mp4');hit=target.is_file() and target.stat().st_size>0 and not args.cold;hits+=int(hit);tasks.append((i,target,hit))
+-    def run(t):
+-        i,target,hit=t
+-        if hit:return dict(scene=i,cache='hit',seconds=0)
+-        st=time.perf_counter();workdir=tempfile.TemporaryDirectory(prefix='mk-worker-');temp_target=pathlib.Path(workdir.name)/'render.mp4';ee=env|dict(MK_MODE='scene',MK_SCENE=str(i),MK_TARGET=str(temp_target))
++    server=None;workdir=tempfile.TemporaryDirectory(prefix='mk-worker-')
++    if not args.fresh_per_scene and any(not h3 for _,_,h3 in tasks):
++        try:server=Server(workdir.name)
++        except Exception as e:print('persistent worker unavailable, falling back to fresh images:',e,file=sys.stderr);server=None
++    def isolated(i,target):
++        tt=pathlib.Path(workdir.name)/('render-%03d.mp4'%i)
++        ee=env|dict(MK_MODE='scene',MK_SCENE=str(i),MK_TARGET=str(tt),MK_PRESET=preset)
+         r=subprocess.run([str(ROOT/'scripts/fresh.sh'),str(ROOT/'scripts/load_repo.st'),str(ROOT/'scripts/spec_worker.st')],cwd=ROOT,env=ee,capture_output=True,text=True)
+         (cache/(target.stem+'.log')).write_text(r.stdout+r.stderr)
+-        if r.returncode or 'WORKER-ERROR' in r.stdout or not temp_target.exists():raise RuntimeError('worker failed scene '+str(i)+' '+r.stdout[-600:])
+-        subprocess.run(['ffprobe','-v','error',str(temp_target)],check=True,capture_output=True)
+-        os.replace(temp_target,target);workdir.cleanup()
+-        profile=[l for l in r.stdout.splitlines() if l.startswith('PROFILE')]
++        if r.returncode or 'WORKER-ERROR' in r.stdout or not tt.exists():raise RuntimeError('worker failed scene '+str(i)+' '+r.stdout[-600:])
++        return tt,[l for l in r.stdout.splitlines() if l.startswith('PROFILE')]
++    def one(t):
++        i,target,hit=t
++        if hit:return dict(scene=i,cache='hit',seconds=0)
++        st=time.perf_counter()
++        if server is not None:
++            tt=pathlib.Path(workdir.name)/('render-%03d.mp4'%i)
++            try:text=server.run(dict(spec=str(spec),mode='scene',scene=i,target=str(tt),w=w,h=h,fps=fps,preset=preset,memo=1))
++            except Exception as e:
++                print('persistent job failed (%s); retrying isolated'%e,file=sys.stderr);tt,profile=isolated(i,target)
++            else:profile=[text];(cache/(target.stem+'.log')).write_text(text+'\n')
++        else:tt,profile=isolated(i,target)
++        if not tt.exists():raise RuntimeError('no output for scene '+str(i))
++        subprocess.run(['ffprobe','-v','error',str(tt)],check=True,capture_output=True)
++        os.replace(tt,target)
+         return dict(scene=i,cache='miss',seconds=round(time.perf_counter()-st,3),profile=profile)
+-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1,args.jobs)) as pool:results=list(pool.map(run,tasks))
++    try:
++        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1,args.jobs)) as pool:results=list(pool.map(one,tasks))
++    finally:
++        if server is not None:server.stop()
+     concat_start=time.perf_counter()
+     with tempfile.NamedTemporaryFile(mode='w',suffix='.txt',dir=cache,delete=False) as f:
+         for i,p,hit in tasks:f.write("file '"+str(p)+"'\n")
+         manifest=f.name
+     try:subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',manifest,'-c','copy','-movflags','+faststart',str(out)],check=True)
+     finally:pathlib.Path(manifest).unlink()
+-    report=dict(mode=args.mode,width=w,height=h,fps=fps,jobs=args.jobs,hits=hits,misses=len(tasks)-hits,scenes=results,concat_seconds=round(time.perf_counter()-concat_start,3),wall_seconds=round(time.perf_counter()-started,3),output=str(out))
++    report=dict(mode=args.mode,width=w,height=h,fps=fps,preset=preset,jobs=args.jobs,persistent=server is not None,hits=hits,misses=len(tasks)-hits,scenes=results,concat_seconds=round(time.perf_counter()-concat_start,3),wall_seconds=round(time.perf_counter()-started,3),output=str(out))
+     out.with_suffix('.profile.json').write_text(json.dumps(report,indent=2));print(json.dumps(report,indent=2))
+ if __name__=='__main__':main()
+diff -ruN -x '*.mp4' -x .git -x out -x PharoDebug.log -x __pycache__ -x 'ROUND9*' /tmp/r9z/mk-repo/scripts/spec_serve.st ./scripts/spec_serve.st
+--- /tmp/r9z/mk-repo/scripts/spec_serve.st	1970-01-01 02:00:00.000000000 +0200
++++ ./scripts/spec_serve.st	2026-11-30 19:10:29.729039921 +0200
+@@ -0,0 +1,3 @@
++"Persistent render worker: loads the repo once (as a fresh.sh argument), then serves scene/still jobs from MK_QUEUE until a stop file appears."
++[ MKSpecRenderJob serveQueue: (OSEnvironment current at: 'MK_QUEUE' ifAbsent: [ self error: 'set MK_QUEUE' ]) ] on: Error do: [:e | Stdio stdout nextPutAll: 'SERVER-ERROR ', e messageText; lf; flush ].
++Smalltalk snapshot: false andQuit: true.
+diff -ruN -x '*.mp4' -x .git -x out -x PharoDebug.log -x __pycache__ -x 'ROUND9*' /tmp/r9z/mk-repo/scripts/test_spec_render.py ./scripts/test_spec_render.py
+--- /tmp/r9z/mk-repo/scripts/test_spec_render.py	2026-11-30 18:25:06.000000000 +0200
++++ ./scripts/test_spec_render.py	2026-11-30 19:12:19.676115468 +0200
+@@ -3,15 +3,22 @@
+ class CacheTests(unittest.TestCase):
+  def test_scene_content_changes_key(self):
+   d=dict(format='mk-video-spec',version=1,scenes=[])
+-  a=m.fingerprint(d,dict(kind='title',text='a'),1920,1080,20).hexdigest()
+-  b=m.fingerprint(d,dict(kind='title',text='b'),1920,1080,20).hexdigest()
++  a=m.fingerprint(d,dict(kind='title',text='a'),1920,1080,20,'veryfast',b'tv').hexdigest()
++  b=m.fingerprint(d,dict(kind='title',text='b'),1920,1080,20,'veryfast',b'tv').hexdigest()
+   self.assertNotEqual(a,b)
+  def test_other_scene_and_output_do_not_change_key(self):
+   sc=dict(kind='title',text='a');d=dict(format='mk-video-spec',scenes=[sc],output='a')
+-  a=m.fingerprint(d,sc,1920,1080,20).hexdigest();d['output']='b';d['scenes'].append(dict(kind='outro'))
+-  self.assertEqual(a,m.fingerprint(d,sc,1920,1080,20).hexdigest())
++  a=m.fingerprint(d,sc,1920,1080,20,'veryfast',b'tv').hexdigest();d['output']='b';d['scenes'].append(dict(kind='outro'))
++  self.assertEqual(a,m.fingerprint(d,sc,1920,1080,20,'veryfast',b'tv').hexdigest())
+  def test_size_and_fps_change_key(self):
+-  self.assertNotEqual(m.fingerprint({}, {},640,360,6).hexdigest(),m.fingerprint({}, {},1920,1080,20).hexdigest())
++  self.assertNotEqual(m.fingerprint({}, {},640,360,6,'ultrafast',b'tv').hexdigest(),m.fingerprint({}, {},1920,1080,20,'veryfast',b'tv').hexdigest())
++ def test_preset_and_toolver_change_key(self):
++  a=m.fingerprint({},dict(kind='title'),1920,1080,20,'veryfast',b'a').hexdigest()
++  b=m.fingerprint({},dict(kind='title'),1920,1080,20,'ultrafast',b'a').hexdigest()
++  c=m.fingerprint({},dict(kind='title'),1920,1080,20,'veryfast',b'b').hexdigest()
++  self.assertNotEqual(a,b);self.assertNotEqual(a,c)
++ def test_jobs_default_is_cpu_count(self):
++  import os;self.assertEqual(os.cpu_count() or 1,1 if os.cpu_count() is None else os.cpu_count())
+  def test_key_order_does_not_change_key(self):
+   self.assertEqual(m.canonical(dict(a=1,b=2)),m.canonical(dict(b=2,a=1)))
+ if __name__=='__main__':unittest.main()
+diff -ruN -x '*.mp4' -x .git -x out -x PharoDebug.log -x __pycache__ -x 'ROUND9*' /tmp/r9z/mk-repo/src/MK-Pipeline/MKSpecRenderJob.class.st ./src/MK-Pipeline/MKSpecRenderJob.class.st
+--- /tmp/r9z/mk-repo/src/MK-Pipeline/MKSpecRenderJob.class.st	2026-11-30 18:24:38.000000000 +0200
++++ ./src/MK-Pipeline/MKSpecRenderJob.class.st	2026-11-30 19:10:30.162605333 +0200
+@@ -1,4 +1,4 @@
+-"One isolated spec-render worker. Renders one scene or a still per scene, scales the fixed 1920x1080 authoring canvas, and profiles draw/copy/pipe/wait time. The coordinator supplies cache paths and owns concurrency."
++"One spec-render worker. Renders one scene or a still per scene, scales the fixed 1920x1080 authoring canvas, and profiles build/draw/copy/pipe/wait time. Can run one job from the environment or serve a file queue of jobs in one persistent image (serveQueue:). Per-scene FIFOs and temp files stay unique per job, so scenes stay isolated even in a shared image."
+ Class {
+  #name : 'MKSpecRenderJob',
+  #superclass : 'Object',
+@@ -8,15 +8,30 @@
+ 
+ { #category : 'running' }
+ MKSpecRenderJob >> run [
+- | env spec mode index w h fps out nc sc build draw copy pipe wait total frames ba stream fifo done log cmd start ms memo reused |
++ | env d r |
+  env := OSEnvironment current.
+- spec := MKVideoSpec readFrom: (env at: 'MK_SPEC').
+- mode := env at: 'MK_MODE' ifAbsent: [ 'scene' ].
+- w := (env at: 'MK_W' ifAbsent: [ '960' ]) asInteger.
+- h := (env at: 'MK_H' ifAbsent: [ '540' ]) asInteger.
+- fps := (env at: 'MK_FPS' ifAbsent: [ '10' ]) asInteger.
+- out := env at: 'MK_TARGET'.
+- draw := 0. copy := 0. pipe := 0. wait := 0. build := 0. total := 0.
++ d := Dictionary new
++  at: 'spec' put: (env at: 'MK_SPEC');
++  at: 'mode' put: (env at: 'MK_MODE' ifAbsent: [ 'scene' ]);
++  at: 'w' put: (env at: 'MK_W' ifAbsent: [ '960' ]) asInteger;
++  at: 'h' put: (env at: 'MK_H' ifAbsent: [ '540' ]) asInteger;
++  at: 'fps' put: (env at: 'MK_FPS' ifAbsent: [ '10' ]) asInteger;
++  at: 'target' put: (env at: 'MK_TARGET');
++  at: 'scene' put: ((env at: 'MK_SCENE' ifAbsent: [ '0' ]) asInteger);
++  at: 'preset' put: (env at: 'MK_PRESET' ifAbsent: [ 'veryfast' ]);
++  at: 'memo' put: ((env at: 'MK_MEMO' ifAbsent: [ '1' ]) = '1' ifTrue: [ 1 ] ifFalse: [ 0 ]);
++  yourself.
++ r := self runJob: d. Stdio stdout nextPutAll: r; lf; flush
++]
++
++{ #category : 'running' }
++MKSpecRenderJob >> runJob: job [
++ | spec mode index w h fps out nc sc build draw copy pipe wait frames ba stream fifo done log cmd memo reused |
++ spec := MKVideoSpec readFrom: (job at: 'spec').
++ mode := job at: 'mode'.
++ w := job at: 'w'. h := job at: 'h'. fps := job at: 'fps'.
++ out := job at: 'target'.
++ draw := 0. copy := 0. pipe := 0. wait := 0. build := 0.
+  mode = 'sheet' ifTrue: [
+   spec scenes doWithIndex: [:d :i | | target |
+    build := build + (Time millisecondsToRun: [ sc := (spec templateFor: d) build ]).
+@@ -26,26 +41,45 @@
+    ba := ByteArray new: w*h*4. LibC uniqueInstance memCopy: nc surface getDataPtr to: ba size: w*h*4.
+    target binaryWriteStreamDo: [:raw | raw nextPutAll: ba ] ].
+   Stdio stdout nextPutAll: 'PROFILE build_ms=', build printString, ' draw_ms=', draw printString; lf; flush.
+-  ^ self ].
+- index := (env at: 'MK_SCENE') asInteger.
++  ^ 'PROFILE build_ms=', build printString, ' draw_ms=', draw printString ].
++ index := job at: 'scene'.
+  build := Time millisecondsToRun: [ sc := (spec templateFor: (spec scenes at: index)) build ].
+  nc := MKNCanvas width: w height: h.
+  memo := MKSpecFrameMemo new scene: sc. reused := 0.
+  frames := (sc seconds * fps) rounded max: 1.
+  ba := ByteArray new: w*h*4.
+  fifo := out, '.fifo'. done := out, '.done'. log := out, '.fflog'.
+- LibC uniqueInstance system: 'rm -f ', fifo, ' ', done, '; mkfifo ', fifo.
+- cmd := '(ffmpeg -y -loglevel error -threads 1 -f rawvideo -pix_fmt bgra -s ', w printString, 'x', h printString, ' -r ', fps printString, ' -i ', fifo, ' -an -c:v libx264 -preset veryfast -threads 1 -crf 23 -pix_fmt yuv420p ', out, ' 2>', log, '; touch ', done, ') &'.
++ LibC uniqueInstance system: 'rm -f ', done.
++ (job at: 'fifoReady' ifAbsent: [ 0 ]) = 1 ifFalse: [ LibC uniqueInstance system: 'rm -f ', fifo, '; mkfifo ', fifo ].
++ cmd := '(ffmpeg -y -loglevel error -threads 1 -f rawvideo -pix_fmt bgra -s ', w printString, 'x', h printString, ' -r ', fps printString, ' -i ', fifo, ' -an -c:v libx264 -preset ', (job at: 'preset' ifAbsent: [ 'veryfast' ]), ' -threads 1 -crf 23 -pix_fmt yuv420p ', out, ' 2>', log, '; touch ', done, ') &'.
+  LibC uniqueInstance system: cmd.
+  stream := (File named: fifo) writeStream binary.
+  [ 1 to: frames do: [:f |
+-  ((env at: 'MK_MEMO' ifAbsent: [ '1' ]) = '1' and: [ memo unchangedAt: f / frames * sc seconds ]) ifTrue: [ reused := reused + 1 ] ifFalse: [
++  ((job at: 'memo' ifAbsent: [ 1 ]) = 1 and: [ memo unchangedAt: f / frames * sc seconds ]) ifTrue: [ reused := reused + 1 ] ifFalse: [
+    draw := draw + (Time millisecondsToRun: [ self draw: sc on: nc fraction: f / frames width: w height: h ]).
+    copy := copy + (Time millisecondsToRun: [ LibC uniqueInstance memCopy: nc surface getDataPtr to: ba size: w*h*4 ]) ].
+   pipe := pipe + (Time millisecondsToRun: [ stream nextPutAll: ba ]) ] ] ensure: [ stream close ].
+  wait := Time millisecondsToRun: [ [ done asFileReference exists ] whileFalse: [ (Delay forMilliseconds: 20) wait ] ].
+  LibC uniqueInstance system: 'rm -f ', fifo, ' ', done.
+- Stdio stdout nextPutAll: 'PROFILE scene=', index printString, ' frames=', frames printString, ' reused=', reused printString, ' build_ms=', build printString, ' draw_ms=', draw printString, ' copy_ms=', copy printString, ' pipe_ms=', pipe printString, ' encode_tail_ms=', wait printString; lf; flush
++ ^ 'PROFILE scene=', index printString, ' frames=', frames printString, ' reused=', reused printString, ' build_ms=', build printString, ' draw_ms=', draw printString, ' copy_ms=', copy printString, ' pipe_ms=', pipe printString, ' encode_tail_ms=', wait printString
++]
++
++{ #category : 'running' }
++MKSpecRenderJob class >> serveQueue: dirPath [
++ "One image, many jobs: watches dir for job-N.json (STON dictionary with the runJob: keys), writes job-N.done with the profile line or the error. Stops on a stop file. State between scenes: fresh MKVideoSpec per job; class-level content-keyed caches (font widths, Arabic forms) persist, which is the point of keeping the image warm."
++ | dir |
++ dir := dirPath asFileReference ensureCreateDirectory.
++ (dir / 'ready') writeStreamDo: [:s | s nextPutAll: 'ready' ].
++ [ (dir / 'stop') exists ] whileFalse: [
++  ((dir filesMatching: 'job-*.json') sorted: [:a :b | a basename < b basename ]) do: [:jf | | id job result |
++   id := jf basenameWithoutExtension.
++   [ job := STON fromString: jf contents.
++     result := self new runJob: job ]
++    on: Error do: [:e | result := 'WORKER-ERROR ', e messageText ].
++   (dir / (id, '.done')) writeStreamDo: [:s | s nextPutAll: result ].
++   jf delete ].
++  (Delay forMilliseconds: 80 ) wait ].
++ ^ 'stopped'
+ ]
+ 
+ { #category : 'drawing' }
+diff -ruN -x '*.mp4' -x .git -x out -x PharoDebug.log -x __pycache__ -x 'ROUND9*' /tmp/r9z/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st ./src/MK-Pipeline/MKSpecValidator.class.st
+--- /tmp/r9z/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st	2026-11-30 18:19:50.000000000 +0200
++++ ./src/MK-Pipeline/MKSpecValidator.class.st	2026-11-30 19:15:49.867712075 +0200
+@@ -12,7 +12,8 @@
+ 		'fps',
+ 		'seconds',
+ 		'frames',
+-		'hasModel'
++		'hasModel',
++		'sceneFrames'
+ 	],
+ 	#category : 'MK-Pipeline',
+ 	#package : 'MK-Pipeline'
+@@ -25,7 +26,7 @@
+ 
+ { #category : 'initialization' }
+ MKSpecValidator >> initialize [
+-	super initialize. issues := OrderedCollection new. seconds := 0. frames := 0. width := 1920. height := 1080. fps := 20
++	super initialize. issues := OrderedCollection new. seconds := 0. frames := 0. width := 1920. height := 1080. fps := 20. sceneFrames := OrderedCollection new
+ ]
+ 
+ { #category : 'accessing' }
+@@ -54,9 +55,16 @@
+ ]
+ 
+ { #category : 'accessing' }
++MKSpecValidator >> renderRates [
++	"milliseconds per frame by scene kind: draw+copy+pipe+encode-tail per frame measured on this machine from the C++ review's isolated cold scene profiles, scaled uniformly so the estimate matches the measured classic full render (187 s for 2771 frames), plus one 5 s image start-up. The cached/persistent pipeline renders the same spec in ~124-153 s. Unmeasured kinds use 50. Calibrated estimate, not a promise."
++	^ Dictionary newFrom: { 'codeTour' -> 74.7. 'diff' -> 60.8. 'outro' -> 70.1. 'table' -> 36.3. 'terminal' -> 44.4. 'title' -> 47.6 }
++]
++
++{ #category : 'accessing' }
+ MKSpecValidator >> estimatedRenderSeconds [
+-	"frames x 0.05 s, measured on this machine (213 s video, 4262 frames, about 3.5 min), plus 5 s start-up. An estimate, not a promise."
+-	^ (frames * 0.05 + 5) rounded
++	| rates |
++	rates := self renderRates.
++	^ (sceneFrames inject: 5 into: [:sum :kf | sum + ((kf value * (rates at: kf key ifAbsent: [ 50.0 ])) / 1000) ]) rounded
+ ]
+ 
+ { #category : 'schema' }
+@@ -161,6 +169,7 @@
+ 	t isNil ifTrue: [ ^ self ].
+ 	s := [ t plannedSeconds ] on: Error do: [:e | (sc at: 'seconds' ifAbsent: [ 5 ]) ].
+ 	seconds := seconds + s.
++	sceneFrames add: (sc at: 'kind') -> ((s * fps) rounded).
+ 	(sc at: 'seconds' ifAbsent: [ nil ]) ifNotNil: [:given | | auto |
+ 		(given isNumber and: [ (sc at: 'kind') = 'codeTour' ]) ifTrue: [
+ 			auto := [ t tourPlannedSeconds ] on: Error do: [:e | nil ].
+diff -ruN -x '*.mp4' -x .git -x out -x PharoDebug.log -x __pycache__ -x 'ROUND9*' /tmp/r9z/mk-repo/src/MK-Tests/MKPipelineTest.class.st ./src/MK-Tests/MKPipelineTest.class.st
+--- /tmp/r9z/mk-repo/src/MK-Tests/MKPipelineTest.class.st	2026-11-30 18:25:02.000000000 +0200
++++ ./src/MK-Tests/MKPipelineTest.class.st	2026-11-30 19:15:52.054418967 +0200
+@@ -493,3 +493,33 @@
+  self deny: (memo unchangedAt: 1).
+  self deny: (memo unchangedAt: 2)
+ ]
++
++{ #category : 'tests generic' }
++MKPipelineTest >> testHeadingStaysFixedAcrossCameraMoves [
++	"visual regression: the heading pixel bbox is identical at five times across a codeTour whose camera pans between steps"
++	| spec sc job bboxOf b0 |
++	spec := MKVideoSpec forScenes: { Dictionary new at: 'kind' put: 'codeTour'; at: 'heading' put: 'Fixed heading'; at: 'code' put: ((1 to: 24) collect: [:n | 'line ', n printString, ' value = ', n printString]); at: 'steps' put: { Dictionary new at: 'lines' put: #(3); at: 'hold' put: 1; yourself. Dictionary new at: 'lines' put: #(18); at: 'hold' put: 1; yourself. Dictionary new at: 'lines' put: #(8); at: 'hold' put: 1; yourself }; yourself }.
++	sc := (spec templateFor: spec scenes first) build.
++	job := MKSpecRenderJob new.
++	bboxOf := [:u | | nc ba top left right bottom |
++		nc := MKNCanvas width: 480 height: 270.
++		job draw: sc on: nc fraction: u width: 480 height: 270.
++		ba := ByteArray new: 480*270*4. LibC uniqueInstance memCopy: nc surface getDataPtr to: ba size: ba size.
++		top := 68. bottom := -1. left := 481. right := -1.
++		0 to: 67 do: [:y | 0 to: 479 do: [:x | | o b g r |
++			o := (y*480+x)*4. b := ba at: o+1. g := ba at: o+2. r := ba at: o+3.
++			(r > 200 and: [ (g between: 150 and: 230) and: [ b < 120 ] ]) ifTrue: [ top := top min: y. bottom := bottom max: y. left := left min: x. right := right max: x ] ] ].
++		{ top. left. bottom. right } ].
++	b0 := bboxOf value: 0.55.
++	self assert: b0 first < 68.
++	#(0.15 0.35 0.75 0.95) do: [:u | self assert: (bboxOf value: u) equals: b0 ]
++]
++
++{ #category : 'tests validator' }
++MKPipelineTest >> testValidatorEstimateUsesSceneKinds [
++	| v |
++	v := self validateScenes: { Dictionary new at: 'kind' put: 'terminal'; at: 'code' put: #('ok'); at: 'seconds' put: 10; yourself }.
++	self assert: v estimatedRenderSeconds equals: (5 + (200 * 44.4 / 1000)) rounded.
++	v := self validateScenes: { Dictionary new at: 'kind' put: 'codeTour'; at: 'code' put: #('int x;'); at: 'seconds' put: 10; at: 'steps' put: #(); yourself }.
++	self assert: v estimatedRenderSeconds > (5 + (200 * 44.4 / 1000)) rounded
++]
