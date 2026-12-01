@@ -1,0 +1,1743 @@
+diff -ruN r10base/mk-repo/CHANGELOG.md r11stage/mk-repo/CHANGELOG.md
+--- r10base/mk-repo/CHANGELOG.md	2026-12-01 09:40:37.000000000 +0200
++++ r11stage/mk-repo/CHANGELOG.md	2026-12-01 12:09:35.000000000 +0200
+@@ -1,5 +1,13 @@
+ # Changelog
+ 
++## Round 11: software 3D (scene kind scene3D)
++Nine classes added to MK-Pipeline, plus a spec kind, an example, tests and docs. No other package touched.
++- Software renderer in Smalltalk: `MKVec3`, `MK3DMesh` (box, cylinder, ring, disc), `MK3DPart`, `MK3DCamera` (orbit + perspective), `MK3DFace`, `MK3DRenderer` (back-face culling, ambient + Lambert + fill + rim + small specular, painter's algorithm far to near, per-part alpha), `MK3DModel` (procedural camera, 26 parts / 1288 faces / 1050 vertices), `MK3DSceneTemplate` (spec kind `scene3D`) and `MKObjLoader` (Wavefront OBJ, n-gons and negative indices).
++- `MKSpecValidator` knows the `scene3D` kind and its optional keys; the render estimate uses 120 ms per frame for it.
++- Measured, one CPU, 1920x1080, `examples/camera/camera_spec.json`: 460 frames / 23.0 s at 20 fps in 14.3 s wall, 1.17 MB; a full 3D frame costs 28.7-35.6 ms (background, shadow, 3D, callouts, overlay), the 3D pass alone 14 ms for 737 painted faces. Not a z-buffer: depth ordering is a painter's sort by mean face depth, there is no clipping and no texture.
++- Tests: 14 new SUnit tests (vectors, rotation, meshes, projection, depth, culling and sort order, explode anchors, the model, OBJ reading, normalisation, template keys, validator). Suite: 129 tests, 0 failures, 0 errors.
++- Docs: `docs/ROUND11_3D.md` (class map, spec keys, measured costs, limits, what a real product needs); `docs/AUTHORING.md` gained a `scene3D` section.
++
+ ## Round 10: keep-warm worker and preloaded image
+ Only scripts and docs changed. No engine package touched, so the 55-section regression was not rerun (the 8b run still describes the engine).
+ - Preloaded image (kept): `scripts/build_snapshot.sh` and `scripts/save_repo.st` build a Pharo image with the MK baseline already loaded, keyed on the hash of the non-test sources and rebuilt only when they change; `scripts/fresh_snap.sh` runs a script in a throw-away copy of it. Startup 3.30 s -> 0.25 s per fresh image, spec validation 4.5 s -> 0.35 s, the SUnit suite 4.2 s -> 1.7 s.
+diff -ruN r10base/mk-repo/docs/AUTHORING.md r11stage/mk-repo/docs/AUTHORING.md
+--- r10base/mk-repo/docs/AUTHORING.md	2026-11-30 18:25:51.000000000 +0200
++++ r11stage/mk-repo/docs/AUTHORING.md	2026-12-01 12:09:35.000000000 +0200
+@@ -97,6 +97,16 @@
+ ```
+ Every scene may also carry `heading`, `texts` (list of text, size, color gold|green|red|grey|white, at, from), `caption`, `seconds` (otherwise a rule or the built length). Files are relative to the spec file.
+ 
++### 3D scenes (round 11)
++Kind `scene3D` draws a product from `MK3DModel` through an orbiting `MK3DCamera` with `MK3DRenderer`, all of it software: projection, back-face culling, flat shading, a painter's depth sort and per-part alpha. Keys: `model` (`camera`), `camera` (`[[t, yaw, pitch, distance], ...]`), `explode` (`[[t, 0..1], ...]`), `shell` (alpha of the shell parts over time), `shellParts`, `labels` (`{text, part|point, at, from}`), `target`, `fov`, `bgTop`, `bgBottom`, `shadow`. Example: `examples/camera/camera_spec.json`.
++
++```sh
++python3 scripts/spec_render.py examples/camera/camera_spec.json --mode sheet --out out/camera_sheet.png
++python3 scripts/spec_render.py examples/camera/camera_spec.json --mode full  --out out/camera_3d.mp4
++```
++
++An imported mesh can replace the procedural parts: `MKObjLoader fromFile: 'model.obj'` answers an `MK3DMesh` (`centeredScaledTo:` normalises its size). Measured costs, what looks convincing and the renderer's limits (no z-buffer, no clipping, no textures): docs/ROUND11_3D.md.
++
+ 
+ ## Validate a whole spec before rendering (round 8d)
+ 
+diff -ruN r10base/mk-repo/docs/ROUND11_3D.md r11stage/mk-repo/docs/ROUND11_3D.md
+--- r10base/mk-repo/docs/ROUND11_3D.md	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/docs/ROUND11_3D.md	2026-12-01 12:09:35.000000000 +0200
+@@ -0,0 +1,108 @@
++# Round 11: software 3D in the Pharo engine
++
++A 3D scene type for the existing spec pipeline: a product built from procedural parts, an orbiting
++camera, an exploded view, a see-through shell and 2D callouts, drawn by Smalltalk code into the same
++Athens canvas every other scene uses. No GPU, no OpenGL, no external renderer, no new dependency.
++
++Example: `examples/camera/camera_spec.json` (six scenes, 23 s). Render:
++
++```sh
++python3 scripts/spec_render.py examples/camera/camera_spec.json --mode full --out out/camera_3d.mp4
++scripts/validate_spec.sh examples/camera/camera_spec.json
++```
++
++## The classes (MK-Pipeline)
++
++| class | what it is |
++| --- | --- |
++| `MKVec3` | 3D vector: add, subtract, scale, dot, cross, length, normalized, `rotatedBy:` Euler XYZ |
++| `MK3DMesh` | vertices + polygon faces (any vertex count); `boxW:h:d:`, `cylinderR:from:to:sides:`, `ringOuter:inner:from:to:sides:`, `discR:at:sides:`, plus `bounds`, `scaledBy:`, `centeredScaledTo:` |
++| `MK3DPart` | one solid: mesh, position, rotation, explode direction, colour, alpha; `worldVertices:`, `anchor:` |
++| `MK3DCamera` | orbit camera: target, yaw, pitch, distance, fov; `prepareFor:height:` builds eye + basis, `project:` maps a point to 1920x1080 and leaves its depth in `lastDepth` |
++| `MK3DFace` | one painted polygon: screen points, sort depth, shaded colour, part name |
++| `MK3DRenderer` | projects, culls, shades, sorts, paints; keeps `painted`, `culled`, `behind` counts and a colour cache |
++| `MK3DModel` | `named: 'camera'` builds the demo product: 26 parts, 1288 faces, 1050 vertices |
++| `MK3DSceneTemplate` | spec kind `scene3D`: camera keys, explode keys, shell alpha keys, labels, background, shadow |
++| `MKObjLoader` | Wavefront OBJ reader: `v` and `f` lines, n-gons kept, negative indices resolved, `vt`/`vn`/`usemtl` ignored |
++
++## How a frame is drawn
++
++1. `MK3DSceneTemplate >> paint:nc:t:tl:` paints the background gradient and a soft floor shadow.
++2. It reads the camera, the explode amount and the shell alpha at time `t` from the scene keys
++   (linear between keys, smoothed with a smoothstep).
++3. `MK3DRenderer >> render:explode:on:` transforms every part's vertices (rotation, position, explode
++   offset), projects them, drops faces whose outward normal points away from the camera, shades the
++   rest (ambient + Lambert from a key light + a second fill light + rim term + a small Blinn specular),
++   sorts by mean view depth farthest first and fills the polygons.
++4. Callouts project a part anchor, draw a leader quad and a text plate.
++5. The scene's timeline layer is painted last, so headings, texts and captions behave exactly as in
++   every other scene kind.
++
++## Spec keys
++
++```json
++{"kind":"scene3D","seconds":5,"model":"camera",
++ "camera":[[0,1.30,0.30,980],[5,1.60,0.38,1150]],
++ "explode":[[0,0],[3.2,1]],
++ "shell":[[0,1],[2.5,0.20]],
++ "shellParts":["shell","frontPlate"],
++ "target":[0,20,30],
++ "fov":38,
++ "labels":[{"text":"Glass elements","part":"glass3","at":[220,230],"from":2.6},
++           {"text":"Sensor","part":"sensor","at":[1500,560],"from":3.3}],
++ "bgTop":[0.07,0.08,0.12],"bgBottom":[0.01,0.01,0.025],"shadow":true}
++```
++
++`camera` keys are `[t, yaw, pitch, distance]`; `explode` and `shell` are `[t, value]`; a label anchors
++to a part name or a world `point` and fades in at `from`. All keys except the common ones are optional.
++
++## Measured cost, one CPU, 1920x1080
++
++| what | number |
++| --- | --- |
++| model | 26 parts, 1288 faces, 1050 vertices |
++| 3D pass alone, 737 faces painted (551 culled), no background/labels | 14 ms per frame |
++| full `scene3D` frame (background gradient, 14 glow discs, shadow, 3D, callouts, timeline) | 28.7 - 35.6 ms per frame over 360 rendered frames |
++| encoder pipe + tail per scene | 115 - 167 ms per 80-100 frames |
++| whole video: 460 frames, 23.0 s, 20 fps, 1920x1080 | 14.3 s wall, 1.17 MB |
++
++The 3D geometry is not the bottleneck: about a third of a frame is Athens polygon fill, the rest is
++background and compositing. A second light and the colour cache cost nothing measurable.
++
++## What looks convincing, and what does not
++
++Convincing: the silhouette and proportions of the camera, the lens stack (mount ring, barrel, focus and
++zoom rings, front ring, three glass elements, aperture), the exploded read of the parts travelling
++along their own directions, the callouts, and the see-through shell in the interior scene.
++
++Not convincing: flat shading gives hard facets on every cylinder; there is no texture, no ambient
++occlusion, no shadow cast by the product onto itself, no anti-aliasing on the polygon edges, and the
++glass is a translucent solid rather than a refractive element. The body is a box, so it reads as a
++generic camera, not a specific product. The interior is a fade of the shell, not a real cutaway.
++
++## Honest limits of the renderer
++
++- **Painter's algorithm, not a z-buffer.** Faces are sorted by their mean depth. Two faces that cut
++  through each other can come out in the wrong order. Nothing here writes a depth buffer.
++- **No clipping.** A face with any vertex behind the near plane is dropped, so geometry that comes
++  within about 2 units of the camera disappears instead of being clipped.
++- **Alpha is approximate.** Translucent parts are blended in the same sorted pass, so a translucent
++  face in front of another translucent face can be composited in the wrong order.
++- **No textures, no per-pixel shading.** Colour is constant per face; the colour cache is keyed by
++  part, brightness bucket and alpha bucket, so two faces of one part at the same brightness share a
++  `Color` object.
++- **No anti-aliasing.** Cairo fills polygons with its own rasteriser; edges are hard.
++
++## What a real product would need
++
++A per-pixel depth buffer (or a real rasteriser), perspective-correct texturing or at least per-vertex
++normals with Gouraud shading, ambient occlusion or a shadow map, anti-aliased edges (supersampling),
++refraction for the glass, and real CAD geometry. The last one is the important one: `MKObjLoader` is
++the door, but a real camera comes from a CAD export, not from 26 procedural boxes and cylinders.
++
++## OBJ import: status
++
++`MKObjLoader fromString:` / `fromFile:` are tested on OBJ text with `v`/`f`, quads, `vt`/`vn` lines and
++negative indices, and `MK3DMesh >> centeredScaledTo:` normalises an imported mesh so it lands at the
++same size as the procedural parts. **Untested on a real CAD or DCC export**: there is no OBJ file in
++this repository, and material libraries, groups, smoothing groups and per-face materials are ignored.
+diff -ruN r10base/mk-repo/examples/camera/camera_spec.json r11stage/mk-repo/examples/camera/camera_spec.json
+--- r10base/mk-repo/examples/camera/camera_spec.json	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/examples/camera/camera_spec.json	2026-12-01 12:06:40.000000000 +0200
+@@ -0,0 +1,294 @@
++{
++  "format": "mk-video-spec",
++  "version": 1,
++  "title": "Inside the camera",
++  "width": 1920,
++  "height": 1080,
++  "fps": 20,
++  "output": "camera_3d.mp4",
++  "scenes": [
++    {
++      "kind": "title",
++      "seconds": 2.5,
++      "text": "Inside the camera",
++      "subtitle": "a 3D exploded view, drawn by the Pharo engine"
++    },
++    {
++      "kind": "scene3D",
++      "seconds": 4,
++      "model": "camera",
++      "heading": "Assembled",
++      "camera": [
++        [
++          0,
++          0.35,
++          0.1,
++          980
++        ],
++        [
++          4,
++          1.15,
++          0.26,
++          860
++        ]
++      ],
++      "explode": [
++        [
++          0,
++          0
++        ]
++      ],
++      "shell": [
++        [
++          0,
++          1
++        ]
++      ],
++      "caption": "Orbit: yaw, pitch and distance are keyed in the spec file."
++    },
++    {
++      "kind": "scene3D",
++      "seconds": 5,
++      "model": "camera",
++      "heading": "Exploded view",
++      "camera": [
++        [
++          0,
++          1.3,
++          0.3,
++          980
++        ],
++        [
++          5,
++          1.6,
++          0.38,
++          1150
++        ]
++      ],
++      "explode": [
++        [
++          0,
++          0
++        ],
++        [
++          3.2,
++          1
++        ]
++      ],
++      "shell": [
++        [
++          0,
++          1
++        ]
++      ],
++      "labels": [
++        {
++          "text": "Glass elements",
++          "part": "glass3",
++          "at": [
++            220,
++            230
++          ],
++          "from": 2.6
++        },
++        {
++          "text": "Lens mount",
++          "part": "mount",
++          "at": [
++            240,
++            520
++          ],
++          "from": 3.0
++        },
++        {
++          "text": "Sensor",
++          "part": "sensor",
++          "at": [
++            1500,
++            560
++          ],
++          "from": 3.3
++        },
++        {
++          "text": "Main board",
++          "part": "pcb",
++          "at": [
++            1480,
++            250
++          ],
++          "from": 3.6
++        },
++        {
++          "text": "Battery",
++          "part": "battery",
++          "at": [
++            1500,
++            830
++          ],
++          "from": 3.9
++        }
++      ],
++      "caption": "One amount from 0 to 1 drives every part along its own direction.",
++      "target": [
++        0,
++        20,
++        30
++      ]
++    },
++    {
++      "kind": "scene3D",
++      "seconds": 5,
++      "model": "camera",
++      "heading": "Inside the body",
++      "camera": [
++        [
++          0,
++          1.6,
++          0.38,
++          1150
++        ],
++        [
++          5,
++          0.4,
++          0.22,
++          620
++        ]
++      ],
++      "explode": [
++        [
++          0,
++          1
++        ],
++        [
++          5,
++          0.12
++        ]
++      ],
++      "shell": [
++        [
++          0,
++          1
++        ],
++        [
++          2.5,
++          0.18
++        ]
++      ],
++      "target": [
++        0,
++        0,
++        -25
++      ],
++      "labels": [
++        {
++          "text": "Sensor on its board",
++          "part": "sensor",
++          "at": [
++            1450,
++            300
++          ],
++          "from": 3.0
++        },
++        {
++          "text": "Processor",
++          "part": "chip1",
++          "at": [
++            1450,
++            600
++          ],
++          "from": 3.4
++        },
++        {
++          "text": "Battery",
++          "part": "battery",
++          "at": [
++            1450,
++            840
++          ],
++          "from": 3.8
++        }
++      ],
++      "caption": "The shell fades to 20% alpha: a see-through body, not a true cutaway.",
++      "shellParts": [
++        "shell",
++        "frontPlate"
++      ]
++    },
++    {
++      "kind": "scene3D",
++      "seconds": 4,
++      "model": "camera",
++      "heading": "The lens",
++      "camera": [
++        [
++          0,
++          0.4,
++          0.22,
++          620
++        ],
++        [
++          4,
++          0.15,
++          0.06,
++          400
++        ]
++      ],
++      "explode": [
++        [
++          0,
++          0.12
++        ],
++        [
++          4,
++          0.05
++        ]
++      ],
++      "shell": [
++        [
++          0,
++          0.18
++        ],
++        [
++          0.8,
++          0.55
++        ]
++      ],
++      "target": [
++        0,
++        0,
++        90
++      ],
++      "labels": [
++        {
++          "text": "Front glass",
++          "part": "glass1",
++          "at": [
++            1420,
++            300
++          ],
++          "from": 1.6
++        },
++        {
++          "text": "Aperture",
++          "part": "aperture",
++          "at": [
++            1420,
++            660
++          ],
++          "from": 2.2
++        }
++      ],
++      "caption": "Flat shading, painter's order, no textures: faceted by design.",
++      "shellParts": [
++        "shell",
++        "frontPlate"
++      ]
++    },
++    {
++      "kind": "outro",
++      "seconds": 2.5,
++      "text": "Built in Pharo",
++      "caption": "software 3D: projection, culling, shading, depth sort, callouts"
++    }
++  ]
++}
+diff -ruN r10base/mk-repo/examples/python/identity_spec.json r11stage/mk-repo/examples/python/identity_spec.json
+--- r10base/mk-repo/examples/python/identity_spec.json	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/examples/python/identity_spec.json	2026-12-01 11:16:12.000000000 +0200
+@@ -0,0 +1,97 @@
++{
++  "format": "mk-video-spec",
++  "version": 1,
++  "title": "Python is vs ==",
++  "output": "../../out/python_identity.mp4",
++  "width": 1920,
++  "height": 1080,
++  "fps": 20,
++  "scenes": [
++    {
++      "kind": "title",
++      "text": "بايثون: == مش is",
++      "subtitle": "المقارنة بالقيمة، مش بالمكان في الذاكرة",
++      "seconds": 3
++    },
++    {
++      "kind": "codeTour",
++      "file": "is_vs_eq.py",
++      "heading": "نفس القيمة، مش نفس الأوبجكت",
++      "size": 37,
++      "at": [
++        180,
++        300
++      ],
++      "cps": 200,
++      "seconds": 10,
++      "steps": [
++        {
++          "lines": [
++            1,
++            2
++          ],
++          "say": "القيمتين متساويتين",
++          "hold": 2
++        },
++        {
++          "lines": [
++            4,
++            5
++          ],
++          "say": "== بتقارن القيمة، is بتقارن الهوية",
++          "hold": 2
++        }
++      ]
++    },
++    {
++      "kind": "terminal",
++      "file": "is_vs_eq_output.txt",
++      "heading": "خرج حقيقي من python3",
++      "size": 45,
++      "at": [
++        430,
++        360
++      ],
++      "speed": 100,
++      "seconds": 4,
++      "caption": "True بعدين False: نفس القيمة، مش نفس الأوبجكت"
++    },
++    {
++      "kind": "diff",
++      "heading": "الغلطة الشائعة: is مع النص",
++      "old": [
++        "if answer is \"yes\":",
++        "    print(\"ok\")"
++      ],
++      "new": [
++        "if answer == \"yes\":",
++        "    print(\"ok\")"
++      ],
++      "at": [
++        210,
++        350
++      ],
++      "size": 38,
++      "seconds": 7,
++      "caption": "استخدم == مع أي قيمة"
++    },
++    {
++      "kind": "terminal",
++      "file": "is_vs_eq_join_output.txt",
++      "heading": "بعد الإصلاح، تشغيل حقيقي",
++      "at": [
++        430,
++        360
++      ],
++      "size": 45,
++      "speed": 100,
++      "seconds": 4,
++      "caption": "== رجعت True، و is رجعت False"
++    },
++    {
++      "kind": "outro",
++      "text": "is للسؤال: هو نفس الأوبجكت؟ == للسؤال: القيمة واحدة؟",
++      "seconds": 3
++    }
++  ]
++}
+diff -ruN r10base/mk-repo/examples/python/is_vs_eq.py r11stage/mk-repo/examples/python/is_vs_eq.py
+--- r10base/mk-repo/examples/python/is_vs_eq.py	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/examples/python/is_vs_eq.py	2026-12-01 11:15:40.000000000 +0200
+@@ -0,0 +1,5 @@
++a = [1, 2]
++b = [1, 2]
++
++print(a == b)
++print(a is b)
+diff -ruN r10base/mk-repo/examples/python/is_vs_eq_join.py r11stage/mk-repo/examples/python/is_vs_eq_join.py
+--- r10base/mk-repo/examples/python/is_vs_eq_join.py	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/examples/python/is_vs_eq_join.py	2026-12-01 11:15:42.000000000 +0200
+@@ -0,0 +1,5 @@
++answer = "".join(["y", "es"])
++same = "yes"
++
++print(answer == same)
++print(answer is same)
+diff -ruN r10base/mk-repo/examples/python/is_vs_eq_join_output.txt r11stage/mk-repo/examples/python/is_vs_eq_join_output.txt
+--- r10base/mk-repo/examples/python/is_vs_eq_join_output.txt	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/examples/python/is_vs_eq_join_output.txt	2026-12-01 11:15:42.000000000 +0200
+@@ -0,0 +1,2 @@
++True
++False
+diff -ruN r10base/mk-repo/examples/python/is_vs_eq_output.txt r11stage/mk-repo/examples/python/is_vs_eq_output.txt
+--- r10base/mk-repo/examples/python/is_vs_eq_output.txt	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/examples/python/is_vs_eq_output.txt	2026-12-01 11:15:40.000000000 +0200
+@@ -0,0 +1,2 @@
++True
++False
+diff -ruN r10base/mk-repo/src/MK-Pipeline/MK3DCamera.class.st r11stage/mk-repo/src/MK-Pipeline/MK3DCamera.class.st
+--- r10base/mk-repo/src/MK-Pipeline/MK3DCamera.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/src/MK-Pipeline/MK3DCamera.class.st	2026-12-01 12:03:09.000000000 +0200
+@@ -0,0 +1,89 @@
++"
++An orbiting camera: a target point, a yaw and a pitch around it, a distance and a field of view.
++prepareFor:height: turns the orbit into an eye point and an orthonormal basis once per frame;
++project: then maps a world point to the 1920x1080 drawing space and remembers how deep it was
++(lastDepth), which is what the renderer sorts faces by.
++"
++Class {
++	#name : 'MK3DCamera',
++	#superclass : 'Object',
++	#instVars : [ 'target', 'yaw', 'pitch', 'distance', 'fov', 'eye', 'right', 'up', 'forward', 'focal', 'cx', 'cy', 'lastDepth', 'near' ],
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'instance creation' }
++MK3DCamera class >> target: t yaw: y pitch: p distance: d fov: f [
++	^ self new setTarget: t yaw: y pitch: p distance: d fov: f
++]
++
++{ #category : 'initialization' }
++MK3DCamera >> setTarget: t yaw: y pitch: p distance: d fov: f [
++	target := t. yaw := y. pitch := p. distance := d. fov := f. near := 2.0
++]
++
++{ #category : 'accessing' }
++MK3DCamera >> target [ ^ target ]
++
++{ #category : 'accessing' }
++MK3DCamera >> yaw [ ^ yaw ]
++
++{ #category : 'accessing' }
++MK3DCamera >> yaw: y [ yaw := y ]
++
++{ #category : 'accessing' }
++MK3DCamera >> pitch [ ^ pitch ]
++
++{ #category : 'accessing' }
++MK3DCamera >> pitch: p [ pitch := p ]
++
++{ #category : 'accessing' }
++MK3DCamera >> distance [ ^ distance ]
++
++{ #category : 'accessing' }
++MK3DCamera >> distance: d [ distance := d ]
++
++{ #category : 'accessing' }
++MK3DCamera >> fov [ ^ fov ]
++
++{ #category : 'accessing' }
++MK3DCamera >> eye [ ^ eye ]
++
++{ #category : 'accessing' }
++MK3DCamera >> lastDepth [ ^ lastDepth ]
++
++{ #category : 'preparing' }
++MK3DCamera >> prepareFor: w height: h [
++	| cp sp |
++	cp := pitch cos. sp := pitch sin.
++	eye := target + (MKVec3 x: distance * cp * yaw sin y: distance * sp z: distance * cp * yaw cos).
++	forward := (target - eye) normalized.
++	right := (forward cross: (MKVec3 x: 0 y: 1 z: 0)) normalized.
++	up := right cross: forward.
++	focal := (h / 2.0) / ((fov / 2.0) degreesToRadians tan).
++	cx := w / 2.0. cy := h / 2.0.
++	^ self
++]
++
++{ #category : 'projecting' }
++MK3DCamera >> depthOf: v [
++	^ ((v x - eye x) * forward x) + ((v y - eye y) * forward y) + ((v z - eye z) * forward z)
++]
++
++{ #category : 'projecting' }
++MK3DCamera >> project: v [
++	"answers the screen point, or nil when the point is behind the near plane"
++	| rx ry rz zv |
++	rx := ((v x - eye x) * right x) + ((v y - eye y) * right y) + ((v z - eye z) * right z).
++	ry := ((v x - eye x) * up x) + ((v y - eye y) * up y) + ((v z - eye z) * up z).
++	rz := ((v x - eye x) * forward x) + ((v y - eye y) * forward y) + ((v z - eye z) * forward z).
++	lastDepth := rz.
++	rz <= near ifTrue: [ ^ nil ].
++	^ (cx + (rx * focal / rz)) @ (cy - (ry * focal / rz))
++]
++
++{ #category : 'testing' }
++MK3DCamera >> seesNormal: n at: p [
++	"true when a face with this outward normal, centred at p, turns toward the camera"
++	^ (((p x - eye x) * n x) + ((p y - eye y) * n y) + ((p z - eye z) * n z)) < 0
++]
+diff -ruN r10base/mk-repo/src/MK-Pipeline/MK3DFace.class.st r11stage/mk-repo/src/MK-Pipeline/MK3DFace.class.st
+--- r10base/mk-repo/src/MK-Pipeline/MK3DFace.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/src/MK-Pipeline/MK3DFace.class.st	2026-12-01 12:03:09.000000000 +0200
+@@ -0,0 +1,49 @@
++"
++One painted polygon: its screen points, the depth its order was decided by, the colour the shader
++worked out for it (with alpha) and the name of the part it belongs to (for callouts and debugging).
++"
++Class {
++	#name : 'MK3DFace',
++	#superclass : 'Object',
++	#instVars : [ 'points', 'depth', 'color', 'partName' ],
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'instance creation' }
++MK3DFace class >> points: pts depth: d color: col part: n [
++	^ self new setPoints: pts depth: d color: col part: n
++]
++
++{ #category : 'initialization' }
++MK3DFace >> setPoints: pts depth: d color: col part: n [
++	points := pts. depth := d. color := col. partName := n
++]
++
++{ #category : 'accessing' }
++MK3DFace >> points [ ^ points ]
++
++{ #category : 'accessing' }
++MK3DFace >> depth [ ^ depth ]
++
++{ #category : 'accessing' }
++MK3DFace >> color [ ^ color ]
++
++{ #category : 'accessing' }
++MK3DFace >> color: c [ color := c ]
++
++{ #category : 'accessing' }
++MK3DFace >> partName [ ^ partName ]
++
++{ #category : 'drawing' }
++MK3DFace >> drawOn: c [
++	| p |
++	points size < 3 ifTrue: [ ^ self ].
++	p := c createPath: [:b |
++		b absolute.
++		b moveTo: points first.
++		points allButFirst do: [:q | b lineTo: q ].
++		b close ].
++	c setPaint: color.
++	c drawShape: p
++]
+diff -ruN r10base/mk-repo/src/MK-Pipeline/MK3DMesh.class.st r11stage/mk-repo/src/MK-Pipeline/MK3DMesh.class.st
+--- r10base/mk-repo/src/MK-Pipeline/MK3DMesh.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/src/MK-Pipeline/MK3DMesh.class.st	2026-12-01 12:03:45.000000000 +0200
+@@ -0,0 +1,137 @@
++"
++A polygon mesh in model space: vertices (MKVec3) and faces (arrays of three or more 1-based vertex
++indices, counter-clockwise seen from outside, so the normal of a face points out of the solid).
++boxW:h:d:, cylinderR:from:to:sides: and discR:at:sides: build the simple solids a product can be
++assembled from, so no CAD file is needed; MKObjLoader reads a real OBJ file into the same shape.
++"
++Class {
++	#name : 'MK3DMesh',
++	#superclass : 'Object',
++	#instVars : [ 'vertices', 'faces' ],
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'instance creation' }
++MK3DMesh class >> vertices: v faces: f [
++	^ self new setVertices: v faces: f
++]
++
++{ #category : 'initialization' }
++MK3DMesh >> setVertices: v faces: f [
++	vertices := v. faces := f
++]
++
++{ #category : 'accessing' }
++MK3DMesh >> vertices [ ^ vertices ]
++
++{ #category : 'accessing' }
++MK3DMesh >> faces [ ^ faces ]
++
++{ #category : 'accessing' }
++MK3DMesh >> triangleCount [
++	"triangles if every face is split into a fan (one fewer than its vertex count)"
++	^ faces inject: 0 into: [:a :f | a + f size - 2 ]
++]
++
++{ #category : 'building' }
++MK3DMesh class >> boxW: w h: h d: d [
++	"axis aligned box centred on the origin, six quads"
++	| x y z v f q |
++	x := w / 2.0. y := h / 2.0. z := d / 2.0.
++	v := { MKVec3 x: x negated y: y negated z: z negated. MKVec3 x: x y: y negated z: z negated.
++		MKVec3 x: x y: y z: z negated. MKVec3 x: x negated y: y z: z negated.
++		MKVec3 x: x negated y: y negated z: z. MKVec3 x: x y: y negated z: z.
++		MKVec3 x: x y: y z: z. MKVec3 x: x negated y: y z: z }.
++	f := OrderedCollection new.
++	q := [:a :b :c :e | f add: { a. b. c. e } ].
++	q value: 5 value: 6 value: 7 value: 8.
++	q value: 1 value: 4 value: 3 value: 2.
++	q value: 4 value: 8 value: 7 value: 3.
++	q value: 1 value: 2 value: 6 value: 5.
++	q value: 2 value: 3 value: 7 value: 6.
++	q value: 1 value: 5 value: 8 value: 4.
++	^ self vertices: v faces: f asArray
++]
++
++{ #category : 'building' }
++MK3DMesh class >> cylinderR: r from: z0 to: z1 sides: n [
++	"a cylinder along z from z0 to z1, open in the middle and closed by two fans: n quads plus 2n triangles"
++	| v f |
++	v := OrderedCollection new.
++	1 to: n do: [:i | | a | a := (i - 1) / n * 2 * Float pi. v add: (MKVec3 x: (a cos * r) y: (a sin * r) z: z0) ].
++	1 to: n do: [:i | | a | a := (i - 1) / n * 2 * Float pi. v add: (MKVec3 x: (a cos * r) y: (a sin * r) z: z1) ].
++	f := OrderedCollection new.
++	1 to: n do: [:i | | j |
++		j := i \\ n + 1.
++		f add: { i. j. n + j. n + i } ].
++	v add: (MKVec3 x: 0 y: 0 z: z0). v add: (MKVec3 x: 0 y: 0 z: z1).
++	1 to: n do: [:i | | j k |
++		j := i \\ n + 1. k := v size.
++		f add: { k - 1. j. i }. f add: { k. n + i. n + j } ].
++	^ self vertices: v asArray faces: f asArray
++]
++
++{ #category : 'building' }
++MK3DMesh class >> discR: r at: z sides: n [
++	"a flat disc in the xy plane, normal +z"
++	| v f |
++	v := OrderedCollection new.
++	1 to: n do: [:i | | a | a := (i - 1) / n * 2 * Float pi. v add: (MKVec3 x: (a cos * r) y: (a sin * r) z: z) ].
++	v add: (MKVec3 x: 0 y: 0 z: z).
++	f := OrderedCollection new.
++	1 to: n do: [:i | f add: { i. i \\ n + 1. n + 1 } ].
++	^ self vertices: v asArray faces: f asArray
++]
++
++{ #category : 'building' }
++MK3DMesh class >> ringOuter: ro inner: ri from: z0 to: z1 sides: n [
++	"a tube (ring): outer wall, inner wall, and two flat rims, so it can stand in for a lens ring"
++	| v f |
++	v := OrderedCollection new.
++	#(outerBottom innerBottom outerTop innerTop) do: [:k | | r z |
++		r := (k = #outerBottom or: [ k = #outerTop ]) ifTrue: [ ro ] ifFalse: [ ri ].
++		z := (k = #outerBottom or: [ k = #innerBottom ]) ifTrue: [ z0 ] ifFalse: [ z1 ].
++		1 to: n do: [:i | | a | a := (i - 1) / n * 2 * Float pi. v add: (MKVec3 x: (a cos * r) y: (a sin * r) z: z) ] ].
++	f := OrderedCollection new.
++	1 to: n do: [:i | | j |
++		j := i \\ n + 1.
++		f add: { i. j. n + j. n + i }.
++		f add: { (2 * n) + i. (2 * n) + j. (3 * n) + j. (3 * n) + i }.
++		f add: { i. (2 * n) + i. (2 * n) + j. j }.
++		f add: { n + i. n + j. (3 * n) + j. (3 * n) + i } ].
++	^ self vertices: v asArray faces: f asArray
++]
++
++{ #category : 'transforming' }
++MK3DMesh >> scaledBy: s [
++	^ MK3DMesh vertices: (vertices collect: [:v | v * s ]) faces: faces
++]
++
++{ #category : 'transforming' }
++MK3DMesh >> translatedBy: t [
++	^ MK3DMesh vertices: (vertices collect: [:v | v + t ]) faces: faces
++]
++
++{ #category : 'accessing' }
++MK3DMesh >> bounds [
++	"answers {min. max} as two MKVec3"
++	| lo hi |
++	lo := vertices first. hi := vertices first.
++	vertices do: [:v |
++		lo := MKVec3 x: (lo x min: v x) y: (lo y min: v y) z: (lo z min: v z).
++		hi := MKVec3 x: (hi x max: v x) y: (hi y max: v y) z: (hi z max: v z) ].
++	^ { lo. hi }
++]
++
++{ #category : 'transforming' }
++MK3DMesh >> centeredScaledTo: size [
++	"centre on the origin and scale the longest side to size: an imported mesh lands the same size as
++	the procedural parts whatever units the CAD file used"
++	| b lo hi c extent k |
++	b := self bounds. lo := b first. hi := b last.
++	c := (lo + hi) * 0.5.
++	extent := (hi - lo).
++	k := size / ((extent x max: (extent y max: extent z)) max: 0.0001).
++	^ ((self translatedBy: c negated) scaledBy: k)
++]
+diff -ruN r10base/mk-repo/src/MK-Pipeline/MK3DModel.class.st r11stage/mk-repo/src/MK-Pipeline/MK3DModel.class.st
+--- r10base/mk-repo/src/MK-Pipeline/MK3DModel.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/src/MK-Pipeline/MK3DModel.class.st	2026-12-01 12:05:16.000000000 +0200
+@@ -0,0 +1,99 @@
++"
++A product as parts. named: 'camera' builds the demo product procedurally from boxes, cylinders and
++rings: body shell, top plate and dials, lens mount, barrel with its rings, three glass elements, the
++aperture, sensor and its board, the shutter, the main board with chips, the battery and the grip.
++Every part carries the direction it travels when the model explodes, so one amount from 0 to 1
++drives the whole disassembly. Units are millimetres; the lens looks down +z.
++"
++Class {
++	#name : 'MK3DModel',
++	#superclass : 'Object',
++	#instVars : [ 'parts', 'name' ],
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'instance creation' }
++MK3DModel class >> named: aString [
++	aString = 'camera' ifTrue: [ ^ self camera ].
++	self error: 'unknown 3D model ', aString printString, ' (known: camera)'
++]
++
++{ #category : 'instance creation' }
++MK3DModel class >> camera [
++	| m dark metal glass body |
++	m := self new.
++	dark := Color r: 0.24 g: 0.25 b: 0.29.
++	body := Color r: 0.36 g: 0.37 b: 0.41.
++	metal := Color r: 0.66 g: 0.68 b: 0.73.
++	glass := Color r: 0.55 g: 0.72 b: 0.88.
++	m add: 'shell' mesh: (MK3DMesh boxW: 260 h: 170 d: 92) at: (MKVec3 x: 0 y: 0 z: 0) color: body explode: (MKVec3 x: 0 y: 105 z: 0).
++	m add: 'grip' mesh: (MK3DMesh boxW: 62 h: 150 d: 50) at: (MKVec3 x: -108 y: -8 z: 44) color: (Color r: 0.24 g: 0.25 b: 0.29) explode: (MKVec3 x: 0 y: 116 z: 0).
++	m add: 'topPlate' mesh: (MK3DMesh boxW: 264 h: 10 d: 94) at: (MKVec3 x: 0 y: 90 z: 0) color: dark explode: (MKVec3 x: 0 y: 182 z: 0).
++	m add: 'dialLeft' mesh: (MK3DMesh cylinderR: 26 from: -7 to: 7 sides: 28) at: (MKVec3 x: -78 y: 98 z: 0) color: metal explode: (MKVec3 x: 0 y: 237 z: 0).
++	(m partNamed: 'dialLeft') rotation: (MKVec3 x: Float pi / 2 y: 0 z: 0).
++	m add: 'dialRight' mesh: (MK3DMesh cylinderR: 20 from: -6 to: 6 sides: 24) at: (MKVec3 x: 84 y: 98 z: 0) color: metal explode: (MKVec3 x: 0 y: 237 z: 0).
++	(m partNamed: 'dialRight') rotation: (MKVec3 x: Float pi / 2 y: 0 z: 0).
++	m add: 'shutterButton' mesh: (MK3DMesh cylinderR: 11 from: -5 to: 6 sides: 20) at: (MKVec3 x: 108 y: 92 z: 26) color: (Color r: 0.75 g: 0.62 b: 0.30) explode: (MKVec3 x: 0 y: 220 z: 0).
++	(m partNamed: 'shutterButton') rotation: (MKVec3 x: Float pi / 2 y: 0 z: 0).
++	m add: 'mount' mesh: (MK3DMesh ringOuter: 66 inner: 48 from: 40 to: 54 sides: 36) at: (MKVec3 x: 0 y: 0 z: 0) color: metal explode: (MKVec3 x: 0 y: 0 z: 38).
++	m add: 'barrel' mesh: (MK3DMesh cylinderR: 54 from: 54 to: 112 sides: 36) at: (MKVec3 x: 0 y: 0 z: 0) color: dark explode: (MKVec3 x: 0 y: 0 z: 82).
++	m add: 'focusRing' mesh: (MK3DMesh cylinderR: 58 from: 64 to: 82 sides: 36) at: (MKVec3 x: 0 y: 0 z: 0) color: (Color r: 0.24 g: 0.25 b: 0.28) explode: (MKVec3 x: 0 y: 0 z: 118).
++	m add: 'zoomRing' mesh: (MK3DMesh cylinderR: 58 from: 88 to: 106 sides: 36) at: (MKVec3 x: 0 y: 0 z: 0) color: (Color r: 0.24 g: 0.25 b: 0.28) explode: (MKVec3 x: 0 y: 0 z: 154).
++	m add: 'frontRing' mesh: (MK3DMesh ringOuter: 58 inner: 46 from: 112 to: 124 sides: 36) at: (MKVec3 x: 0 y: 0 z: 0) color: metal explode: (MKVec3 x: 0 y: 0 z: 190).
++	m add: 'glass1' mesh: (MK3DMesh cylinderR: 43 from: 58 to: 63 sides: 32) at: (MKVec3 x: 0 y: 0 z: 0) color: glass explode: (MKVec3 x: 0 y: 0 z: 223).
++	(m partNamed: 'glass1') alpha: 0.55.
++	m add: 'glass2' mesh: (MK3DMesh cylinderR: 34 from: 74 to: 79 sides: 32) at: (MKVec3 x: 0 y: 0 z: 0) color: glass explode: (MKVec3 x: 0 y: 0 z: 258).
++	(m partNamed: 'glass2') alpha: 0.55.
++	m add: 'glass3' mesh: (MK3DMesh cylinderR: 39 from: 94 to: 99 sides: 32) at: (MKVec3 x: 0 y: 0 z: 0) color: glass explode: (MKVec3 x: 0 y: 0 z: 294).
++	(m partNamed: 'glass3') alpha: 0.55.
++	m add: 'aperture' mesh: (MK3DMesh ringOuter: 36 inner: 20 from: 84 to: 90 sides: 28) at: (MKVec3 x: 0 y: 0 z: 0) color: (Color r: 0.07 g: 0.07 b: 0.08) explode: (MKVec3 x: 0 y: 0 z: 102).
++	m add: 'shutter' mesh: (MK3DMesh boxW: 56 h: 44 d: 3) at: (MKVec3 x: 0 y: 0 z: -4) color: (Color r: 0.10 g: 0.10 b: 0.12) explode: (MKVec3 x: 0 y: 0 z: -28).
++	m add: 'sensor' mesh: (MK3DMesh boxW: 50 h: 38 d: 6) at: (MKVec3 x: 0 y: 0 z: -12) color: (Color r: 0.10 g: 0.38 b: 0.28) explode: (MKVec3 x: 0 y: 0 z: -58).
++	m add: 'sensorBoard' mesh: (MK3DMesh boxW: 74 h: 60 d: 4) at: (MKVec3 x: 0 y: 0 z: -18) color: (Color r: 0.07 g: 0.18 b: 0.11) explode: (MKVec3 x: 0 y: 0 z: -91).
++	m add: 'pcb' mesh: (MK3DMesh boxW: 176 h: 124 d: 4) at: (MKVec3 x: 0 y: -6 z: -38) color: (Color r: 0.09 g: 0.28 b: 0.18) explode: (MKVec3 x: 0 y: 0 z: -132).
++	m add: 'chip1' mesh: (MK3DMesh boxW: 42 h: 32 d: 8) at: (MKVec3 x: -44 y: -6 z: -44) color: (Color r: 0.06 g: 0.06 b: 0.07) explode: (MKVec3 x: 0 y: 0 z: -173).
++	m add: 'chip2' mesh: (MK3DMesh boxW: 26 h: 26 d: 6) at: (MKVec3 x: 24 y: -22 z: -44) color: (Color r: 0.06 g: 0.06 b: 0.07) explode: (MKVec3 x: 0 y: 0 z: -173).
++	m add: 'battery' mesh: (MK3DMesh boxW: 124 h: 62 d: 24) at: (MKVec3 x: 46 y: -34 z: -30) color: (Color r: 0.20 g: 0.22 b: 0.28) explode: (MKVec3 x: 0 y: 0 z: -215).
++	m add: 'viewfinder' mesh: (MK3DMesh boxW: 74 h: 26 d: 60) at: (MKVec3 x: 0 y: 108 z: -14) color: dark explode: (MKVec3 x: 0 y: 260 z: 0).
++	m add: 'hotshoe' mesh: (MK3DMesh boxW: 54 h: 6 d: 40) at: (MKVec3 x: 0 y: 122 z: -14) color: metal explode: (MKVec3 x: 0 y: 300 z: 0).
++	m add: 'accent' mesh: (MK3DMesh boxW: 8 h: 96 d: 4) at: (MKVec3 x: -136 y: -6 z: 46) color: (Color r: 0.78 g: 0.16 b: 0.14) explode: (MKVec3 x: 0 y: 0 z: 26).
++	m add: 'frontPlate' mesh: (MK3DMesh boxW: 250 h: 160 d: 4) at: (MKVec3 x: 0 y: 0 z: 46) color: (Color r: 0.29 g: 0.30 b: 0.34) explode: (MKVec3 x: 0 y: 0 z: 26).
++	^ m
++]
++
++{ #category : 'initialization' }
++MK3DModel >> initialize [
++	super initialize.
++	parts := OrderedCollection new
++]
++
++{ #category : 'accessing' }
++MK3DModel >> parts [ ^ parts ]
++
++{ #category : 'accessing' }
++MK3DModel >> names [ ^ parts collect: [:p | p name ] ]
++
++{ #category : 'accessing' }
++MK3DModel >> partNamed: aString [
++	^ parts detect: [:p | p name = aString ] ifNone: [ self error: 'no part ', aString printString, ' (parts: ', self names asArray printString, ')' ]
++]
++
++{ #category : 'building' }
++MK3DModel >> add: aName mesh: aMesh at: aPoint color: aColor explode: aVector [
++	| part |
++	part := MK3DPart name: aName mesh: aMesh at: aPoint color: aColor.
++	part explode: aVector.
++	parts add: part.
++	^ part
++]
++
++{ #category : 'accessing' }
++MK3DModel >> faceCount [
++	^ parts inject: 0 into: [:a :p | a + p mesh faces size ]
++]
++
++{ #category : 'accessing' }
++MK3DModel >> vertexCount [
++	^ parts inject: 0 into: [:a :p | a + p mesh vertices size ]
++]
+diff -ruN r10base/mk-repo/src/MK-Pipeline/MK3DPart.class.st r11stage/mk-repo/src/MK-Pipeline/MK3DPart.class.st
+--- r10base/mk-repo/src/MK-Pipeline/MK3DPart.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/src/MK-Pipeline/MK3DPart.class.st	2026-12-01 12:03:34.000000000 +0200
+@@ -0,0 +1,83 @@
++"
++One solid of a product: a mesh, where it sits, how it is turned, the direction it travels when the
++product explodes, and how it is painted. An alpha below 1 makes it see-through, which is how the
++shell is opened for the interior shots.
++"
++Class {
++	#name : 'MK3DPart',
++	#superclass : 'Object',
++	#instVars : [ 'name', 'mesh', 'position', 'rotation', 'explodeDir', 'color', 'alpha', 'meshCenter' ],
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'instance creation' }
++MK3DPart class >> name: a mesh: m at: p color: c [
++	^ self new setName: a mesh: m at: p color: c
++]
++
++{ #category : 'initialization' }
++MK3DPart >> setName: a mesh: m at: p color: c [
++	name := a. mesh := m. position := p. color := c.
++	rotation := MKVec3 zero. explodeDir := MKVec3 zero. alpha := 1.0
++]
++
++{ #category : 'accessing' }
++MK3DPart >> name [ ^ name ]
++
++{ #category : 'accessing' }
++MK3DPart >> mesh [ ^ mesh ]
++
++{ #category : 'accessing' }
++MK3DPart >> position [ ^ position ]
++
++{ #category : 'accessing' }
++MK3DPart >> position: p [ position := p ]
++
++{ #category : 'accessing' }
++MK3DPart >> color [ ^ color ]
++
++{ #category : 'accessing' }
++MK3DPart >> color: c [ color := c ]
++
++{ #category : 'accessing' }
++MK3DPart >> alpha [ ^ alpha ]
++
++{ #category : 'accessing' }
++MK3DPart >> alpha: a [ alpha := a ]
++
++{ #category : 'accessing' }
++MK3DPart >> rotation: r [ rotation := r ]
++
++{ #category : 'accessing' }
++MK3DPart >> explode: d [ explodeDir := d ]
++
++{ #category : 'accessing' }
++MK3DPart >> explodeDir [ ^ explodeDir ]
++
++{ #category : 'geometry' }
++MK3DPart >> worldVertices: explodeAmount [
++	"mesh vertices turned, moved to the part position and pushed out by the explode amount"
++	| off out |
++	off := position + (explodeDir * explodeAmount).
++	out := Array new: mesh vertices size.
++	1 to: out size do: [:i | out at: i put: ((mesh vertices at: i) rotatedBy: rotation) + off ].
++	^ out
++]
++
++{ #category : 'geometry' }
++MK3DPart >> meshCenter [
++	"the middle of the mesh in model space, cached: labels hang off it"
++	| s |
++	meshCenter ifNil: [
++		s := MKVec3 zero.
++		mesh vertices do: [:v | s := s + v ].
++		meshCenter := s * (1.0 / mesh vertices size) ].
++	^ meshCenter
++]
++
++{ #category : 'geometry' }
++MK3DPart >> anchor: explodeAmount [
++	"a point in the middle of the part where it sits now, for labels and leaders"
++	^ position + ((self meshCenter) rotatedBy: rotation) + (explodeDir * explodeAmount)
++]
+diff -ruN r10base/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st r11stage/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st
+--- r10base/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/src/MK-Pipeline/MK3DRenderer.class.st	2026-12-01 12:05:16.000000000 +0200
+@@ -0,0 +1,158 @@
++"
++A software renderer: takes the parts of a model at one instant, projects their vertices through an
++MK3DCamera, drops the faces that turn away from the camera, shades the rest with a fixed world light
++(Lambert plus a rim term plus a small specular), sorts what is left by depth, farthest first, and
++paints the polygons with the Athens canvas. That is a painter's algorithm: there is no per-pixel
++depth buffer, so two faces that cut through each other can come out in the wrong order.
++"
++Class {
++	#name : 'MK3DRenderer',
++	#superclass : 'Object',
++	#instVars : [ 'camera', 'width', 'height', 'light', 'fill', 'fillStrength', 'ambient', 'diffuse', 'rimStrength', 'specular', 'shininess', 'faces', 'painted', 'culled', 'behind', 'shadeCache' ],
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'instance creation' }
++MK3DRenderer class >> camera: cam width: w height: h [
++	^ self new setCamera: cam width: w height: h
++]
++
++{ #category : 'initialization' }
++MK3DRenderer >> setCamera: cam width: w height: h [
++	camera := cam. width := w. height := h.
++	light := (MKVec3 x: -0.30 y: 0.70 z: 0.65) normalized.
++	fill := (MKVec3 x: 0.75 y: 0.15 z: 0.64) normalized.
++	fillStrength := 0.20.
++	ambient := 0.28. diffuse := 0.85. rimStrength := 0.40. specular := 0.35. shininess := 22.
++	shadeCache := Dictionary new.
++	painted := 0. culled := 0. behind := 0
++]
++
++{ #category : 'accessing' }
++MK3DRenderer >> camera [ ^ camera ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> camera: c [ camera := c ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> width [ ^ width ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> width: w [ width := w ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> height [ ^ height ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> height: h [ height := h ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> light: v [ light := v normalized ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> ambient: a diffuse: d [
++	ambient := a. diffuse := d
++]
++
++{ #category : 'accessing' }
++MK3DRenderer >> faces [ ^ faces ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> painted [ ^ painted ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> culled [ ^ culled ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> behind [ ^ behind ]
++
++{ #category : 'accessing' }
++MK3DRenderer >> stats [
++	^ 'faces ', faces size printString, ' painted ', painted printString, ' culled ', culled printString, ' offscreen ', behind printString
++]
++
++{ #category : 'rendering' }
++MK3DRenderer >> render: parts explode: amount on: c [
++	"draws every part at this explode amount and answers the number of painted faces"
++	camera prepareFor: width height: height.
++	faces := OrderedCollection new.
++	painted := 0. culled := 0. behind := 0.
++	parts do: [:p | self addFacesOf: p explode: amount ].
++	faces := faces asArray.
++	faces sort: [:a :b | a depth >= b depth ].
++	faces do: [:f | f drawOn: c. painted := painted + 1 ].
++	^ painted
++]
++
++{ #category : 'rendering' }
++MK3DRenderer >> addFacesOf: part explode: amount [
++	| verts pts dep alpha |
++	alpha := part alpha.
++	alpha <= 0.02 ifTrue: [ ^ self ].
++	verts := part worldVertices: amount.
++	pts := Array new: verts size.
++	dep := Array new: verts size.
++	1 to: verts size do: [:i | | v |
++		v := verts at: i.
++		pts at: i put: (camera project: v).
++		dep at: i put: camera lastDepth ].
++	part mesh faces do: [:f | | sp n ctr d ok |
++		ok := true. d := 0.
++		sp := Array new: f size.
++		1 to: f size do: [:k | | q |
++			q := pts at: (f at: k).
++			q isNil ifTrue: [ ok := false ] ifFalse: [ sp at: k put: q ].
++			d := d + (dep at: (f at: k)) ].
++		ok
++			ifTrue: [ | vis |
++				n := self normalOf: f verts: verts.
++				ctr := self centerOf: f verts: verts.
++				vis := camera seesNormal: n at: ctr.
++				vis
++					ifTrue: [ faces add: (MK3DFace points: sp depth: d / f size color: (self shade: part normal: n center: ctr) part: part name) ]
++					ifFalse: [ culled := culled + 1 ] ]
++			ifFalse: [ behind := behind + 1 ] ]
++]
++
++{ #category : 'rendering' }
++MK3DRenderer >> normalOf: f verts: verts [
++	| a b c u v |
++	a := verts at: (f at: 1). b := verts at: (f at: 2). c := verts at: (f at: 3).
++	u := b - a. v := c - a.
++	^ (u cross: v) normalized
++]
++
++{ #category : 'rendering' }
++MK3DRenderer >> centerOf: f verts: verts [
++	| s n |
++	s := MKVec3 zero. n := f size.
++	f do: [:i | s := s + (verts at: i) ].
++	^ s * (1.0 / n)
++]
++
++{ #category : 'shading' }
++MK3DRenderer >> shade: part normal: n center: ctr [
++	"ambient + Lambert + rim, a little specular; cached per part and brightness so one frame does not
++	build thousands of Color objects"
++	| base lam lam2 vd h rim spec k key col bucket |
++	base := part color.
++	lam := (n dot: light) max: 0.
++	lam2 := (n dot: fill) max: 0.
++	vd := (ctr - camera eye) normalized.
++	rim := 1.0 - ((n dot: vd) abs).
++	h := (light + vd) normalized.
++	spec := ((n dot: h) max: 0) raisedTo: shininess.
++	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
++	bucket := (k * 48) rounded.
++	key := part name, ':', bucket printString, ':', ((spec * 12) rounded) printString, ':', ((part alpha * 20) rounded) printString.
++	col := shadeCache at: key ifAbsent: [ nil ].
++	col ifNotNil: [ ^ col ].
++	col := Color
++		r: (((base red * k) + (spec * specular)) min: 1.0)
++		g: (((base green * k) + (spec * specular)) min: 1.0)
++		b: (((base blue * k) + (spec * specular * 1.1)) min: 1.0)
++		alpha: part alpha.
++	shadeCache at: key put: col.
++	^ col
++]
+diff -ruN r10base/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st r11stage/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st
+--- r10base/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/src/MK-Pipeline/MK3DSceneTemplate.class.st	2026-12-01 12:03:39.000000000 +0200
+@@ -0,0 +1,169 @@
++"
++Spec scene kind scene3D: a product from MK3DModel, seen by an orbiting MK3DCamera, drawn by
++MK3DRenderer, with the camera, the explode amount and the transparency of the shell all keyed in
++time. Everything is optional except the model: a scene with no camera keys is a still orbit, a
++scene with no explode keys stays assembled. Labels hang off a part or a world point and fade in
++when their time comes.
++
++Keys: model (camera), camera ([[t, yaw, pitch, distance], ...]), explode ([[t, amount], ...]),
++shell ([[t, alpha], ...]), shellParts ([names]), labels ([{text, part|point, at, from, size}]),
++fov, target ([x, y, z]), bgTop, bgBottom, shadow (true/false), plus the common heading/texts/caption.
++"
++Class {
++	#name : 'MK3DSceneTemplate',
++	#superclass : 'MKSceneTemplate',
++	#instVars : [ 'model3D', 'renderer' ],
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'instance creation' }
++MK3DSceneTemplate class >> kind [
++	^ #scene3D
++]
++
++{ #category : 'timing' }
++MK3DSceneTemplate >> autoSeconds [
++	^ 6
++]
++
++{ #category : 'accessing' }
++MK3DSceneTemplate >> model3D [
++	^ model3D ifNil: [ model3D := MK3DModel named: (scene at: 'model' ifAbsent: [ 'camera' ]) ]
++]
++
++{ #category : 'accessing' }
++MK3DSceneTemplate >> renderer [
++	^ renderer ifNil: [ renderer := MK3DRenderer camera: self defaultCamera width: 1920 height: 1080 ]
++]
++
++{ #category : 'accessing' }
++MK3DSceneTemplate >> defaultCamera [
++	^ MK3DCamera target: (MKVec3 x: 0 y: 0 z: 0) yaw: 0.6 pitch: 0.2 distance: 900 fov: (scene at: 'fov' ifAbsent: [ 38 ])
++]
++
++{ #category : 'building' }
++MK3DSceneTemplate >> build [
++	| tl secs |
++	tl := MKTimeline new.
++	self decorate: tl.
++	secs := self plannedSeconds.
++	self renderer.
++	^ (Smalltalk globals at: #MKNScene) seconds: secs paint: [:c :nc :u | self paint: c nc: nc t: u * secs tl: tl ]
++]
++
++{ #category : 'drawing' }
++MK3DSceneTemplate >> paint: c nc: nc t: t tl: tl [
++	| cam exp shellAlpha parts |
++	self background: c nc: nc.
++	(scene at: 'shadow' ifAbsent: [ true ]) ifTrue: [ self shadow: c nc: nc ].
++	cam := self cameraAt: t.
++	self renderer camera: cam.
++	exp := self valueAt: t keys: (scene at: 'explode' ifAbsent: [ { { 0. 0 } } ]) column: 2.
++	shellAlpha := self valueAt: t keys: (scene at: 'shell' ifAbsent: [ { { 0. 1 } } ]) column: 2.
++	parts := self model3D parts.
++	parts do: [:p | ((scene at: 'shellParts' ifAbsent: [ { 'shell' } ]) includes: p name) ifTrue: [ p alpha: shellAlpha ] ].
++	self renderer render: parts explode: exp on: c.
++	self drawLabels: c nc: nc t: t cam: cam explode: exp.
++	tl paintLayer: c at: t ctx: { 0. 0. 1. 0. 1. 1. 0 }
++]
++
++{ #category : 'drawing' }
++MK3DSceneTemplate >> background: c nc: nc [
++	| top bot n |
++	top := self rgb: (scene at: 'bgTop' ifAbsent: [ { 0.07. 0.08. 0.12 } ]).
++	bot := self rgb: (scene at: 'bgBottom' ifAbsent: [ { 0.01. 0.01. 0.025 } ]).
++	n := 48.
++	1 to: n do: [:i | | f |
++		f := (i - 1) / (n - 1).
++		nc rect: (0 @ ((i - 1) * (1080 / n)) corner: 1920 @ (i * (1080 / n)))
++			color: (Color r: (top red + ((bot red - top red) * f)) g: (top green + ((bot green - top green) * f)) b: (top blue + ((bot blue - top blue) * f)))
++			on: c ].
++	14 to: 1 by: -1 do: [:i | nc circle: 960 @ 470 radius: i * 44 color: ((Color r: 0.30 g: 0.42 b: 0.75) alpha: 0.012) on: c ]
++]
++
++{ #category : 'drawing' }
++MK3DSceneTemplate >> shadow: c nc: nc [
++	"a soft ellipse on the floor under the product: three passes, wider and fainter"
++	#((300 62 0.16) (230 48 0.16) (160 34 0.14)) do: [:spec | | pts n rx ry |
++		rx := spec first. ry := spec second. n := 44.
++		pts := (1 to: n) collect: [:i | | a | a := (i - 1) / n * 2 * Float pi. (960 + (a cos * rx)) @ (790 + (a sin * ry)) ].
++		c setPaint: ((Color black) alpha: (spec third)).
++		c drawShape: (c createPath: [:b | b absolute. b moveTo: pts first. pts allButFirst do: [:q | b lineTo: q ]. b close ]) ]
++]
++
++{ #category : 'drawing' }
++MK3DSceneTemplate >> drawLabels: c nc: nc t: t cam: cam explode: exp [
++	(scene at: 'labels' ifAbsent: [ #() ]) do: [:l | | from a p3 pt lp size text col |
++		from := (l at: 'from' ifAbsent: [ 0 ]) asFloat.
++		a := ((t - from) / 0.5) min: 1.
++		a > 0.01 ifTrue: [
++			a := a max: 0.
++			p3 := self anchorOf: l explode: exp.
++			pt := cam project: p3.
++			pt ifNotNil: [
++				lp := ((l at: 'at' ifAbsent: [ { 1480. 300 } ]) first) @ ((l at: 'at' ifAbsent: [ { 1480. 300 } ]) last).
++				size := l at: 'size' ifAbsent: [ 28 ].
++				text := l at: 'text'.
++				col := (self colorNamed: (l at: 'color' ifAbsent: [ 'gold' ])) alpha: a.
++				self leaderFrom: pt to: lp color: (col alpha: a * 0.8) on: c.
++				nc circle: pt radius: 6 color: (col alpha: a * 0.55) on: c.
++				nc circle: pt radius: 3 color: col on: c.
++				nc roundRect: ((lp x + 8) @ (lp y - 26) corner: ((lp x + 18 + (nc widthOf: text size: size)) @ (lp y + 12))) radius: 6 color: ((Color black) alpha: a * 0.45) on: c.
++				nc text: text at: (lp x + 14) @ (lp y - 24) size: size color: col on: c ] ] ]
++]
++
++{ #category : 'drawing' }
++MK3DSceneTemplate >> leaderFrom: p to: q color: col on: c [
++	"a thin quad from the part to the label, so the leader has width without a stroke paint"
++	| dx dy l nx ny w pts |
++	w := 1.6.
++	dx := q x - p x. dy := q y - p y.
++	l := ((dx * dx) + (dy * dy)) sqrt max: 0.001.
++	nx := (dy / l) * w. ny := (dx / l) * w negated.
++	pts := { (p x + nx) @ (p y + ny). (q x + nx) @ (q y + ny). (q x - nx) @ (q y - ny). (p x - nx) @ (p y - ny) }.
++	c setPaint: col.
++	c drawShape: (c createPath: [:b | b absolute. b moveTo: pts first. pts allButFirst do: [:r | b lineTo: r ]. b close ])
++]
++
++{ #category : 'keys' }
++MK3DSceneTemplate >> cameraAt: t [
++	| keys yaw pitch dist tgt |
++	keys := scene at: 'camera' ifAbsent: [ { { 0. 0.6. 0.2. 900 } } ].
++	yaw := self valueAt: t keys: keys column: 2.
++	pitch := self valueAt: t keys: keys column: 3.
++	dist := self valueAt: t keys: keys column: 4.
++	tgt := scene at: 'target' ifAbsent: [ { 0. 0. 0 } ].
++	^ MK3DCamera target: (MKVec3 x: (tgt at: 1) y: (tgt at: 2) z: (tgt at: 3)) yaw: yaw pitch: pitch distance: dist fov: (scene at: 'fov' ifAbsent: [ 38 ])
++]
++
++{ #category : 'keys' }
++MK3DSceneTemplate >> valueAt: t keys: list column: i [
++	"linear between keys, smoothed with a smoothstep so a move starts and stops gently"
++	| a b fa den |
++	list isEmpty ifTrue: [ ^ 0 ].
++	list size = 1 ifTrue: [ ^ ((list first) at: i) asFloat ].
++	t <= ((list first) at: 1) ifTrue: [ ^ ((list first) at: i) asFloat ].
++	t >= ((list last) at: 1) ifTrue: [ ^ ((list last) at: i) asFloat ].
++	a := list first.
++	list do: [:k | (k at: 1) <= t ifTrue: [ a := k ] ].
++	b := list detect: [:k | (k at: 1) > t ] ifNone: [ list last ].
++	den := (((b at: 1) - (a at: 1)) max: 0.0001) asFloat.
++	fa := ((t - (a at: 1)) / den) min: 1 max: 0.
++	fa := fa * fa * (3 - (2 * fa)).
++	^ (((a at: i) asFloat) + ((((b at: i) asFloat) - ((a at: i) asFloat)) * fa))
++]
++
++{ #category : 'keys' }
++MK3DSceneTemplate >> anchorOf: l explode: exp [
++	| pn pt |
++	pn := l at: 'part' ifAbsent: [ nil ].
++	pn ifNotNil: [ ^ (self model3D partNamed: pn) anchor: exp ].
++	pt := l at: 'point' ifAbsent: [ { 0. 0. 0 } ].
++	^ MKVec3 x: (pt at: 1) y: (pt at: 2) z: (pt at: 3)
++]
++
++{ #category : 'helpers' }
++MK3DSceneTemplate >> rgb: aList [
++	^ Color r: (aList at: 1) g: (aList at: 2) b: (aList at: 3)
++]
+diff -ruN r10base/mk-repo/src/MK-Pipeline/MKObjLoader.class.st r11stage/mk-repo/src/MK-Pipeline/MKObjLoader.class.st
+--- r10base/mk-repo/src/MK-Pipeline/MKObjLoader.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/src/MK-Pipeline/MKObjLoader.class.st	2026-12-01 12:03:39.000000000 +0200
+@@ -0,0 +1,42 @@
++"
++Reads a Wavefront OBJ file into an MK3DMesh: v lines become vertices, f lines become faces of any
++vertex count (quads and n-gons are kept as they are, which suits the renderer), negative indices are
++resolved the way the OBJ format defines them, and texture/normal/material lines are ignored. This is
++the door to real CAD exports: a mesh modelled elsewhere can be dropped into a scene3D spec.
++"
++Class {
++	#name : 'MKObjLoader',
++	#superclass : 'Object',
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'reading' }
++MKObjLoader class >> fromFile: aPath [
++	^ self fromString: aPath asFileReference contents
++]
++
++{ #category : 'reading' }
++MKObjLoader class >> fromString: aString [
++	| verts faces |
++	verts := OrderedCollection new.
++	faces := OrderedCollection new.
++	aString lines do: [:line | | t |
++		t := line trimBoth.
++		(t beginsWith: 'v ') ifTrue: [
++			| p |
++			p := t substrings.
++			p size >= 4 ifTrue: [ verts add: (MKVec3 x: (p at: 2) asNumber y: (p at: 3) asNumber z: (p at: 4) asNumber) ] ].
++		(t beginsWith: 'f ') ifTrue: [
++			| idx |
++			idx := (t substrings allButFirst collect: [:tok | (tok findTokens: '/') first asInteger ]) asArray.
++			idx size >= 3 ifTrue: [ faces add: idx ] ] ].
++	verts isEmpty ifTrue: [ self error: 'OBJ has no v lines' ].
++	faces isEmpty ifTrue: [ self error: 'OBJ has no f lines' ].
++	^ MK3DMesh vertices: verts asArray faces: (faces collect: [:f | f collect: [:i | i > 0 ifTrue: [ i ] ifFalse: [ verts size + i + 1 ] ] ]) asArray
++]
++
++{ #category : 'reading' }
++MKObjLoader class >> fromString: aString scale: s [
++	^ (self fromString: aString) scaledBy: s
++]
+diff -ruN r10base/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st r11stage/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st
+--- r10base/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st	2026-11-30 19:15:49.000000000 +0200
++++ r11stage/mk-repo/src/MK-Pipeline/MKSpecValidator.class.st	2026-12-01 12:05:34.000000000 +0200
+@@ -57,7 +57,7 @@
+ { #category : 'accessing' }
+ MKSpecValidator >> renderRates [
+ 	"milliseconds per frame by scene kind: draw+copy+pipe+encode-tail per frame measured on this machine from the C++ review's isolated cold scene profiles, scaled uniformly so the estimate matches the measured classic full render (187 s for 2771 frames), plus one 5 s image start-up. The cached/persistent pipeline renders the same spec in ~124-153 s. Unmeasured kinds use 50. Calibrated estimate, not a promise."
+-	^ Dictionary newFrom: { 'codeTour' -> 74.7. 'diff' -> 60.8. 'outro' -> 70.1. 'table' -> 36.3. 'terminal' -> 44.4. 'title' -> 47.6 }
++	^ Dictionary newFrom: { 'codeTour' -> 74.7. 'diff' -> 60.8. 'outro' -> 70.1. 'table' -> 36.3. 'terminal' -> 44.4. 'title' -> 47.6. 'scene3D' -> 120.0 }
+ ]
+ 
+ { #category : 'accessing' }
+@@ -83,6 +83,7 @@
+ 	d at: 'erdHighlight' put: { #('nodes'). #() }.
+ 	d at: 'erdMove' put: { #('moves'). #() }.
+ 	d at: 'erdPinned' put: { #(). #('lines') }.
++	d at: 'scene3D' put: { #(). #('model' 'camera' 'explode' 'shell' 'shellParts' 'labels' 'fov' 'target' 'bgTop' 'bgBottom' 'shadow') }.
+ 	^ d
+ ]
+ 
+diff -ruN r10base/mk-repo/src/MK-Pipeline/MKVec3.class.st r11stage/mk-repo/src/MK-Pipeline/MKVec3.class.st
+--- r10base/mk-repo/src/MK-Pipeline/MKVec3.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/src/MK-Pipeline/MKVec3.class.st	2026-12-01 12:01:57.000000000 +0200
+@@ -0,0 +1,80 @@
++"
++A 3D vector: a position or a direction. Operations answer new vectors; nothing is mutated in place.
++"
++Class {
++	#name : 'MKVec3',
++	#superclass : 'Object',
++	#instVars : [ 'x', 'y', 'z' ],
++	#category : 'MK-Pipeline',
++	#package : 'MK-Pipeline'
++}
++
++{ #category : 'instance creation' }
++MKVec3 class >> x: a y: b z: c [
++	^ self new setX: a y: b z: c
++]
++
++{ #category : 'instance creation' }
++MKVec3 class >> zero [
++	^ self x: 0 y: 0 z: 0
++]
++
++{ #category : 'initialization' }
++MKVec3 >> setX: a y: b z: c [
++	x := a asFloat. y := b asFloat. z := c asFloat
++]
++
++{ #category : 'accessing' }
++MKVec3 >> x [ ^ x ]
++
++{ #category : 'accessing' }
++MKVec3 >> y [ ^ y ]
++
++{ #category : 'accessing' }
++MKVec3 >> z [ ^ z ]
++
++{ #category : 'arithmetic' }
++MKVec3 >> + a [ ^ MKVec3 x: x + a x y: y + a y z: z + a z ]
++
++{ #category : 'arithmetic' }
++MKVec3 >> - a [ ^ MKVec3 x: x - a x y: y - a y z: z - a z ]
++
++{ #category : 'arithmetic' }
++MKVec3 >> * a [ ^ MKVec3 x: x * a y: y * a z: z * a ]
++
++{ #category : 'arithmetic' }
++MKVec3 >> negated [ ^ MKVec3 x: x negated y: y negated z: z negated ]
++
++{ #category : 'arithmetic' }
++MKVec3 >> dot: a [ ^ (x * a x) + (y * a y) + (z * a z) ]
++
++{ #category : 'arithmetic' }
++MKVec3 >> cross: a [
++	^ MKVec3 x: (y * a z) - (z * a y) y: (z * a x) - (x * a z) z: (x * a y) - (y * a x)
++]
++
++{ #category : 'arithmetic' }
++MKVec3 >> length [ ^ (self dot: self) sqrt ]
++
++{ #category : 'arithmetic' }
++MKVec3 >> normalized [
++	| l |
++	l := self length.
++	l = 0 ifTrue: [ ^ MKVec3 zero ].
++	^ self * (1.0 / l)
++]
++
++{ #category : 'transform' }
++MKVec3 >> rotatedBy: r [
++	"r holds Euler angles in radians, applied X then Y then Z"
++	| cx sx cy sy cz sz a b |
++	cx := r x cos. sx := r x sin. cy := r y cos. sy := r y sin. cz := r z cos. sz := r z sin.
++	a := MKVec3 x: x y: (y * cx) - (z * sx) z: (y * sx) + (z * cx).
++	b := MKVec3 x: (a x * cy) + (a z * sy) y: a y z: (a z * cy) - (a x * sy).
++	^ MKVec3 x: (b x * cz) - (b y * sz) y: (b x * sz) + (b y * cz) z: b z
++]
++
++{ #category : 'printing' }
++MKVec3 >> printOn: s [
++	s nextPutAll: 'MKVec3('; print: x; space; print: y; space; print: z; nextPut: $)
++]
+diff -ruN r10base/mk-repo/src/MK-Tests/MK3DTest.class.st r11stage/mk-repo/src/MK-Tests/MK3DTest.class.st
+--- r10base/mk-repo/src/MK-Tests/MK3DTest.class.st	1970-01-01 02:00:00.000000000 +0200
++++ r11stage/mk-repo/src/MK-Tests/MK3DTest.class.st	2026-12-01 12:09:09.000000000 +0200
+@@ -0,0 +1,199 @@
++"
++Tests for the software 3D layer in MK-Pipeline: vector arithmetic and rotation, the procedural meshes,
++the camera projection and depth, back-face culling and painter ordering in the renderer, the parts and
++the procedural camera model, the OBJ reader, the scene3D template keys and the validator's scene3D
++schema. Nothing here renders a video; the geometry is checked numerically.
++"
++Class {
++	#name : 'MK3DTest',
++	#superclass : 'TestCase',
++	#category : 'MK-Tests',
++	#package : 'MK-Tests'
++}
++
++{ #category : 'tests' }
++MK3DTest >> testVectorArithmetic [
++	| a b |
++	a := MKVec3 x: 1 y: 2 z: 3. b := MKVec3 x: 4 y: 5 z: 6.
++	self assert: (a + b) x equals: 5.
++	self assert: (b - a) z equals: 3.
++	self assert: (a * 2) y equals: 4.
++	self assert: (a dot: b) equals: 32.
++	self assert: (a cross: b) x equals: -3.
++	self assert: (a cross: b) y equals: 6.
++	self assert: (a cross: b) z equals: -3.
++	self assert: (MKVec3 x: 3 y: 4 z: 0) length equals: 5.
++	self assert: (MKVec3 x: 0 y: 0 z: 0) normalized x equals: 0
++]
++
++{ #category : 'tests' }
++MK3DTest >> testRotationQuarterTurnAroundY [
++	| r v |
++	r := MKVec3 x: 0 y: Float pi / 2 z: 0.
++	v := (MKVec3 x: 1 y: 0 z: 0) rotatedBy: r.
++	self assert: v x abs < 1e-9.
++	self assert: v y abs < 1e-9.
++	self assert: (v z + 1) abs < 1e-9
++]
++
++{ #category : 'tests' }
++MK3DTest >> testBoxMesh [
++	| m |
++	m := MK3DMesh boxW: 10 h: 20 d: 30.
++	self assert: m vertices size equals: 8.
++	self assert: m faces size equals: 6.
++	self assert: (m faces allSatisfy: [:f | f size = 4 ]).
++	self assert: m triangleCount equals: 12
++]
++
++{ #category : 'tests' }
++MK3DTest >> testCylinderAndRingMeshes [
++	| c r |
++	c := MK3DMesh cylinderR: 5 from: 0 to: 10 sides: 12.
++	self assert: c vertices size equals: 26.
++	self assert: c faces size equals: 36.
++	r := MK3DMesh ringOuter: 10 inner: 6 from: 0 to: 4 sides: 12.
++	self assert: r vertices size equals: 48.
++	self assert: r faces size equals: 48
++]
++
++{ #category : 'tests' }
++MK3DTest >> testCameraProjectsTargetToTheCentre [
++	| cam |
++	cam := MK3DCamera target: (MKVec3 x: 0 y: 0 z: 0) yaw: 0.7 pitch: 0.3 distance: 500 fov: 38.
++	cam prepareFor: 1920 height: 1080.
++	self assert: ((cam project: (MKVec3 x: 0 y: 0 z: 0)) - (960 @ 540)) r < 1e-6.
++	self assert: (cam lastDepth - 500) abs < 1e-6
++]
++
++{ #category : 'tests' }
++MK3DTest >> testCameraRejectsPointsBehindIt [
++	| cam |
++	cam := MK3DCamera target: (MKVec3 x: 0 y: 0 z: 0) yaw: 0 pitch: 0 distance: 100 fov: 38.
++	cam prepareFor: 1920 height: 1080.
++	self assert: (cam project: (MKVec3 x: 0 y: 0 z: 400)) isNil.
++	self assert: (cam project: (MKVec3 x: 0 y: 0 z: 0)) notNil
++]
++
++{ #category : 'tests' }
++MK3DTest >> testNearerFacesHaveSmallerDepth [
++	| cam |
++	cam := MK3DCamera target: (MKVec3 x: 0 y: 0 z: 0) yaw: 0 pitch: 0 distance: 200 fov: 38.
++	cam prepareFor: 1920 height: 1080.
++	cam project: (MKVec3 x: 0 y: 0 z: 50).
++	self assert: cam lastDepth < 200.
++	cam project: (MKVec3 x: 0 y: 0 z: -50).
++	self assert: cam lastDepth > 200
++]
++
++{ #category : 'tests' }
++MK3DTest >> testRendererCullsBackFacesAndSortsByDepth [
++	| cam r part nc |
++	cam := MK3DCamera target: (MKVec3 x: 0 y: 0 z: 0) yaw: 0.6 pitch: 0.2 distance: 600 fov: 38.
++	r := MK3DRenderer camera: cam width: 1920 height: 1080.
++	part := MK3DPart name: 'box' mesh: (MK3DMesh boxW: 100 h: 100 d: 100) at: (MKVec3 zero) color: (Color r: 0.5 g: 0.5 b: 0.5).
++	nc := MKNCanvas width: 1920 height: 1080.
++	nc draw: [:c | r render: { part } explode: 0 on: c ].
++	self assert: r painted equals: 3.
++	self assert: r culled equals: 3.
++	self assert: (r faces allSatisfy: [:f | f depth > 0 ]).
++	self assert: ((1 to: r faces size - 1) allSatisfy: [:i | (r faces at: i) depth >= (r faces at: i + 1) depth ])
++]
++
++{ #category : 'tests' }
++MK3DTest >> testPartExplodeMovesTheAnchor [
++	| part |
++	part := MK3DPart name: 'p' mesh: (MK3DMesh boxW: 10 h: 10 d: 10) at: (MKVec3 x: 5 y: 0 z: 0) color: Color white.
++	part explode: (MKVec3 x: 0 y: 0 z: 100).
++	self assert: (part anchor: 0) x equals: 5.
++	self assert: (part anchor: 0.5) z equals: 50.
++	self assert: (part anchor: 1) z equals: 100
++]
++
++{ #category : 'tests' }
++MK3DTest >> testProceduralCameraModel [
++	| m |
++	m := MK3DModel named: 'camera'.
++	self assert: m parts size equals: 26.
++	self assert: m faceCount > 1000.
++	self assert: (m names includes: 'barrel').
++	self assert: ((m partNamed: 'glass2') alpha) < 1.
++	self should: [ m partNamed: 'no such part' ] raise: Error.
++	self should: [ MK3DModel named: 'teapot' ] raise: Error
++]
++
++{ #category : 'tests' }
++MK3DTest >> testObjLoader [
++	| m |
++	m := MKObjLoader fromString: 'v 0 0 0
++v 1 0 0
++v 1 1 0
++v 0 1 0
++vt 0 0
++vn 0 0 1
++f 1/1/1 2/1/1 3/1/1 4/1/1'.
++	self assert: m vertices size equals: 4.
++	self assert: m faces size equals: 1.
++	self assert: (m faces first) size equals: 4.
++	m := MKObjLoader fromString: 'v 0 0 0
++v 2 0 0
++v 0 2 0
++f -3 -2 -1'.
++	self assert: (m faces first) asArray equals: #(1 2 3).
++	self should: [ MKObjLoader fromString: 'vn 0 0 1' ] raise: Error
++]
++
++{ #category : 'tests' }
++MK3DTest >> testMeshCenteredScaledTo [
++	| m b |
++	m := (MKObjLoader fromString: 'v 10 10 10
++v 20 10 10
++v 20 20 10
++f 1 2 3') centeredScaledTo: 100.
++	b := m bounds.
++	self assert: ((b first) x + (b last) x) abs < 1e-9.
++	self assert: (((b last) x - (b first) x) - 100) abs < 1e-6
++]
++
++{ #category : 'tests' }
++MK3DTest >> testSceneTemplateKeys [
++	| sc tmpl |
++	sc := OrderedDictionary new.
++	sc at: 'kind' put: 'scene3D'.
++	sc at: 'seconds' put: 6.
++	sc at: 'camera' put: { { 0. 0. 0. 1000 }. { 6. 1. 0. 500 } }.
++	sc at: 'explode' put: { { 0. 0 }. { 3. 1 } }.
++	tmpl := MKSceneTemplate forKind: #scene3D.
++	self assert: tmpl == MK3DSceneTemplate.
++	tmpl := tmpl spec: MKVideoSpec new scene: sc.
++	self assert: tmpl plannedSeconds equals: 6.
++	self assert: (tmpl valueAt: 0 keys: (sc at: 'camera') column: 4) equals: 1000.
++	self assert: (tmpl valueAt: 6 keys: (sc at: 'camera') column: 4) equals: 500.
++	self assert: ((tmpl valueAt: 3 keys: (sc at: 'camera') column: 2) - 0.5) abs < 1e-9.
++	self assert: (tmpl valueAt: 1.5 keys: (sc at: 'explode') column: 2) equals: 0.5.
++	self assert: (tmpl valueAt: 99 keys: (sc at: 'explode') column: 2) equals: 1
++]
++
++{ #category : 'tests' }
++MK3DTest >> testScene3DValidates [
++	| d v |
++	d := Dictionary new.
++	d at: 'format' put: 'mk-video-spec'.
++	d at: 'version' put: 1.
++	d at: 'scenes' put: { (OrderedDictionary new
++		at: 'kind' put: 'scene3D';
++		at: 'seconds' put: 4;
++		at: 'model' put: 'camera';
++		at: 'camera' put: { { 0. 0.5. 0.2. 900 } };
++		at: 'labels' put: { (OrderedDictionary new at: 'text' put: 'Sensor'; at: 'part' put: 'sensor'; at: 'at' put: { 1400. 300 }; yourself) };
++		yourself) }.
++	v := MKSpecValidator new validate: d.
++	self assert: v errors isEmpty.
++	self assert: v totalSeconds equals: 4.
++	d := Dictionary new.
++	d at: 'format' put: 'mk-video-spec'.
++	d at: 'version' put: 1.
++	d at: 'scenes' put: { (OrderedDictionary new at: 'kind' put: 'scene3D'; at: 'seconds' put: 0; yourself) }.
++	v := MKSpecValidator new validate: d.
++	self assert: v errors notEmpty
++]

@@ -97,6 +97,16 @@ Kinds that need no model: title, outro, codeTour, diff, flow, table, terminal. E
 ```
 Every scene may also carry `heading`, `texts` (list of text, size, color gold|green|red|grey|white, at, from), `caption`, `seconds` (otherwise a rule or the built length). Files are relative to the spec file.
 
+### 3D scenes (round 11)
+Kind `scene3D` draws a product from `MK3DModel` through an orbiting `MK3DCamera` with `MK3DRenderer`, all of it software: projection, back-face culling, flat shading, a painter's depth sort and per-part alpha. Keys: `model` (`camera`), `camera` (`[[t, yaw, pitch, distance], ...]`), `explode` (`[[t, 0..1], ...]`), `shell` (alpha of the shell parts over time), `shellParts`, `labels` (`{text, part|point, at, from}`), `target`, `fov`, `bgTop`, `bgBottom`, `shadow`. Example: `examples/camera/camera_spec.json`.
+
+```sh
+python3 scripts/spec_render.py examples/camera/camera_spec.json --mode sheet --out out/camera_sheet.png
+python3 scripts/spec_render.py examples/camera/camera_spec.json --mode full  --out out/camera_3d.mp4
+```
+
+An imported mesh can replace the procedural parts: `MKObjLoader fromFile: 'model.obj'` answers an `MK3DMesh` (`centeredScaledTo:` normalises its size). Measured costs, what looks convincing and the renderer's limits (no z-buffer, no clipping, no textures): docs/ROUND11_3D.md.
+
 
 ## Validate a whole spec before rendering (round 8d)
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## Round 11: software 3D (scene kind scene3D)
+Nine classes added to MK-Pipeline, plus a spec kind, an example, tests and docs. No other package touched.
+- Software renderer in Smalltalk: `MKVec3`, `MK3DMesh` (box, cylinder, ring, disc), `MK3DPart`, `MK3DCamera` (orbit + perspective), `MK3DFace`, `MK3DRenderer` (back-face culling, ambient + Lambert + fill + rim + small specular, painter's algorithm far to near, per-part alpha), `MK3DModel` (procedural camera, 26 parts / 1288 faces / 1050 vertices), `MK3DSceneTemplate` (spec kind `scene3D`) and `MKObjLoader` (Wavefront OBJ, n-gons and negative indices).
+- `MKSpecValidator` knows the `scene3D` kind and its optional keys; the render estimate uses 120 ms per frame for it.
+- Measured, one CPU, 1920x1080, `examples/camera/camera_spec.json`: 460 frames / 23.0 s at 20 fps in 14.3 s wall, 1.17 MB; a full 3D frame costs 28.7-35.6 ms (background, shadow, 3D, callouts, overlay), the 3D pass alone 14 ms for 737 painted faces. Not a z-buffer: depth ordering is a painter's sort by mean face depth, there is no clipping and no texture.
+- Tests: 14 new SUnit tests (vectors, rotation, meshes, projection, depth, culling and sort order, explode anchors, the model, OBJ reading, normalisation, template keys, validator). Suite: 129 tests, 0 failures, 0 errors.
+- Docs: `docs/ROUND11_3D.md` (class map, spec keys, measured costs, limits, what a real product needs); `docs/AUTHORING.md` gained a `scene3D` section.
+
 ## Round 10: keep-warm worker and preloaded image
 Only scripts and docs changed. No engine package touched, so the 55-section regression was not rerun (the 8b run still describes the engine).
 - Preloaded image (kept): `scripts/build_snapshot.sh` and `scripts/save_repo.st` build a Pharo image with the MK baseline already loaded, keyed on the hash of the non-test sources and rebuilt only when they change; `scripts/fresh_snap.sh` runs a script in a throw-away copy of it. Startup 3.30 s -> 0.25 s per fresh image, spec validation 4.5 s -> 0.35 s, the SUnit suite 4.2 s -> 1.7 s.

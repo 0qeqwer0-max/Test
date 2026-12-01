@@ -1,0 +1,294 @@
+{
+  "format": "mk-video-spec",
+  "version": 1,
+  "title": "Inside the camera",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "output": "camera_3d.mp4",
+  "scenes": [
+    {
+      "kind": "title",
+      "seconds": 2.5,
+      "text": "Inside the camera",
+      "subtitle": "a 3D exploded view, drawn by the Pharo engine"
+    },
+    {
+      "kind": "scene3D",
+      "seconds": 4,
+      "model": "camera",
+      "heading": "Assembled",
+      "camera": [
+        [
+          0,
+          0.35,
+          0.1,
+          980
+        ],
+        [
+          4,
+          1.15,
+          0.26,
+          860
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          0
+        ]
+      ],
+      "shell": [
+        [
+          0,
+          1
+        ]
+      ],
+      "caption": "Orbit: yaw, pitch and distance are keyed in the spec file."
+    },
+    {
+      "kind": "scene3D",
+      "seconds": 5,
+      "model": "camera",
+      "heading": "Exploded view",
+      "camera": [
+        [
+          0,
+          1.3,
+          0.3,
+          980
+        ],
+        [
+          5,
+          1.6,
+          0.38,
+          1150
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          0
+        ],
+        [
+          3.2,
+          1
+        ]
+      ],
+      "shell": [
+        [
+          0,
+          1
+        ]
+      ],
+      "labels": [
+        {
+          "text": "Glass elements",
+          "part": "glass3",
+          "at": [
+            220,
+            230
+          ],
+          "from": 2.6
+        },
+        {
+          "text": "Lens mount",
+          "part": "mount",
+          "at": [
+            240,
+            520
+          ],
+          "from": 3.0
+        },
+        {
+          "text": "Sensor",
+          "part": "sensor",
+          "at": [
+            1500,
+            560
+          ],
+          "from": 3.3
+        },
+        {
+          "text": "Main board",
+          "part": "pcb",
+          "at": [
+            1480,
+            250
+          ],
+          "from": 3.6
+        },
+        {
+          "text": "Battery",
+          "part": "battery",
+          "at": [
+            1500,
+            830
+          ],
+          "from": 3.9
+        }
+      ],
+      "caption": "One amount from 0 to 1 drives every part along its own direction.",
+      "target": [
+        0,
+        20,
+        30
+      ]
+    },
+    {
+      "kind": "scene3D",
+      "seconds": 5,
+      "model": "camera",
+      "heading": "Inside the body",
+      "camera": [
+        [
+          0,
+          1.6,
+          0.38,
+          1150
+        ],
+        [
+          5,
+          0.4,
+          0.22,
+          620
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          1
+        ],
+        [
+          5,
+          0.12
+        ]
+      ],
+      "shell": [
+        [
+          0,
+          1
+        ],
+        [
+          2.5,
+          0.18
+        ]
+      ],
+      "target": [
+        0,
+        0,
+        -25
+      ],
+      "labels": [
+        {
+          "text": "Sensor on its board",
+          "part": "sensor",
+          "at": [
+            1450,
+            300
+          ],
+          "from": 3.0
+        },
+        {
+          "text": "Processor",
+          "part": "chip1",
+          "at": [
+            1450,
+            600
+          ],
+          "from": 3.4
+        },
+        {
+          "text": "Battery",
+          "part": "battery",
+          "at": [
+            1450,
+            840
+          ],
+          "from": 3.8
+        }
+      ],
+      "caption": "The shell fades to 20% alpha: a see-through body, not a true cutaway.",
+      "shellParts": [
+        "shell",
+        "frontPlate"
+      ]
+    },
+    {
+      "kind": "scene3D",
+      "seconds": 4,
+      "model": "camera",
+      "heading": "The lens",
+      "camera": [
+        [
+          0,
+          0.4,
+          0.22,
+          620
+        ],
+        [
+          4,
+          0.15,
+          0.06,
+          400
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          0.12
+        ],
+        [
+          4,
+          0.05
+        ]
+      ],
+      "shell": [
+        [
+          0,
+          0.18
+        ],
+        [
+          0.8,
+          0.55
+        ]
+      ],
+      "target": [
+        0,
+        0,
+        90
+      ],
+      "labels": [
+        {
+          "text": "Front glass",
+          "part": "glass1",
+          "at": [
+            1420,
+            300
+          ],
+          "from": 1.6
+        },
+        {
+          "text": "Aperture",
+          "part": "aperture",
+          "at": [
+            1420,
+            660
+          ],
+          "from": 2.2
+        }
+      ],
+      "caption": "Flat shading, painter's order, no textures: faceted by design.",
+      "shellParts": [
+        "shell",
+        "frontPlate"
+      ]
+    },
+    {
+      "kind": "outro",
+      "seconds": 2.5,
+      "text": "Built in Pharo",
+      "caption": "software 3D: projection, culling, shading, depth sort, callouts"
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "format": "mk-video-spec",
+  "version": 1,
+  "title": "Python is vs ==",
+  "output": "../../out/python_identity.mp4",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "scenes": [
+    {
+      "kind": "title",
+      "text": "بايثون: == مش is",
+      "subtitle": "المقارنة بالقيمة، مش بالمكان في الذاكرة",
+      "seconds": 3
+    },
+    {
+      "kind": "codeTour",
+      "file": "is_vs_eq.py",
+      "heading": "نفس القيمة، مش نفس الأوبجكت",
+      "size": 37,
+      "at": [
+        180,
+        300
+      ],
+      "cps": 200,
+      "seconds": 10,
+      "steps": [
+        {
+          "lines": [
+            1,
+            2
+          ],
+          "say": "القيمتين متساويتين",
+          "hold": 2
+        },
+        {
+          "lines": [
+            4,
+            5
+          ],
+          "say": "== بتقارن القيمة، is بتقارن الهوية",
+          "hold": 2
+        }
+      ]
+    },
+    {
+      "kind": "terminal",
+      "file": "is_vs_eq_output.txt",
+      "heading": "خرج حقيقي من python3",
+      "size": 45,
+      "at": [
+        430,
+        360
+      ],
+      "speed": 100,
+      "seconds": 4,
+      "caption": "True بعدين False: نفس القيمة، مش نفس الأوبجكت"
+    },
+    {
+      "kind": "diff",
+      "heading": "الغلطة الشائعة: is مع النص",
+      "old": [
+        "if answer is \"yes\":",
+        "    print(\"ok\")"
+      ],
+      "new": [
+        "if answer == \"yes\":",
+        "    print(\"ok\")"
+      ],
+      "at": [
+        210,
+        350
+      ],
+      "size": 38,
+      "seconds": 7,
+      "caption": "استخدم == مع أي قيمة"
+    },
+    {
+      "kind": "terminal",
+      "file": "is_vs_eq_join_output.txt",
+      "heading": "بعد الإصلاح، تشغيل حقيقي",
+      "at": [
+        430,
+        360
+      ],
+      "size": 45,
+      "speed": 100,
+      "seconds": 4,
+      "caption": "== رجعت True، و is رجعت False"
+    },
+    {
+      "kind": "outro",
+      "text": "is للسؤال: هو نفس الأوبجكت؟ == للسؤال: القيمة واحدة؟",
+      "seconds": 3
+    }
+  ]
+}

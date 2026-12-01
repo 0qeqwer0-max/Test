@@ -1,0 +1,158 @@
+"
+A software renderer: takes the parts of a model at one instant, projects their vertices through an
+MK3DCamera, drops the faces that turn away from the camera, shades the rest with a fixed world light
+(Lambert plus a rim term plus a small specular), sorts what is left by depth, farthest first, and
+paints the polygons with the Athens canvas. That is a painter's algorithm: there is no per-pixel
+depth buffer, so two faces that cut through each other can come out in the wrong order.
+"
+Class {
+	#name : 'MK3DRenderer',
+	#superclass : 'Object',
+	#instVars : [ 'camera', 'width', 'height', 'light', 'fill', 'fillStrength', 'ambient', 'diffuse', 'rimStrength', 'specular', 'shininess', 'faces', 'painted', 'culled', 'behind', 'shadeCache' ],
+	#category : 'MK-Pipeline',
+	#package : 'MK-Pipeline'
+}
+
+{ #category : 'instance creation' }
+MK3DRenderer class >> camera: cam width: w height: h [
+	^ self new setCamera: cam width: w height: h
+]
+
+{ #category : 'initialization' }
+MK3DRenderer >> setCamera: cam width: w height: h [
+	camera := cam. width := w. height := h.
+	light := (MKVec3 x: -0.30 y: 0.70 z: 0.65) normalized.
+	fill := (MKVec3 x: 0.75 y: 0.15 z: 0.64) normalized.
+	fillStrength := 0.20.
+	ambient := 0.28. diffuse := 0.85. rimStrength := 0.40. specular := 0.35. shininess := 22.
+	shadeCache := Dictionary new.
+	painted := 0. culled := 0. behind := 0
+]
+
+{ #category : 'accessing' }
+MK3DRenderer >> camera [ ^ camera ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> camera: c [ camera := c ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> width [ ^ width ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> width: w [ width := w ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> height [ ^ height ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> height: h [ height := h ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> light: v [ light := v normalized ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> ambient: a diffuse: d [
+	ambient := a. diffuse := d
+]
+
+{ #category : 'accessing' }
+MK3DRenderer >> faces [ ^ faces ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> painted [ ^ painted ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> culled [ ^ culled ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> behind [ ^ behind ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> stats [
+	^ 'faces ', faces size printString, ' painted ', painted printString, ' culled ', culled printString, ' offscreen ', behind printString
+]
+
+{ #category : 'rendering' }
+MK3DRenderer >> render: parts explode: amount on: c [
+	"draws every part at this explode amount and answers the number of painted faces"
+	camera prepareFor: width height: height.
+	faces := OrderedCollection new.
+	painted := 0. culled := 0. behind := 0.
+	parts do: [:p | self addFacesOf: p explode: amount ].
+	faces := faces asArray.
+	faces sort: [:a :b | a depth >= b depth ].
+	faces do: [:f | f drawOn: c. painted := painted + 1 ].
+	^ painted
+]
+
+{ #category : 'rendering' }
+MK3DRenderer >> addFacesOf: part explode: amount [
+	| verts pts dep alpha |
+	alpha := part alpha.
+	alpha <= 0.02 ifTrue: [ ^ self ].
+	verts := part worldVertices: amount.
+	pts := Array new: verts size.
+	dep := Array new: verts size.
+	1 to: verts size do: [:i | | v |
+		v := verts at: i.
+		pts at: i put: (camera project: v).
+		dep at: i put: camera lastDepth ].
+	part mesh faces do: [:f | | sp n ctr d ok |
+		ok := true. d := 0.
+		sp := Array new: f size.
+		1 to: f size do: [:k | | q |
+			q := pts at: (f at: k).
+			q isNil ifTrue: [ ok := false ] ifFalse: [ sp at: k put: q ].
+			d := d + (dep at: (f at: k)) ].
+		ok
+			ifTrue: [ | vis |
+				n := self normalOf: f verts: verts.
+				ctr := self centerOf: f verts: verts.
+				vis := camera seesNormal: n at: ctr.
+				vis
+					ifTrue: [ faces add: (MK3DFace points: sp depth: d / f size color: (self shade: part normal: n center: ctr) part: part name) ]
+					ifFalse: [ culled := culled + 1 ] ]
+			ifFalse: [ behind := behind + 1 ] ]
+]
+
+{ #category : 'rendering' }
+MK3DRenderer >> normalOf: f verts: verts [
+	| a b c u v |
+	a := verts at: (f at: 1). b := verts at: (f at: 2). c := verts at: (f at: 3).
+	u := b - a. v := c - a.
+	^ (u cross: v) normalized
+]
+
+{ #category : 'rendering' }
+MK3DRenderer >> centerOf: f verts: verts [
+	| s n |
+	s := MKVec3 zero. n := f size.
+	f do: [:i | s := s + (verts at: i) ].
+	^ s * (1.0 / n)
+]
+
+{ #category : 'shading' }
+MK3DRenderer >> shade: part normal: n center: ctr [
+	"ambient + Lambert + rim, a little specular; cached per part and brightness so one frame does not
+	build thousands of Color objects"
+	| base lam lam2 vd h rim spec k key col bucket |
+	base := part color.
+	lam := (n dot: light) max: 0.
+	lam2 := (n dot: fill) max: 0.
+	vd := (ctr - camera eye) normalized.
+	rim := 1.0 - ((n dot: vd) abs).
+	h := (light + vd) normalized.
+	spec := ((n dot: h) max: 0) raisedTo: shininess.
+	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
+	bucket := (k * 48) rounded.
+	key := part name, ':', bucket printString, ':', ((spec * 12) rounded) printString, ':', ((part alpha * 20) rounded) printString.
+	col := shadeCache at: key ifAbsent: [ nil ].
+	col ifNotNil: [ ^ col ].
+	col := Color
+		r: (((base red * k) + (spec * specular)) min: 1.0)
+		g: (((base green * k) + (spec * specular)) min: 1.0)
+		b: (((base blue * k) + (spec * specular * 1.1)) min: 1.0)
+		alpha: part alpha.
+	shadeCache at: key put: col.
+	^ col
+]

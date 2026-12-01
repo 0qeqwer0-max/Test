@@ -57,7 +57,7 @@ MKSpecValidator >> totalSeconds [
 { #category : 'accessing' }
 MKSpecValidator >> renderRates [
 	"milliseconds per frame by scene kind: draw+copy+pipe+encode-tail per frame measured on this machine from the C++ review's isolated cold scene profiles, scaled uniformly so the estimate matches the measured classic full render (187 s for 2771 frames), plus one 5 s image start-up. The cached/persistent pipeline renders the same spec in ~124-153 s. Unmeasured kinds use 50. Calibrated estimate, not a promise."
-	^ Dictionary newFrom: { 'codeTour' -> 74.7. 'diff' -> 60.8. 'outro' -> 70.1. 'table' -> 36.3. 'terminal' -> 44.4. 'title' -> 47.6 }
+	^ Dictionary newFrom: { 'codeTour' -> 74.7. 'diff' -> 60.8. 'outro' -> 70.1. 'table' -> 36.3. 'terminal' -> 44.4. 'title' -> 47.6. 'scene3D' -> 120.0 }
 ]
 
 { #category : 'accessing' }
@@ -83,6 +83,7 @@ MKSpecValidator class >> schema [
 	d at: 'erdHighlight' put: { #('nodes'). #() }.
 	d at: 'erdMove' put: { #('moves'). #() }.
 	d at: 'erdPinned' put: { #(). #('lines') }.
+	d at: 'scene3D' put: { #(). #('model' 'camera' 'explode' 'shell' 'shellParts' 'labels' 'fov' 'target' 'bgTop' 'bgBottom' 'shadow') }.
 	^ d
 ]
 
