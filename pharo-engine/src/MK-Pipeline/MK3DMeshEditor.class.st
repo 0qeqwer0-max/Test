@@ -390,7 +390,19 @@ MK3DMeshEditor >> recipe: steps [
 		op = 'remove' ifTrue: [ self remove: (self select: (st at: 'select')) ].
 		op = 'tint' ifTrue: [ self tint: (self select: (st at: 'select')) rgb: (st at: 'rgb') mix: (st at: 'mix' ifAbsent: [ 0.5 ]) ].
 		op = 'move' ifTrue: [ | b | b := st at: 'by'. self move: (self select: (st at: 'select')) by: (MKVec3 x: (b at: 1) y: (b at: 2) z: (b at: 3)) ].
-		op = 'panel' ifTrue: [ self addPanel: st ] ]
+		op = 'panel' ifTrue: [ self addPanel: st ].
+		op = 'diagnose_labels' ifTrue: [ self tintEachLabelDifferently ] ]
+]
+
+{ #category : 'operations' }
+MK3DMeshEditor >> tintEachLabelDifferently [
+	"diagnostic: every label gets its own flat colour (mix 1), to see which triangles a recipe really reached"
+	| pal i |
+	pal := #(#(1 0.1 0.1) #(0.1 1 0.1) #(0.2 0.4 1) #(1 1 0.1) #(1 0.1 1) #(0.1 1 1) #(1 0.6 0.1) #(0.6 0.3 1)).
+	i := 0.
+	self labelCounts keys sorted do: [:l |
+		i := i + 1.
+		self tint: (self select: { 'label' -> l } asDictionary) rgb: (pal at: i - 1 \\ pal size + 1) mix: 1 ]
 ]
 
 { #category : 'converting' }

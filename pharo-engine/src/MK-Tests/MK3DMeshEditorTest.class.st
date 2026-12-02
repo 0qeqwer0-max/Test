@@ -147,3 +147,15 @@ MK3DMeshEditorTest >> testRecipeRunnerAndRoundTripToGroups [
 	self assert: ((groups detect: [:a | a key = 'left' ]) value colors allSatisfy: [:c | (c at: 2) = 1 ]).
 	self assert: ((groups detect: [:a | a key = 'leather' ]) value colors allSatisfy: [:c | (c at: 2) = 0 ])
 ]
+
+{ #category : 'tests' }
+MK3DMeshEditorTest >> testDiagnoseLabelsGivesEachLabelItsOwnColour [
+	| ed groups cols |
+	ed := self stripEditor.
+	ed recipe: (self j: '[{"op":"label","select":{"box":[-9,-9,-9,0.5,9,9]},"name":"left"},{"op":"diagnose_labels"}]').
+	groups := ed asGroups.
+	self assert: groups size equals: 2.
+	cols := groups collect: [:g | g value colors first ].
+	self deny: cols first = cols last.
+	groups do: [:g | self assert: (g value colors allSatisfy: [:c | c = g value colors first ]) ]
+]
