@@ -83,7 +83,7 @@ MKSpecValidator class >> schema [
 	d at: 'erdHighlight' put: { #('nodes'). #() }.
 	d at: 'erdMove' put: { #('moves'). #() }.
 	d at: 'erdPinned' put: { #(). #('lines') }.
-	d at: 'scene3D' put: { #(). #('model' 'obj' 'scale' 'kit' 'parts' 'extras' 'renderer' 'aa' 'camera' 'explode' 'shell' 'shellParts' 'labels' 'fov' 'target' 'bgTop' 'bgBottom' 'shadow' 'glow' 'light' 'texture' 'textureLevels' 'quality') }.
+	d at: 'scene3D' put: { #(). #('model' 'obj' 'scale' 'kit' 'parts' 'extras' 'renderer' 'aa' 'camera' 'explode' 'shell' 'shellParts' 'labels' 'fov' 'target' 'bgTop' 'bgBottom' 'shadow' 'glow' 'light' 'texture' 'textureLevels' 'quality' 'edit') }.
 	^ d
 ]
 

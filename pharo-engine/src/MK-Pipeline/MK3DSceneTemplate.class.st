@@ -37,7 +37,7 @@ MK3DSceneTemplate >> buildModel [
 	"a procedural model by name, or a real mesh from an OBJ file (one part per material group)"
 	| m |
 	m := (scene includesKey: 'obj')
-		ifTrue: [ MK3DModel fromObj: (spec resolvePath: (scene at: 'obj')) scale: (scene at: 'scale' ifAbsent: [ 260 ]) ]
+		ifTrue: [ self buildFromObj ]
 		ifFalse: [ (scene includesKey: 'kit')
 			ifTrue: [ MK3DKit build: (scene at: 'kit') ]
 			ifFalse: [ MK3DModel named: (scene at: 'model' ifAbsent: [ 'camera' ]) ] ].
@@ -45,6 +45,19 @@ MK3DSceneTemplate >> buildModel [
 	self applyPartOverrides: m.
 	self buildExtras: m.
 	^ m
+]
+
+{ #category : 'accessing' }
+MK3DSceneTemplate >> buildFromObj [
+	"scene key edit: a list of MK3DMeshEditor steps (subdivide, split_plane, label, remove, tint, move, panel) run on the
+	OBJ groups before the model is built, so a recipe can cut, relabel or add panels without writing a new OBJ"
+	| groups ed |
+	groups := MKObjLoader groupsFromFile: (spec resolvePath: (scene at: 'obj')).
+	(scene includesKey: 'edit') ifTrue: [
+		ed := MK3DMeshEditor fromGroups: groups.
+		ed recipe: (scene at: 'edit').
+		groups := ed asGroups ].
+	^ MK3DModel fromGroups: groups scale: (scene at: 'scale' ifAbsent: [ 260 ])
 ]
 
 { #category : 'accessing' }

@@ -1,0 +1,78 @@
+{
+ "format": "mk-video-spec",
+ "version": 1,
+ "title": "after",
+ "width": 1920,
+ "height": 1080,
+ "fps": 5,
+ "output": "strip_split_plane.mp4",
+ "scenes": [
+  {
+   "kind": "scene3D",
+   "seconds": 1,
+   "renderer": "depth",
+   "aa": 1,
+   "obj": "strip.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.0,
+     0.0,
+     500
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "parts": [
+    {
+     "name": "base",
+     "color": [
+      0.8,
+      0.8,
+      0.85
+     ]
+    },
+    {
+     "name": "leather",
+     "color": [
+      0.25,
+      0.12,
+      0.05
+     ]
+    }
+   ],
+   "edit": [
+    {
+     "op": "split_plane",
+     "axis": "x",
+     "at": 0.5
+    },
+    {
+     "op": "label",
+     "select": {
+      "box": [
+       -1,
+       -1,
+       -1,
+       0.5,
+       1,
+       1
+      ]
+     },
+     "name": "leather"
+    }
+   ]
+  }
+ ]
+}

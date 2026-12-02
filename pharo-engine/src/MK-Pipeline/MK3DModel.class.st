@@ -117,8 +117,13 @@ MK3DModel class >> boundsOf: groupPairs [
 MK3DModel class >> fromObj: aPath scale: aSize [
 	"a real mesh: one part per usemtl/o/g group, centred on the origin and scaled so the longest side
 	is aSize. The caller sets colours and explode directions (MK3DSceneTemplate reads them from the spec)."
-	| groups b lo hi c ext k m |
-	groups := MKObjLoader groupsFromFile: aPath.
+	^ self fromGroups: (MKObjLoader groupsFromFile: aPath) scale: aSize
+]
+
+{ #category : 'instance creation' }
+MK3DModel class >> fromGroups: groups scale: aSize [
+	"the same as fromObj:scale: for groups already in memory (name -> MK3DMesh), e.g. after MK3DMeshEditor edits"
+	| b lo hi c ext k m |
 	b := self boundsOf: groups.
 	lo := b first. hi := b last.
 	c := (lo + hi) * 0.5.
