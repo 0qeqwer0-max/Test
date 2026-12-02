@@ -328,6 +328,7 @@ MK3DMeshEditor >> addPanel: pn [
 	(the side its normal points to; this rasteriser culls back faces), label. Same keys as assemble.py panels."
 	| ax o1 o2 sg q idx flip n |
 	(pn at: 'shape' ifAbsent: [ 'flat' ]) = 'cyl' ifTrue: [ ^ self addCylinderWall: pn ].
+	(pn at: 'shape' ifAbsent: [ 'flat' ]) = 'disc' ifTrue: [ ^ self addDiscPanel: pn ].
 	ax := self axisIndex: (pn at: 'axis'). o1 := #(2 1 1) at: ax. o2 := #(3 3 2) at: ax.
 	sg := pn at: 'facing' ifAbsent: [ 1 ].
 	q := { { (pn at: 'lo') at: 1. (pn at: 'lo') at: 2 }. { (pn at: 'hi') at: 1. (pn at: 'lo') at: 2 }.
@@ -379,6 +380,86 @@ MK3DMeshEditor >> flipInwardCylinder: nv triangles: nt axis: ax centre: c [
 		first to: tris size do: [:i | | q | q := tris at: i. tris at: i put: { q at: 1. q at: 3. q at: 2 } ] ]
 ]
 
+{ #category : 'editing' }
+MK3DMeshEditor >> rotate: sel axis: axisName degrees: deg about: aboutOrNil [
+	"rotates the vertices of the selected triangles about an axis through 'about' {x y z} (default: their centre).
+	Vertices shared with unselected triangles are split first. Same convention as mesh_edit.py rotate."
+	| used i j a cs sn c n |
+	self splitSharedVerticesFor: sel.
+	used := Set new.
+	1 to: tris size do: [:t | (sel at: t) ifTrue: [ (tris at: t) do: [:v | used add: v ] ] ].
+	used isEmpty ifTrue: [ ^ self ].
+	n := used size.
+	c := aboutOrNil
+		ifNil: [ | sx sy sz | sx := 0. sy := 0. sz := 0.
+			used do: [:v | | p | p := verts at: v. sx := sx + p x. sy := sy + p y. sz := sz + p z ].
+			{ sx / n. sy / n. sz / n } ]
+		ifNotNil: [:o | o ].
+	i := { 2. 3. 1 } at: (self axisIndex: axisName). j := { 3. 1. 2 } at: (self axisIndex: axisName).
+	a := deg degreesToRadians. cs := a cos. sn := a sin.
+	used do: [:v | | p q ci cj |
+		p := verts at: v. q := { p x - (c at: 1). p y - (c at: 2). p z - (c at: 3) }.
+		ci := q at: i. cj := q at: j.
+		q at: i put: (cs * ci) - (sn * cj). q at: j put: (sn * ci) + (cs * cj).
+		verts at: v put: (MKVec3 x: (q at: 1) + (c at: 1) y: (q at: 2) + (c at: 2) z: (q at: 3) + (c at: 3)) ]
+]
+
+{ #category : 'editing' }
+MK3DMeshEditor >> componentIds [
+	"connected components over shared vertex indices: an Array, one component number per triangle"
+	| parent find ids |
+	parent := (1 to: verts size) asArray.
+	find := nil.
+	find := [:x | | r | r := x. [ (parent at: r) = r ] whileFalse: [ r := parent at: r ]. parent at: x put: r. r ].
+	tris do: [:t | 1 to: 2 do: [:k | | ra rb |
+		ra := find value: (t at: k). rb := find value: (t at: k + 1).
+		ra = rb ifFalse: [ parent at: rb put: ra ] ] ].
+	ids := tris collect: [:t | find value: (t at: 1) ].
+	^ ids asArray
+]
+
+{ #category : 'editing' }
+MK3DMeshEditor >> weld [
+	"merges vertices at the same position (6 digits), so components and shared-edge logic see one surface"
+	| map newIdx |
+	map := Dictionary new. newIdx := Array new: verts size.
+	1 to: verts size do: [:k | | p key |
+		p := verts at: k.
+		key := { (p x * 1000000) rounded. (p y * 1000000) rounded. (p z * 1000000) rounded }.
+		newIdx at: k put: (map at: key ifAbsentPut: [ k ]) ].
+	tris := tris collect: [:t | { newIdx at: (t at: 1). newIdx at: (t at: 2). newIdx at: (t at: 3) } ]
+]
+
+{ #category : 'editing' }
+MK3DMeshEditor >> dropSmall: minTris [
+	"removes connected components with fewer than minTris triangles (floating fragments); weld first for unwelded meshes"
+	| ids counts sel |
+	ids := self componentIds. counts := Dictionary new.
+	ids do: [:k | counts at: k put: (counts at: k ifAbsent: [ 0 ]) + 1 ].
+	sel := ids collect: [:k | (counts at: k) < minTris ].
+	self remove: sel
+]
+
+{ #category : 'panels' }
+MK3DMeshEditor >> addDiscPanel: pn [
+	"a flat disc or ring (blocker disc, bezel ring): axis, at, c {a b}, r (outer), rmin (default 0), n sides, facing 1|-1, label"
+	| ax o1 o2 n c r r0 sg lbl rows |
+	ax := self axisIndex: (pn at: 'axis'). o1 := #(2 1 1) at: ax. o2 := #(3 3 2) at: ax.
+	n := pn at: 'n' ifAbsent: [ 48 ]. c := pn at: 'c'. r := pn at: 'r'. r0 := pn at: 'rmin' ifAbsent: [ 0 ].
+	sg := pn at: 'facing' ifAbsent: [ 1 ]. lbl := pn at: 'label' ifAbsent: [ 'interior' ].
+	rows := { r0. r } collect: [:rad | (1 to: n) collect: [:k | | a p |
+		a := (k - 1) / n * 2 * Float pi. p := Array new: 3.
+		p at: ax put: (pn at: 'at'). p at: o1 put: (c at: 1) + (rad * a cos). p at: o2 put: (c at: 2) + (rad * a sin).
+		self addVertex: (MKVec3 x: (p at: 1) y: (p at: 2) z: (p at: 3)) ] ].
+	1 to: n do: [:k | | k2 a b d e q |
+		k2 := k \\ n + 1. a := rows first at: k. b := rows first at: k2. d := rows last at: k2. e := rows last at: k.
+		q := { { a. b. d }. { a. d. e } }.
+		q do: [:t | | nv tt |
+			nv := ((verts at: (t at: 2)) - (verts at: (t at: 1))) cross: ((verts at: (t at: 3)) - (verts at: (t at: 1))).
+			tt := (self component: ax of: nv) * sg < 0 ifTrue: [ { t at: 1. t at: 3. t at: 2 } ] ifFalse: [ t ].
+			nv length > 1.0e-12 ifTrue: [ tris add: tt. labels add: lbl ] ] ]
+]
+
 { #category : 'recipes' }
 MK3DMeshEditor >> recipe: steps [
 	"runs a list of step Dictionaries (the mesh_edit.py JSON schema): subdivide, split_plane, label, remove, tint, move, panel"
@@ -391,6 +472,9 @@ MK3DMeshEditor >> recipe: steps [
 		op = 'tint' ifTrue: [ self tint: (self select: (st at: 'select')) rgb: (st at: 'rgb') mix: (st at: 'mix' ifAbsent: [ 0.5 ]) ].
 		op = 'move' ifTrue: [ | b | b := st at: 'by'. self move: (self select: (st at: 'select')) by: (MKVec3 x: (b at: 1) y: (b at: 2) z: (b at: 3)) ].
 		op = 'panel' ifTrue: [ self addPanel: st ].
+		op = 'weld' ifTrue: [ self weld ].
+		op = 'drop_small' ifTrue: [ self dropSmall: (st at: 'min_tris') ].
+		op = 'rotate' ifTrue: [ self rotate: (self select: (st at: 'select')) axis: (st at: 'axis') degrees: (st at: 'degrees') about: (st at: 'about' ifAbsent: [ nil ]) ].
 		op = 'diagnose_labels' ifTrue: [ self tintEachLabelDifferently ] ]
 ]
 

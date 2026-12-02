@@ -1,0 +1,128 @@
+{
+ "format": "mk-video-spec",
+ "version": 1,
+ "title": "rbefore",
+ "width": 1920,
+ "height": 1080,
+ "fps": 5,
+ "output": "real_leather_before.mp4",
+ "scenes": [
+  {
+   "kind": "scene3D",
+   "seconds": 1,
+   "renderer": "depth",
+   "aa": 2,
+   "obj": "../camera/camera_trellis_split.obj",
+   "scale": 260,
+   "camera": [
+    [
+     0,
+     0.5,
+     0.25,
+     300
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shell": [
+    [
+     0,
+     1
+    ]
+   ],
+   "light": true,
+   "glow": false,
+   "bgTop": [
+    0.93,
+    0.93,
+    0.94
+   ],
+   "bgBottom": [
+    0.8,
+    0.8,
+    0.82
+   ],
+   "parts": [
+    {
+     "name": "body",
+     "color": [
+      0.85,
+      0.85,
+      0.88
+     ]
+    },
+    {
+     "name": "leather",
+     "color": [
+      0.25,
+      0.1,
+      0.04
+     ]
+    },
+    {
+     "name": "top",
+     "color": [
+      0.85,
+      0.85,
+      0.88
+     ]
+    },
+    {
+     "name": "endcap",
+     "color": [
+      0.85,
+      0.85,
+      0.88
+     ]
+    },
+    {
+     "name": "grip",
+     "color": [
+      0.85,
+      0.85,
+      0.88
+     ]
+    }
+   ],
+   "edit": [
+    {
+     "op": "label",
+     "select": {
+      "all": [
+       {
+        "label": "body"
+       },
+       {
+        "box": [
+         -100,
+         -100,
+         -200,
+         0,
+         100,
+         100
+        ]
+       }
+      ]
+     },
+     "name": "leather"
+    },
+    {
+     "op": "tint",
+     "select": {
+      "label": "leather"
+     },
+     "rgb": [
+      0.25,
+      0.1,
+      0.04
+     ],
+     "mix": 1
+    }
+   ]
+  }
+ ]
+}

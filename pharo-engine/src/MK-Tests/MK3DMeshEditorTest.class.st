@@ -159,3 +159,48 @@ MK3DMeshEditorTest >> testDiagnoseLabelsGivesEachLabelItsOwnColour [
 	self deny: cols first = cols last.
 	groups do: [:g | self assert: (g value colors allSatisfy: [:c | c = g value colors first ]) ]
 ]
+
+{ #category : 'tests' }
+MK3DMeshEditorTest >> testRotateTurnsSelectionAboutItsCentre [
+	| ed bb |
+	ed := self stripEditor.
+	ed recipe: (self j: '[{"op":"rotate","select":{"box":[-9,-9,-9,9,9,9]},"axis":"z","degrees":90}]').
+	bb := ed bounds.
+	"a 1 x 0.1 strip turned by 90 degrees is 0.1 wide and 1 tall"
+	self assert: ((bb last at: 1) - (bb first at: 1)) closeTo: 0.1.
+	self assert: ((bb last at: 2) - (bb first at: 2)) closeTo: 1
+]
+
+{ #category : 'tests' }
+MK3DMeshEditorTest >> testDropSmallRemovesFloatingFragments [
+	| ed before |
+	ed := self stripEditor.
+	before := ed triangleCount.
+	ed recipe: (self j: '[{"op":"panel","axis":"z","at":5,"lo":[0,0],"hi":[1,1],"facing":1,"label":"frag"},{"op":"drop_small","min_tris":5}]').
+	self assert: ed triangleCount equals: before.
+	self assert: (ed labelCounts includesKey: 'frag') not
+]
+
+{ #category : 'tests' }
+MK3DMeshEditorTest >> testWeldJoinsDuplicatedVerticesSoComponentsMerge [
+	| ed a b |
+	ed := self stripEditor.
+	ed recipe: (self j: '[{"op":"move","select":{"box":[-1,-1,-1,0.5,1,1]},"by":[0,0,0]}]').
+	"move split the shared vertices: two components until weld"
+	a := ed componentIds asSet size.
+	ed weld.
+	b := ed componentIds asSet size.
+	self assert: a > b.
+	self assert: b equals: 1
+]
+
+{ #category : 'tests' }
+MK3DMeshEditorTest >> testDiscPanelFacesTheRequestedSide [
+	| ed area |
+	ed := MK3DMeshEditor new.
+	ed recipe: (self j: '[{"op":"panel","shape":"disc","axis":"z","at":0,"c":[0,0],"r":1,"rmin":0.5,"n":32,"facing":-1,"label":"ring"}]').
+	self assert: ed triangleCount equals: 64.
+	1 to: ed triangleCount do: [:i | self assert: (ed normalOf: i) z < 0 ].
+	area := self area: ed.
+	self assert: (area - (Float pi * 0.75)) abs < 0.1
+]
