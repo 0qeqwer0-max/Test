@@ -267,3 +267,9 @@ Only MK-Pipeline, MK-Tests, scripts and docs changed. No engine package touched,
 - assemble_rear_clean.json: inset seam bezel around the back-door opening (four thin `seam` quads hugging the cut edge) hides the ragged opening cut; two steel film rails on the cavity back wall; floor/wall panels overlap by 0.008 to close grazing-angle hairlines.
 - New example assemble_front_exploded.json: front three-quarter exploded view. Its cavity panels are clamped to z=-0.15 because the front plate is recessed (leather z=-0.06, viewfinder window z=-0.12) and full-depth panels poke through it from a front view.
 - Dropped the dead `liner` key from the clean recipes: steps_after removes all interior faces before panels are added, so the liner never survived to the render.
+
+## Round 21: mesh editing in the engine
+- New MK3DMeshEditor (MK-Pipeline): Smalltalk twin of scripts/mesh_edit.py and the panel helpers in assemble.py. Selectors box, plane, fplane, facing, disc, label, not, all, any (same JSON schema); subdivide:times:, remove:, label:as:, move:by:, tint:rgb:mix: (both split shared vertices), addPanel: (flat quad, facing +1/-1), addCylinderWall:, recipe: (JSON step list), asGroups (back to MK3DMeshes for the renderer).
+- New splitAtPlane:at: clips every triangle that crosses a plane, so box/plane selections that test triangle centroids end exactly on the plane. This is the general fix for the sawtooth edge seen at material boundaries (centroid tests on long thin triangles).
+- MK3DMeshEditorTest: 9 tests (area preservation, exact cut, normals, colour interpolation, panel facing, cylinder inward, recipe round trip).
+- scripts/compat10.st and scripts/run_tests10.st: run on Pharo 10 (no Float64Array, PackageOrganizer default is nil). 138 tests, 1 pre-existing error on Pharo 10 (MKLayoutEngineTest testEditorDragSaveResetHeadless).
