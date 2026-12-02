@@ -1,0 +1,66 @@
+{
+  "mode": "full",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "preset": "veryfast",
+  "jobs": 1,
+  "persistent": false,
+  "worker_reused": false,
+  "snapshot_seconds": 3.097,
+  "hits": 0,
+  "misses": 6,
+  "scenes": [
+    {
+      "scene": 1,
+      "cache": "miss",
+      "seconds": 1.893,
+      "profile": [
+        "PROFILE scene=1 frames=60 reused=48 build_ms=0 draw_ms=757 copy_ms=9 pipe_ms=569 encode_tail_ms=205"
+      ]
+    },
+    {
+      "scene": 2,
+      "cache": "miss",
+      "seconds": 4.963,
+      "profile": [
+        "PROFILE scene=2 frames=200 reused=142 build_ms=40 draw_ms=2280 copy_ms=54 pipe_ms=1844 encode_tail_ms=251"
+      ]
+    },
+    {
+      "scene": 3,
+      "cache": "miss",
+      "seconds": 1.986,
+      "profile": [
+        "PROFILE scene=3 frames=80 reused=56 build_ms=23 draw_ms=751 copy_ms=18 pipe_ms=632 encode_tail_ms=215"
+      ]
+    },
+    {
+      "scene": 4,
+      "cache": "miss",
+      "seconds": 3.638,
+      "profile": [
+        "PROFILE scene=4 frames=140 reused=68 build_ms=0 draw_ms=2106 copy_ms=47 pipe_ms=826 encode_tail_ms=218"
+      ]
+    },
+    {
+      "scene": 5,
+      "cache": "miss",
+      "seconds": 1.922,
+      "profile": [
+        "PROFILE scene=5 frames=80 reused=56 build_ms=23 draw_ms=595 copy_ms=12 pipe_ms=664 encode_tail_ms=215"
+      ]
+    },
+    {
+      "scene": 6,
+      "cache": "miss",
+      "seconds": 1.925,
+      "profile": [
+        "PROFILE scene=6 frames=60 reused=54 build_ms=0 draw_ms=636 copy_ms=6 pipe_ms=673 encode_tail_ms=238"
+      ]
+    }
+  ],
+  "concat_seconds": 0.026,
+  "wall_seconds": 19.715,
+  "output": "/tmp/mk-work/pharo-engine/out/fast_identity.mp4"
+}
