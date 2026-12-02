@@ -1,8 +1,9 @@
 "MK gallery: one section per tool family (1..54, 99). env MK_SECTION (or MKT_SECTION) = section, MKT_FPS = fps, MKT_OUT = output file. Run with scripts/run_gallery.sh"
 [ | showObj tri mk M an tx col sel tl secs out titleBlock sections n |
 [ | repo |
+(Smalltalk globals includesKey: #MKMob) ifFalse: [ "a preloaded image (scripts/build_snapshot.sh, fresh_snap.sh) already has the engine: skip the load"
 repo := OSEnvironment current at: 'MK_REPO' ifAbsent: [ FileSystem workingDirectory fullName ].
-((repo, '/scripts/load_repo.st') asFileReference) readStreamDo: [:s | Smalltalk compiler evaluate: s upToEnd ] ] value.
+((repo, '/scripts/load_repo.st') asFileReference) readStreamDo: [:s | Smalltalk compiler evaluate: s upToEnd ] ] ] value.
 sel := (OSEnvironment current at: 'MK_SECTION' ifAbsent: [ '1' ]) asNumber.
 M := Smalltalk globals at: #MKMob.
 col := Dictionary new.
