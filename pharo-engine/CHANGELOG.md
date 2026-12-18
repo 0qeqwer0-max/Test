@@ -1,5 +1,13 @@
 # Changelog
 
+## Round 23: array track for code lessons
+- `MKArrayTrack` (MK-Toolkit-Code): value cells, a compared pair with a comparison chip, swaps that arc the value labels to the other cell, a shrinking end marker for the active range with a bound badge, and green overlays on the sorted tail. Driven from a timeline.
+- `MKKeys` kind `position`: keyframed absolute moves ({time. {x. y}}), so one mobject can be moved many times from one keys list without drift.
+- `codeTour` scene keys `array`, `arraySize`, `arrayAt`, `arrayFrom`, `arrayLimit`, `arrayFrozen`; a step's `array` object drives the track: `limit`, `bound` (+ `keep`), `compare`, `swap`, `set`, `freeze`. New scene key `speed` scales typing time including the per-token floor.
+- Tests: `MKArrayTrackTest` (10 tests, pass on Pharo 12).
+- Example `examples/cpp/bubble_sort_spec.json` (the user's bubble sort, Arabic captions, 77 s).
+- Known limit: Pango renders mixed Arabic + multi-token Latin/digit runs in reverse order inside one string ("4 - i - 1" comes out "i - 1 - 4", "10 30 80 100" comes out reversed), so Arabic captions keep to single Latin tokens and numbers go in their own Latin labels or in the track.
+
 ## Rounds 18 and 19: assembly and per-pixel quality
 - `scripts/assemble.py`: places GLB parts inside a host body (fit, anchor, beside), per-label procedural materials (leather, steel, brass, glass), inner liner, openings, guide bars from socket to exploded position. `scripts/mesh_edit.py`: palette bake, `facing` and `disc` selectors. `scripts/glb_load.py`: GLBs without UVs or textures.
 - `MK3DRasterizer>>quality:` keys `trilinear`, `phong`, `env` (scene key `quality`). Measured 1 CPU at 1080p, textured 60k body: base 2039 ms, trilinear 2089, phong 2253, phong+env 2464, all three 2514 per frame.

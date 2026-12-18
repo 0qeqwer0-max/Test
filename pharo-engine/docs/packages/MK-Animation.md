@@ -17,7 +17,7 @@ Animation classes (MKAnim and subclasses), keyframes, timeline and show composit
 | `MKFollowPath` | `MKAnim` | Moves a mobject along a polyline or Catmull-Rom path by arc length, optionally orienting it (Manim MoveAlongPath idea). |
 | `MKGrow` | `MKAnim` | Grows a mobject from a point or its centre (Manim GrowFromCenter). |
 | `MKIndicate` | `MKAnim` | Pulses scale and colour to draw attention (Manim Indicate: scale 1.2, yellow). |
-| `MKKeys` | `MKAnim` | Keyframe animation on one property (opacity, x, y, scale ...). Keys are {time. {values}} lists; one MKKeys per mobject and property. |
+| `MKKeys` | `MKAnim` | Keyframe animation on one property (opacity, position, scale, camera). Keys are {time. {values}} lists; one MKKeys per mobject and property. |
 | `MKPhaseFlow` | `MKAnim` | Moves points through a vector field over time (Manim PhaseFlow idea). |
 | `MKRecolor` | `MKAnim` | Changes stroke or fill colour to a target. |
 | `MKRotate` | `MKAnim` | Rotates a mobject by an angle. |

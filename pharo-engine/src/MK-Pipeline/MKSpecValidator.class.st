@@ -74,7 +74,7 @@ MKSpecValidator class >> schema [
 	d := Dictionary new.
 	d at: 'title' put: { #(). #('text' 'subtitle') }.
 	d at: 'outro' put: { #(). #('text') }.
-	d at: 'codeTour' put: { #(). #('file' 'code' 'from' 'until' 'size' 'at' 'yOffset' 'view' 'cps' 'steps') }.
+	d at: 'codeTour' put: { #(). #('file' 'code' 'from' 'until' 'size' 'at' 'yOffset' 'view' 'cps' 'speed' 'steps' 'array' 'arraySize' 'arrayAt' 'arrayFrom' 'arrayLimit' 'arrayFrozen') }.
 	d at: 'diff' put: { #('old' 'new'). #('size' 'at' 'diffAt' 'diffDur') }.
 	d at: 'flow' put: { #('flows'). #() }.
 	d at: 'table' put: { #('rows'). #('at' 'colW' 'size' 'start' 'gap' 'highlight') }.
@@ -274,7 +274,17 @@ MKSpecValidator >> checkStep: st tour: t lines: lines scene: i path: p [
 	(st includesKey: 'say') ifTrue: [ (st at: 'say') isString ifFalse: [ self error: 'say must be text' scene: i path: p, '.say' ] ifTrue: [ self checkText: (st at: 'say') size: 34 scene: i path: p, '.say' ] ].
 	(st includesKey: 'marks') ifTrue: [ (st at: 'marks') do: [:mk | (mk isCollection and: [ mk size = 2 ]) ifFalse: [ self error: 'a mark is [line, token]' scene: i path: p, '.marks' ] ifTrue: [ ref := [ t lineRef: (mk at: 1) in: lines ] on: Error do: [:e | self error: e messageText asString scene: i path: p, '.marks'. nil ]. (ref notNil and: [ (ref between: 1 and: lines size) and: [ ((lines at: ref) includesSubstring: (mk at: 2)) not ] ]) ifTrue: [ self error: 'mark token ', (mk at: 2) printString, ' is not in line ', ref printString scene: i path: p, '.marks' ] ] ] ].
 	(st includesKey: 'values') ifTrue: [ (st at: 'values') do: [:v | [ t lineRef: (v at: 1) in: lines ] on: Error do: [:e | self error: e messageText asString scene: i path: p, '.values' ] ] ].
-	(#('lines' 'say' 'hold' 'note' 'marks' 'values' 'squiggle' 'panel' 'back' 'gap') includesAll: st keys) ifFalse: [ self warn: 'unknown step key in ', st keys asArray printString scene: i path: p ]
+	(st includesKey: 'array') ifTrue: [ | op |
+		op := st at: 'array'.
+		op isDictionary ifFalse: [ ^ self error: 'array must be an object (limit, bound, compare, swap, set, freeze)' scene: i path: p, '.array' ].
+		(op includesKey: 'compare') ifTrue: [ | c |
+			c := op at: 'compare'.
+			(((self isList: c) and: [ c size = 2 ]) and: [ c allSatisfy: [:x | x isInteger and: [ x >= 0 ] ] ]) ifFalse: [ self error: 'compare must be [i, j] with 0-based indices' scene: i path: p, '.array.compare' ] ].
+		(op includesKey: 'limit') ifTrue: [ ((op at: 'limit') isInteger and: [ (op at: 'limit') >= 1 ]) ifFalse: [ self error: 'limit must be a cell count of 1 or more' scene: i path: p, '.array.limit' ] ].
+		(op includesKey: 'set') ifTrue: [ (self isList: (op at: 'set')) ifFalse: [ self error: 'set must be a list of values' scene: i path: p, '.array.set' ] ].
+		(op includesKey: 'bound') ifTrue: [ (op at: 'bound') isString ifFalse: [ self error: 'bound must be text' scene: i path: p, '.array.bound' ] ].
+		(op includesKey: 'keep') ifTrue: [ ((op at: 'keep') == true or: [ (op at: 'keep') == false ]) ifFalse: [ self error: 'keep must be true or false' scene: i path: p, '.array.keep' ] ] ].
+	(#('lines' 'say' 'hold' 'note' 'marks' 'values' 'squiggle' 'panel' 'back' 'gap' 'array') includesAll: st keys) ifFalse: [ self warn: 'unknown step key in ', st keys asArray printString scene: i path: p ]
 ]
 
 { #category : 'checks' }

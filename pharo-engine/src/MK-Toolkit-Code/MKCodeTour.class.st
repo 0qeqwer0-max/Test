@@ -1,5 +1,5 @@
 "
-Code explanation builder: types code at a pace, dims other lines, adds selections, token marks, callouts, value badges, squiggles, output panels, tabs and scrolling views on a timeline.
+Code explanation builder: types code at a pace, dims other lines, adds selections, token marks, callouts, value badges, squiggles, output panels, tabs, scrolling views and an array state track (MKArrayTrack) that shows values, swaps and the shrinking loop bound, all on a timeline.
 "
 Class {
 	#name : 'MKCodeTour',
@@ -26,7 +26,8 @@ Class {
 		'lastEnd',
 		'maxLen',
 		'yOff',
-		'cam'
+		'cam',
+		'track'
 	],
 	#category : 'MK-Toolkit-Code',
 	#package : 'MK-Toolkit-Code'
@@ -147,6 +148,25 @@ MKCodeTour >> squiggle: li token: tk from: t0 to: t1 message: msg [
 ]
 
 { #category : 'operations' }
+MKCodeTour >> arrayOps: op from: t0 to: t1 hold: h [
+	"one step's array track work: set (new values), limit (shrink the bound), bound (badge text), compare [i, j], swap (with compare), freeze (sorted tail)"
+	| a b |
+	track isNil ifTrue: [ ^ self ].
+	(op at: 'set' ifAbsent: [ nil ]) ifNotNil: [:vs | track setValues: vs at: t0 ].
+	(op at: 'limit' ifAbsent: [ nil ]) ifNotNil: [:n | track limit: n at: t0 dur: 0.45 ].
+	(op at: 'bound' ifAbsent: [ nil ]) ifNotNil: [:txt |
+		track badge: txt at: (op at: 'limit' ifAbsent: [ track values size ]) from: t0 + 0.45
+			to: (((op at: 'keep' ifAbsent: [ false ]) == true) ifTrue: [ 9999 ] ifFalse: [ t1 ]) ].
+	a := op at: 'compare' ifAbsent: [ nil ].
+	a ifNotNil: [
+		b := (op at: 'swap' ifAbsent: [ false ]) == true.
+		track compare: (a at: 1) with: (a at: 2) from: t0 + 0.1 to: (b ifTrue: [ t0 + (h * 0.55) ] ifFalse: [ t1 - 0.1 ]).
+		b ifTrue: [ track swap: (a at: 1) with: (a at: 2) at: t0 + (h * 0.55) dur: ((h * 0.3) max: 0.3) ] ].
+	(op at: 'freeze' ifAbsent: [ nil ]) ifNotNil: [:f |
+		(f isCollection ifTrue: [ f ] ifFalse: [ { f } ]) do: [:i | track freeze: i at: t1 - (h * 0.25) ] ]
+]
+
+{ #category : 'operations' }
 MKCodeTour >> step: d [
 	"one explained step: lines (dim the rest), marks {line. token}, note (callout + arrow), values {line. text} badges, say (caption; sets the hold time from the narration length), zoom (factor about the selected lines)"
 	| sel say hold t0 t1 first lastL bar notes boxW callout arrow cap zoom fxp |
@@ -182,6 +202,8 @@ MKCodeTour >> step: d [
 		bt fitAt: b center. self put: bt.
 		self fadeGroup: b from: t0 + 0.5 to: t1. self fadeGroup: bt from: t0 + 0.5 to: t1.
 		{ b. bt } do: [:q | | sk | sk := skeys at: q ifAbsentPut: [ OrderedCollection new ]. sk add: { 0. { 0.6 } }. sk add: { t0 + 0.5. { 0.6 } }. sk add: { t0 + 0.9. { 1.0 } } ] ].
+	"array track: compare, swap, move the bound, freeze the sorted tail"
+	(d at: #array ifAbsent: [ nil ]) ifNotNil: [:op | self arrayOps: op from: t0 to: t1 hold: hold ].
 	"caption (narration text), fixed on screen"
 	say isEmpty ifFalse: [ | c2 | c2 := self label: say size: ((px * 0.85) max: 34) color: (Color r: 0.82 g: 0.86 b: 0.95). c2 fitScale: 1800. c2 fitAt: 960@1010. tl addFixed: c2. self fadeGroup: c2 from: t0 to: t1 + 0.2 ].
 	"camera"
@@ -194,11 +216,11 @@ MKCodeTour >> step: d [
 
 { #category : 'operations' }
 MKCodeTour >> typeAt: t cps: cps [
-	"typing at a readable speed: tokens appear whole (no clip glitch), each after len/cps seconds; returns the end time"
+	"typing at a readable speed: tokens appear whole (no clip glitch), each after len/cps seconds; speed divides every token's time, including the one-frame floor, so a fast replay of known code stays fast; returns the end time"
 	| now |
 	now := t.
 	g children do: [:tok | | d |
-		d := ((tok textString size / cps asFloat) / speed) max: 0.02.
+		d := ((tok textString size / cps asFloat) / speed) max: (0.02 / speed).
 		self key: tok at: 0 v: 0. self key: tok at: now v: 0. self key: tok at: now + 0.04 v: 1.
 		now := now + d ].
 	^ now
@@ -227,6 +249,16 @@ MKCodeTour >> visibleFrom: t0 to: t1 [
 { #category : 'accessing' }
 MKCodeTour >> wpm: w [
 	wpm := w
+]
+
+{ #category : 'accessing' }
+MKCodeTour >> track [
+	^ track
+]
+
+{ #category : 'accessing' }
+MKCodeTour >> track: t [
+	track := t
 ]
 
 { #category : 'accessing' }
