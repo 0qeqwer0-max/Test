@@ -1,5 +1,13 @@
 # Changelog
 
+## Round 23b: reference track for code lessons
+- `MKRefTrack` (MK-Toolkit-Code): memory boxes with a value each, one name tag per variable with an arrow into its box, a box that grows to cover every name pointing at it (a reference: two names, one box), separate boxes for a copy, in-place value changes with a pop and a green flash, and one line of note text under the boxes.
+- `codeTour` scene key `ref` (`names`, `boxes`, `values`, `size`, `refAt`, `refFrom`, `tagAt`, `note`, `noteAt`) turns the track on under the code; a step's `ref` object drives it: `tag`, `value` + `box`, `flash`, `note`.
+- `MKSceneTemplate>>addLabel:` now places Arabic (Pango) text with `fitAt:` instead of `at:`, so headings and captions are centred instead of running off the right edge.
+- `scripts/spec_timeline.st`: prints every scene's start and end plus every codeTour step caption with its absolute seconds, for placing narration or subtitles.
+- Tests: `MKRefTrackTest` (13 tests); suite 170 tests, 0 failures on Pharo 12.
+- Example `examples/cpp/reference_spec.json` plus `reference.cpp` / `reference_copy.cpp`: `int &x` explained in 51.9 s, Arabic captions, silent.
+
 ## Round 23: array track for code lessons
 - `MKArrayTrack` (MK-Toolkit-Code): value cells, a compared pair with a comparison chip, swaps that arc the value labels to the other cell, a shrinking end marker for the active range with a bound badge, and green overlays on the sorted tail. Driven from a timeline.
 - `MKKeys` kind `position`: keyframed absolute moves ({time. {x. y}}), so one mobject can be moved many times from one keys list without drift.

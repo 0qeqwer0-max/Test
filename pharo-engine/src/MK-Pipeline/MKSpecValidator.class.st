@@ -74,7 +74,7 @@ MKSpecValidator class >> schema [
 	d := Dictionary new.
 	d at: 'title' put: { #(). #('text' 'subtitle') }.
 	d at: 'outro' put: { #(). #('text') }.
-	d at: 'codeTour' put: { #(). #('file' 'code' 'from' 'until' 'size' 'at' 'yOffset' 'view' 'cps' 'speed' 'steps' 'array' 'arraySize' 'arrayAt' 'arrayFrom' 'arrayLimit' 'arrayFrozen') }.
+	d at: 'codeTour' put: { #(). #('file' 'code' 'from' 'until' 'size' 'at' 'yOffset' 'view' 'cps' 'speed' 'steps' 'array' 'arraySize' 'arrayAt' 'arrayFrom' 'arrayLimit' 'arrayFrozen' 'ref' 'refAt' 'refSize' 'refFrom') }.
 	d at: 'diff' put: { #('old' 'new'). #('size' 'at' 'diffAt' 'diffDur') }.
 	d at: 'flow' put: { #('flows'). #() }.
 	d at: 'table' put: { #('rows'). #('at' 'colW' 'size' 'start' 'gap' 'highlight') }.
@@ -154,6 +154,7 @@ MKSpecValidator >> checkScene: sc index: i [
 	#('text' 'subtitle') do: [:k | (sc includesKey: k) ifTrue: [ (sc at: k) isString ifFalse: [ self error: 'must be text' scene: i path: k ] ifTrue: [ self checkText: (sc at: k) size: 44 scene: i path: k ] ] ].
 	(kind = 'codeTour' or: [ kind = 'terminal' ]) ifTrue: [ self checkSource: sc index: i ].
 	kind = 'codeTour' ifTrue: [ self checkTour: sc index: i ].
+	(sc includesKey: 'ref') ifTrue: [ self checkRef: (sc at: 'ref') index: i ].
 	kind = 'diff' ifTrue: [ self checkDiff: sc index: i ].
 	kind = 'flow' ifTrue: [ self checkFlow: sc index: i ].
 	kind = 'table' ifTrue: [ self checkTable: sc index: i ].
@@ -284,7 +285,38 @@ MKSpecValidator >> checkStep: st tour: t lines: lines scene: i path: p [
 		(op includesKey: 'set') ifTrue: [ (self isList: (op at: 'set')) ifFalse: [ self error: 'set must be a list of values' scene: i path: p, '.array.set' ] ].
 		(op includesKey: 'bound') ifTrue: [ (op at: 'bound') isString ifFalse: [ self error: 'bound must be text' scene: i path: p, '.array.bound' ] ].
 		(op includesKey: 'keep') ifTrue: [ ((op at: 'keep') == true or: [ (op at: 'keep') == false ]) ifFalse: [ self error: 'keep must be true or false' scene: i path: p, '.array.keep' ] ] ].
-	(#('lines' 'say' 'hold' 'note' 'marks' 'values' 'squiggle' 'panel' 'back' 'gap' 'array') includesAll: st keys) ifFalse: [ self warn: 'unknown step key in ', st keys asArray printString scene: i path: p ]
+	(st includesKey: 'ref') ifTrue: [ | op |
+		op := st at: 'ref'.
+		op isDictionary ifFalse: [ ^ self error: 'ref must be an object (tag, value, box, flash, note)' scene: i path: p, '.ref' ].
+		(op includesKey: 'tag') ifTrue: [ (op at: 'tag') isString ifFalse: [ self error: 'ref.tag must be a name' scene: i path: p, '.ref.tag' ] ].
+		(op includesKey: 'value') ifTrue: [ (op at: 'value') isNumber ifFalse: [ self error: 'ref.value must be a number' scene: i path: p, '.ref.value' ] ].
+		(op includesKey: 'box') ifTrue: [ ((op at: 'box') isInteger and: [ (op at: 'box') >= 1 ]) ifFalse: [ self error: 'ref.box must be a box number of 1 or more' scene: i path: p, '.ref.box' ] ].
+		(op includesKey: 'flash') ifTrue: [ ((op at: 'flash') isInteger and: [ (op at: 'flash') >= 1 ]) ifFalse: [ self error: 'ref.flash must be a box number of 1 or more' scene: i path: p, '.ref.flash' ] ].
+		(op includesKey: 'note') ifTrue: [ (op at: 'note') isString ifFalse: [ self error: 'ref.note must be text' scene: i path: p, '.ref.note' ] ] ].
+	(#('lines' 'say' 'hold' 'note' 'marks' 'values' 'squiggle' 'panel' 'back' 'gap' 'array' 'ref') includesAll: st keys) ifFalse: [ self warn: 'unknown step key in ', st keys asArray printString scene: i path: p ]
+]
+
+{ #category : 'checks' }
+MKSpecValidator >> checkRef: rf index: i [
+	"the reference track needs names, one box per name, and one value per box"
+	| names boxes values |
+	rf isDictionary ifFalse: [ ^ self error: 'ref must be an object (names, boxes, values, size, refAt, refFrom, tagAt, note)' scene: i path: 'ref' ].
+	names := rf at: 'names' ifAbsent: [ nil ].
+	(self isList: names) ifFalse: [ ^ self error: 'ref.names must be a non-empty list of variable names' scene: i path: 'ref.names' ] ifTrue: [
+		(names notEmpty and: [ names allSatisfy: [:n | n isString ] ]) ifFalse: [ ^ self error: 'ref.names must be a non-empty list of variable names' scene: i path: 'ref.names' ] ].
+	boxes := rf at: 'boxes' ifAbsent: [ nil ].
+	boxes ifNil: [ boxes := (1 to: names size) asArray ].
+	((self isList: boxes) and: [ boxes size = names size ]) ifFalse: [ ^ self error: 'ref.boxes needs one box number per name' scene: i path: 'ref.boxes' ].
+	boxes do: [:b | ((b isInteger and: [ b >= 1 ]) and: [ b <= names size ]) ifFalse: [ ^ self error: 'ref.boxes entries are box numbers from 1 to the number of names' scene: i path: 'ref.boxes' ] ].
+	values := rf at: 'values' ifAbsent: [ nil ].
+	((self isList: values) and: [ values size = boxes max ]) ifFalse: [ ^ self error: 'ref.values needs one value per box' scene: i path: 'ref.values' ].
+	(rf includesKey: 'tagAt') ifTrue: [
+		(rf at: 'tagAt') isDictionary ifFalse: [ ^ self error: 'ref.tagAt maps a name to the second it appears' scene: i path: 'ref.tagAt' ].
+		(rf at: 'tagAt') keysAndValuesDo: [:n :t |
+			(names includes: n) ifFalse: [ self error: 'ref.tagAt names a variable that is not in ref.names: ', n printString scene: i path: 'ref.tagAt' ].
+			(t isNumber and: [ t >= 0 ]) ifFalse: [ self error: 'ref.tagAt times are seconds from the scene start' scene: i path: 'ref.tagAt' ] ] ].
+	(rf includesKey: 'note') ifTrue: [ (rf at: 'note') isString ifFalse: [ self error: 'ref.note must be text' scene: i path: 'ref.note' ] ].
+	(rf includesKey: 'refAt') ifTrue: [ self checkPoint: (rf at: 'refAt') scene: i path: 'refAt' ]
 ]
 
 { #category : 'checks' }

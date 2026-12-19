@@ -78,7 +78,8 @@ MKSceneTemplate >> addLabel: aString size: px color: col at: aPoint to: tl from:
 	l := (self hasArabic: aString)
 		ifTrue: [ (Smalltalk at: #MKMob) arText: aString size: px ]
 		ifFalse: [ MKToolkit label: aString size: px color: col at: aPoint ].
-	(self hasArabic: aString) ifTrue: [ l at: aPoint. l stroke: col ].
+	"Arabic (Pango) text is anchored by its layout box, so at: would run it off the right edge; fitAt: centres the ink"
+	(self hasArabic: aString) ifTrue: [ l fitAt: aPoint. l stroke: col ].
 	tl addFixed: l. MKToolkit fade: l tl: tl from: t to: nil. ^ l
 ]
 

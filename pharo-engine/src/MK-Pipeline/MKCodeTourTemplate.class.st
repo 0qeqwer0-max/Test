@@ -1,5 +1,5 @@
 "
-Spec scene kind codeTour: code typed in, then steps that highlight line ranges, say a sentence, mark tokens or show values, plus squiggles with a message and an error panel. Parameters: file (relative to the spec) or code (list of lines), from / until (cut the file), size, at, yOffset, view, cps, steps (list), seconds, heading, caption, texts. A step is {lines, say, hold, marks: [[line, token]], note, values: [[line, text]]}, or {squiggle: {line, token, message, for}}, or {panel: [text lines], gap}. Scene keys array (values), arraySize, arrayAt, arrayFrom, arrayLimit, arrayFrozen turn on an MKArrayTrack under the code; a step's array key drives it: {limit: n, bound: text, compare: [i, j], swap: true, set: [values], freeze: i or [i, ...]} (0-based indices). lines is a list of numbers, {block: table name}, {find: text} or {from: text, toEnd: true}; a line given as text means the first line holding that text.
+Spec scene kind codeTour: code typed in, then steps that highlight line ranges, say a sentence, mark tokens or show values, plus squiggles with a message and an error panel. Parameters: file (relative to the spec) or code (list of lines), from / until (cut the file), size, at, yOffset, view, cps, steps (list), seconds, heading, caption, texts. A step is {lines, say, hold, marks: [[line, token]], note, values: [[line, text]]}, or {squiggle: {line, token, message, for}}, or {panel: [text lines], gap}. Scene keys array (values), arraySize, arrayAt, arrayFrom, arrayLimit, arrayFrozen turn on an MKArrayTrack under the code; a step's array key drives it: {limit: n, bound: text, compare: [i, j], swap: true, set: [values], freeze: i or [i, ...]} (0-based indices). Scene key ref {names, boxes, values, size, refAt, refFrom, tagAt, note, noteAt} turns on an MKRefTrack under the code (which variable names point at the same memory box); a step's ref key drives it: {tag: name, value: n, box: b, flash: b, note: text}. lines is a list of numbers, {block: table name}, {find: text} or {from: text, toEnd: true}; a line given as text means the first line holding that text.
 "
 Class {
 	#name : 'MKCodeTourTemplate',
@@ -49,11 +49,31 @@ MKCodeTourTemplate >> tourTimeline [
 	end := tour typeAt: 0.5 cps: (scene at: 'cps' ifAbsent: [ 80 ]).
 	tour cursorTo: end + 0.4.
 	(scene at: 'array' ifAbsent: [ nil ]) ifNotNil: [:arr | self arrayTrackOn: tour timeline: tl values: arr ].
+	(scene at: 'ref' ifAbsent: [ nil ]) ifNotNil: [:rf | self refTrackOn: tour timeline: tl spec: rf ].
 	(scene at: 'steps' ifAbsent: [ #() ]) do: [:st | self doStep: st on: tour lines: S ].
 	tour track ifNotNil: [:tr | tr finish ].
 	secs := tour finish.
 	planned := secs + 1.
 	^ tl
+]
+
+{ #category : 'building' }
+MKCodeTourTemplate >> refTrackOn: tour timeline: tl spec: rf [
+	"scene 'ref' turns on the reference/copy track under the code: names and the box each one points at, the box values, size, refAt (position), refFrom (when it appears) and tagAt (when each name appears)"
+	| track t0 tags |
+	track := (Smalltalk at: #MKRefTrack)
+		on: tl
+		names: (rf at: 'names')
+		boxes: (rf at: 'boxes' ifAbsent: [ (1 to: (rf at: 'names') size) asArray ])
+		values: (rf at: 'values')
+		size: (rf at: 'size' ifAbsent: [ 30 ])
+		at: (self pointAt: 'refAt' default: 960 @ 760).
+	t0 := rf at: 'from' ifAbsent: [ 0.9 ].
+	track showAt: t0.
+	tags := rf at: 'tagAt' ifAbsent: [ Dictionary new ].
+	track names do: [:n | tags at: n ifPresent: [:t | track tag: n at: t ] ].
+	(rf at: 'note' ifAbsent: [ nil ]) ifNotNil: [:s | track note: s at: (rf at: 'noteAt' ifAbsent: [ t0 + 0.6 ]) ].
+	tour ref: track
 ]
 
 { #category : 'building' }
@@ -84,6 +104,7 @@ MKCodeTourTemplate >> doStep: st on: tour lines: S [
 	(st at: 'marks' ifAbsent: [ nil ]) ifNotNil: [:ms | d at: #marks put: (ms collect: [:m | { self lineRef: (m at: 1) in: S. m at: 2 } ]) asArray ].
 	(st at: 'values' ifAbsent: [ nil ]) ifNotNil: [:vs | d at: #values put: (vs collect: [:v | | txt | txt := v at: 2. { self lineRef: (v at: 1) in: S. [ txt ] } ]) asArray ].
 	(st at: 'array' ifAbsent: [ nil ]) ifNotNil: [:op | d at: #array put: op ].
+	(st at: 'ref' ifAbsent: [ nil ]) ifNotNil: [:op | d at: #ref put: op ].
 	tour step: d
 ]
 

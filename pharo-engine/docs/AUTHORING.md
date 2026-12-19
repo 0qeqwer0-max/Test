@@ -95,6 +95,8 @@ Kinds that need no model: title, outro, codeTour, diff, flow, table, terminal. E
  {"squiggle":{"line":"instructor_id int foreign","token":"references instructors","message":"wrong direction"}},
  {"panel":["FAIL ERROR 2627 ...","second line"]}]}
 ```
+A codeTour scene can also carry a reference track, for lessons about references, pointers and copies: `"ref": {"names": ["a","x"], "boxes": [1,1], "values": [5], "size": 40, "refAt": [960,730], "refFrom": 0.9, "tagAt": {"a": 1.2, "x": 4.2}, "note": "نفس الصندوق", "noteAt": 4.4}` draws memory boxes under the code with one name tag and arrow per variable; names that share a box number point at the same box, which grows to cover them. A step drives it with `"ref": {"tag": "x"}`, `{"value": 10, "box": 1}`, `{"flash": 1}` or `{"note": "..."}`. `examples/cpp/reference_spec.json` is a full example, and `MK_SPEC=... scripts/fresh.sh scripts/load_repo.st scripts/spec_timeline.st` prints every caption's absolute seconds for narration.
+
 Every scene may also carry `heading`, `texts` (list of text, size, color gold|green|red|grey|white, at, from), `caption`, `seconds` (otherwise a rule or the built length). Files are relative to the spec file.
 
 ### 3D scenes (round 11)

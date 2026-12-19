@@ -1,5 +1,5 @@
 "
-Code explanation builder: types code at a pace, dims other lines, adds selections, token marks, callouts, value badges, squiggles, output panels, tabs, scrolling views and an array state track (MKArrayTrack) that shows values, swaps and the shrinking loop bound, all on a timeline.
+Code explanation builder: types code at a pace, dims other lines, adds selections, token marks, callouts, value badges, squiggles, output panels, tabs, scrolling views, an array state track (MKArrayTrack) that shows values, swaps and the shrinking loop bound, and a reference track (MKRefTrack) that shows which names point at the same memory box, all on a timeline.
 "
 Class {
 	#name : 'MKCodeTour',
@@ -28,6 +28,7 @@ Class {
 		'yOff',
 		'cam',
 		'track',
+		'ref',
 		'log'
 	],
 	#category : 'MK-Toolkit-Code',
@@ -68,6 +69,7 @@ MKCodeTour >> finish [
 	keys keysAndValuesDo: [:m :ks | k := MKKeys on: m. k keys: (ks asSortedCollection: [:a :b | a first <= b first ]) asOrderedCollection kind: #opacity. tl play: k at: 0 ].
 	skeys keysAndValuesDo: [:m :ks | k := MKKeys on: m. k keys: (ks asSortedCollection: [:a :b | a first <= b first ]) asOrderedCollection kind: #scale. tl play: k at: 0 ].
 	vis do: [:vv | self allMobs do: [:m | | ks | ks := OrderedCollection new. ks add: { 0. { 0 } }. ks add: { vv first. { 0 } }. ks add: { vv first + 0.4. { 1 } }. vv last notNil ifTrue: [ ks add: { vv last - 0.4. { 1 } }. ks add: { vv last. { 0 } } ]. k := MKKeys on: m. k keys: ks kind: #opacity. tl play: k at: 0 ] ].
+	ref ifNotNil: [:r | r finish ].
 	cam add: { cursor + 1. cam last last }.
 	k := MKKeys on: tl camera. k keys: cam kind: #camera. tl play: k at: 0.
 	^ cursor
@@ -168,6 +170,16 @@ MKCodeTour >> arrayOps: op from: t0 to: t1 hold: h [
 ]
 
 { #category : 'operations' }
+MKCodeTour >> refOps: op from: t0 to: t1 [
+	"one step's reference track work: tag (a name appears), value + box (the box's content changes), flash (ring a box), note (what the picture means)"
+	ref isNil ifTrue: [ ^ self ].
+	(op at: 'tag' ifAbsent: [ nil ]) ifNotNil: [:n | ref tag: n at: t0 + 0.25 ].
+	(op at: 'value' ifAbsent: [ nil ]) ifNotNil: [:v | ref setValue: v box: (op at: 'box' ifAbsent: [ 1 ]) at: t0 + 0.3 ].
+	(op at: 'flash' ifAbsent: [ nil ]) ifNotNil: [:b | ref flash: b from: t0 + 0.2 to: t1 ].
+	(op at: 'note' ifAbsent: [ nil ]) ifNotNil: [:s | ref note: s at: t0 + 0.3 ]
+]
+
+{ #category : 'operations' }
 MKCodeTour >> step: d [
 	"one explained step: lines (dim the rest), marks {line. token}, note (callout + arrow), values {line. text} badges, say (caption; sets the hold time from the narration length), zoom (factor about the selected lines)"
 	| sel say hold t0 t1 first lastL bar notes boxW callout arrow cap zoom fxp |
@@ -205,6 +217,8 @@ MKCodeTour >> step: d [
 		{ b. bt } do: [:q | | sk | sk := skeys at: q ifAbsentPut: [ OrderedCollection new ]. sk add: { 0. { 0.6 } }. sk add: { t0 + 0.5. { 0.6 } }. sk add: { t0 + 0.9. { 1.0 } } ] ].
 	"array track: compare, swap, move the bound, freeze the sorted tail"
 	(d at: #array ifAbsent: [ nil ]) ifNotNil: [:op | self arrayOps: op from: t0 to: t1 hold: hold ].
+	"reference track: tags, aliases and value changes in memory boxes"
+	(d at: #ref ifAbsent: [ nil ]) ifNotNil: [:op | self refOps: op from: t0 to: t1 ].
 	"caption (narration text), fixed on screen"
 	say isEmpty ifFalse: [ | c2 | c2 := self label: say size: ((px * 0.85) max: 34) color: (Color r: 0.82 g: 0.86 b: 0.95). c2 fitScale: 1800. c2 fitAt: 960@1010. tl addFixed: c2. self fadeGroup: c2 from: t0 to: t1 + 0.2 ].
 	"camera"
@@ -257,6 +271,16 @@ MKCodeTour >> wpm: w [
 MKCodeTour >> log [
 	"one entry per step: {start. end. say}, so a caller can time captions, subtitles or audio against the tour"
 	^ log
+]
+
+{ #category : 'accessing' }
+MKCodeTour >> ref [
+	^ ref
+]
+
+{ #category : 'accessing' }
+MKCodeTour >> ref: r [
+	ref := r
 ]
 
 { #category : 'accessing' }
