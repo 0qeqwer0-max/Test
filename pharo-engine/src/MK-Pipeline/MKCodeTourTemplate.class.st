@@ -5,7 +5,8 @@ Class {
 	#name : 'MKCodeTourTemplate',
 	#superclass : 'MKSceneTemplate',
 	#instVars : [
-		'planned'
+		'planned',
+		'tour'
 	],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
@@ -14,6 +15,12 @@ Class {
 { #category : 'instance creation' }
 MKCodeTourTemplate class >> kind [
 	^ #codeTour
+]
+
+{ #category : 'accessing' }
+MKCodeTourTemplate >> tour [
+	"the built tour (nil before build): its log has one {start. end. say} per step"
+	^ tour
 ]
 
 { #category : 'timing' }
@@ -31,7 +38,7 @@ MKCodeTourTemplate >> build [
 
 { #category : 'building' }
 MKCodeTourTemplate >> tourTimeline [
-	| tl S tour end secs |
+	| tl S end secs |
 	tl := MKTimeline new.
 	self decorate: tl.
 	S := self sourceLines.

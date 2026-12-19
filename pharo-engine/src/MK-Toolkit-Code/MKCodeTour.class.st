@@ -27,7 +27,8 @@ Class {
 		'maxLen',
 		'yOff',
 		'cam',
-		'track'
+		'track',
+		'log'
 	],
 	#category : 'MK-Toolkit-Code',
 	#package : 'MK-Toolkit-Code'
@@ -119,7 +120,7 @@ MKCodeTour >> put: m [
 { #category : 'initialization' }
 MKCodeTour >> setTl: t lines: ls size: p at: o [
 	| bg dots |
-	tl := t. lines := ls asArray. px := p. org := o. cw := p * 0.602. lineH := p * 1.5. keys := Dictionary new. skeys := Dictionary new. nums := OrderedCollection new. extra := OrderedCollection new. vis := OrderedCollection new. cursor := 0. wpm := 150. minHold := 1.5. speed := 1.0. dimV := 0.2. yOff := 0. cam := OrderedCollection with: { 0. { 1. 960. 540 } }.
+	tl := t. lines := ls asArray. px := p. org := o. cw := p * 0.602. lineH := p * 1.5. keys := Dictionary new. skeys := Dictionary new. nums := OrderedCollection new. extra := OrderedCollection new. vis := OrderedCollection new. cursor := 0. log := OrderedCollection new. wpm := 150. minHold := 1.5. speed := 1.0. dimV := 0.2. yOff := 0. cam := OrderedCollection with: { 0. { 1. 960. 540 } }.
 	maxLen := (lines inject: 0 into: [:a :l | a max: l size ]).
 	"window chrome (Manim Code background='window' idea) + line numbers"
 	bg := MKMob roundRect: (maxLen * cw) + 150 h: (lines size * lineH) + 90 r: 22.
@@ -211,6 +212,7 @@ MKCodeTour >> step: d [
 	fxp := (zoom = 1 and: [ view isNil ]) ifTrue: [ 960@540 ] ifFalse: [ (org x + (maxLen * cw / 2) + 190)@(((self lineY: first) + (self lineY: lastL)) / 2) ].
 	cam add: { t0. cam last last }. cam add: { t0 + 0.2. cam last last }. cam add: { t0 + 0.9. { zoom. fxp x. fxp y } }.
 	cursor := t1.
+	log add: { t0. t1. say }.
 	^ t1
 ]
 
@@ -249,6 +251,12 @@ MKCodeTour >> visibleFrom: t0 to: t1 [
 { #category : 'accessing' }
 MKCodeTour >> wpm: w [
 	wpm := w
+]
+
+{ #category : 'accessing' }
+MKCodeTour >> log [
+	"one entry per step: {start. end. say}, so a caller can time captions, subtitles or audio against the tour"
+	^ log
 ]
 
 { #category : 'accessing' }
