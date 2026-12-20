@@ -1,6 +1,6 @@
 "
 mermaid/dagre-style flowchart, top to bottom. nodes {id. label. kind(#box #round #diamond)}, edges {from. to. label}. Ranks = dagre longest path, order = barycenter sweeps, orthogonal rounded edges (back edges go around the right side). at = top-centre. build answers a Dictionary id -> {centre. w. h}.
-Fluent builder (the former class-side method MKDiagrams class>>flow:). Setters: nodes, edges, at (alias position), size (alias fontSize), start, gap (alias stagger). Defaults: at 960@200, size 30, start 0, gap 0.5. Round 3: the layout is split into small steps (computeRanks, orderLayers, sizeNodes, placeNodes, drawNodes, drawForwardEdges, drawBackEdges) and edge labels that would overlap are moved sideways.
+Explicit placement: when positions is a Dictionary id -> point, the ranks are taken from the y order and every node is placed at its given point, so a small diagram can be laid out by hand instead of by dagre; an edge may then carry a lane (4th element, a number = the x of its vertical run, or #left / #right) so a return arrow or a skip arrow runs in its own lane. Fluent builder (the former class-side method MKDiagrams class>>flow:). Setters: nodes, edges, at (alias position), size (alias fontSize), start, gap (alias stagger). Defaults: at 960@200, size 30, start 0, gap 0.5. Round 3: the layout is split into small steps (computeRanks, orderLayers, sizeNodes, placeNodes, drawNodes, drawForwardEdges, drawBackEdges) and edge labels that would overlap are moved sideways.
 "
 Class {
 	#name : 'MKFlowVisual',
@@ -107,16 +107,45 @@ MKFlowVisual >> timeline [
 
 { #category : 'operations' }
 MKFlowVisual >> build [
-	self computeRanks.
-	self orderLayers.
+	self positions
+		ifNil: [ self computeRanks. self orderLayers ]
+		ifNotNil: [ self computeRanksFromPositions ].
 	self sizeNodes.
 	self placeNodes.
 	self drawFrames.
 	self drawNodes.
 	placedLabels := OrderedCollection new.
-	self drawForwardEdges.
-	self drawBackEdges.
+	self positions
+		ifNil: [ self drawForwardEdges. self drawBackEdges ]
+		ifNotNil: [ self drawPlacedEdges ].
 	^ info
+]
+
+{ #category : 'parameters' }
+MKFlowVisual >> positions: aValue [
+	"Dictionary id -> point: place every node there instead of laying the diagram out"
+	args at: #positions put: aValue
+]
+
+{ #category : 'accessing' }
+MKFlowVisual >> positions [
+	^ self param: #positions default: nil
+]
+
+{ #category : 'layout' }
+MKFlowVisual >> computeRanksFromPositions [
+	"hand placement: the rank of a node is its row in the y order, so fades and timings still run top to bottom"
+	| ys |
+	ids := self nodes collect: [:n | n first ].
+	rank := Dictionary new. backEdges := OrderedCollection new. forwardEdges := OrderedCollection new.
+	ys := ((self nodes collect: [:n | (self positionOf: n first) y ]) asSortedCollection: [:a :b | a <= b ]) asArray.
+	self nodes do: [:n | rank at: n first put: ((ys indexOf: (self positionOf: n first) y) - 1) ].
+	self edges do: [:e |
+		((self positionOf: (e at: 2)) y > (self positionOf: e first) y)
+			ifTrue: [ forwardEdges add: e ]
+			ifFalse: [ backEdges add: e ] ].
+	maxH := self fontSize * 2.4.
+	layers := Dictionary new
 ]
 
 { #category : 'layout' }
@@ -168,6 +197,11 @@ MKFlowVisual >> sizeNodes [
 { #category : 'layout' }
 MKFlowVisual >> placeNodes [
 	| nodesep ranksep pos |
+	self positions ifNotNil: [
+		self nodes do: [:n | | f |
+			f := info at: n first.
+			f at: 1 put: (self positionOf: n first) ].
+		^ self ].
 	nodesep := 50. ranksep := self rankSeparation. pos := self position.
 	layers keys do: [:r | | tot x |
 		tot := ((layers at: r) inject: 0 into: [:a :v | a + (info at: v) at: 2 ]) + (((layers at: r) size - 1) * nodesep). x := pos x - (tot / 2).
@@ -251,7 +285,7 @@ MKFlowVisual >> drawBackEdges [
 		self path: self timeline pts: pts color: (Color r: 1 g: 0.5 b: 0.55) width: 3 head: true from: tt.
 		(e size > 2 and: [ (e at: 3) notEmpty ]) ifTrue: [
 			"just right of its own lane, so two return arrows keep two separate labels"
-			self placeLabel: (e at: 3) color: (Color r: 1 g: 0.6 b: 0.6) at: (x + 34) @ ((fa first y + fb first y) / 2) from: tt ] ]
+			self placeLabel: (e at: 3) color: (Color r: 1 g: 0.6 b: 0.6) at: (x + 52) @ ((fa first y + fb first y) / 2) from: tt ] ]
 ]
 
 { #category : 'drawing' }
@@ -310,18 +344,23 @@ MKFlowVisual >> drawFrames [
 			y0 := y0 isNil ifTrue: [ c y - ((ff at: 3) / 2) ] ifFalse: [ y0 min: (c y - ((ff at: 3) / 2)) ].
 			y1 := y1 isNil ifTrue: [ c y + ((ff at: 3) / 2) ] ifFalse: [ y1 max: (c y + ((ff at: 3) / 2)) ] ] ].
 		x0 isNil ifFalse: [
-			x0 := x0 - pad. y0 := y0 - pad. x1 := x1 + pad. y1 := y1 + pad.
+			x0 := x0 - pad. y0 := y0 - pad. x1 := x1 + pad. y1 := y1 + (f at: 'padBottom' ifAbsent: [ pad ]).
 			cx := (x0 + x1) / 2. cy := (y0 + y1) / 2. w := x1 - x0. h := y1 - y0.
 			b := MKMob roundRect: w h: h r: 18. b at: cx @ cy. b stroke: col. b fill: (col alpha: 0.06). b width: 2.
 			tl add: b.
 			(Smalltalk at: #MKDevVisuals) fade: b tl: tl from: t + 0.1 to: nil.
-			(f at: 'label' ifAbsent: [ nil ]) ifNotNil: [:s2 | | sz ly |
+			(f at: 'label' ifAbsent: [ nil ]) ifNotNil: [:s2 | | sz ly tab tw |
 				sz := f at: 'size' ifAbsent: [ 26 ].
 				"left of centre and clear of the arrows: above the top edge, or inside the bottom padding (labelSide bottom)"
 				ly := (f at: 'labelSide' ifAbsent: [ 'top' ]) = 'bottom'
 					ifTrue: [ y1 - (pad / 2) ]
 					ifFalse: [ y0 - (sz * 0.6) ].
-				lb := (Smalltalk at: #MKDevVisuals) label: s2 size: sz color: col at: (x0 + (sz * 3.4)) @ ly.
+				lb := (Smalltalk at: #MKDevVisuals) label: s2 size: sz color: col at: cx @ ly.
+				"a tab behind the label, so the frame border (and any arrow) does not run through the text"
+				tw := ((w * 0.42) max: 220) min: 460.
+				tab := MKMob roundRect: tw h: (sz * 1.45) r: 10. tab at: cx @ ly. tab stroke: (col alpha: 0.55). tab fill: (Color r: 0.07 g: 0.09 b: 0.15). tab width: 2.
+				tl add: tab.
+				(Smalltalk at: #MKDevVisuals) fade: tab tl: tl from: t + 0.3 to: nil.
 				tl add: lb.
 				(Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: t + 0.3 to: nil ] ] ]
 ]
@@ -336,4 +375,54 @@ MKFlowVisual >> frameColour: v [
 		v = 'white' ifTrue: [ ^ Color white ].
 		^ Color r: 0.4 g: 0.8 b: 1 ].
 	^ Color r: (v at: 1) g: (v at: 2) b: (v at: 3)
+]
+
+{ #category : 'drawing' }
+MKFlowVisual >> drawPlacedEdges [
+	self edges do: [:e | self drawPlacedEdge: e ]
+]
+
+{ #category : 'drawing' }
+MKFlowVisual >> drawPlacedEdge: e [
+	"hand placed layout: straight down when both ends share a column, otherwise out of the side into the edge's lane and into the other end; the arrowhead always points into the target"
+	| fa fb lane side tt pts |
+	fa := info at: e first. fb := info at: (e at: 2).
+	lane := e size > 3 ifTrue: [ e at: 4 ] ifFalse: [ nil ].
+	lane isString ifTrue: [
+		lane := lane = 'left' ifTrue: [ self minNodeLeft - 40 ] ifFalse: [ self maxNodeRight + 80 ] ].
+	lane notNil ifTrue: [ lane := lane asNumber ].
+	tt := self startTime + ((rank at: (e at: 2)) * self stepSeconds) + 0.2.
+	lane isNil
+		ifTrue: [
+			pts := { fa first x @ (fa first y + ((fa at: 3) / 2)). fb first x @ (fb first y - ((fb at: 3) / 2)) } ]
+		ifFalse: [ | ex ey |
+			side := lane < fa first x ifTrue: [ -1 ] ifFalse: [ 1 ].
+			ex := (fa first x + ((side * (fa at: 2)) / 2)) @ fa first y.
+			ey := (fb first x + ((side * (fb at: 2)) / 2)) @ fb first y.
+			pts := self rounded: { ex. lane @ ex y. lane @ ey y. ey } radius: 18 ].
+	self edgePaths at: (e first asString, '>', (e at: 2) asString) put: pts.
+	self path: self timeline pts: pts color: (Color r: 0.7 g: 0.75 b: 0.9) width: 3 head: true from: tt.
+	(e size > 3 and: [ (e at: 3) notEmpty ]) ifTrue: [ | lp |
+		lp := lane isNil
+			ifTrue: [ ((fa first x + fb first x) / 2) - (self fontSize * 1.9) @ ((fa first y + fb first y) / 2) ]
+			ifFalse: [ (lane + (side * (self fontSize * 1.7))) @ ((fa first y + fb first y) / 2) ].
+		self placeLabel: (e at: 3) color: (Color r: 0.95 g: 0.78 b: 0.3) at: lp from: tt ]
+]
+
+{ #category : 'drawing' }
+MKFlowVisual >> minNodeLeft [
+	^ info values inject: 99999 into: [:a :f | a min: (f first x - ((f at: 2) / 2)) ]
+]
+
+{ #category : 'drawing' }
+MKFlowVisual >> maxNodeRight [
+	^ info values inject: 0 into: [:a :f | a max: (f first x + ((f at: 2) / 2)) ]
+]
+
+{ #category : 'layout' }
+MKFlowVisual >> positionOf: anId [
+	"a point, or a {x. y} pair"
+	| v |
+	v := self positions at: anId.
+	^ v isPoint ifTrue: [ v ] ifFalse: [ (v at: 1) @ (v at: 2) ]
 ]

@@ -80,7 +80,8 @@ MKFlowWalkTest >> testFrameAddsABoxAndALabel [
 	(self flowOn: tl1 rankSep: 90 frames: #()) build.
 	tl2 := MKTimeline new.
 	(self flowOn: tl2 rankSep: 90 frames: { OrderedDictionary new at: 'label' put: 'inner loop'; at: 'nodes' put: #('b' 'c'); yourself }) build.
-	self assert: tl2 mobs size equals: (tl1 mobs size + 2)
+	"a frame is a box, the tab behind its label and the label itself"
+	self assert: tl2 mobs size equals: (tl1 mobs size + 3)
 ]
 
 { #category : 'tests walk' }

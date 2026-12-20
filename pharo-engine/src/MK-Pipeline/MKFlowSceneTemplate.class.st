@@ -1,5 +1,5 @@
 "
-Spec scene kind flow: one or more flow diagrams, optionally walked through as the path of execution. Parameters: flows (list of {nodes: [[id, label, shape]], edges: [[from, to, label]], at, size, start, gap, rankSep, frames: [{label, nodes, color, pad, size}], walk: [id or {node, say, badge, hold}], walkFrom, walkGap, badgeAt, badgeSize}), heading, texts, captions, chips, caption, seconds.
+Spec scene kind flow: one or more flow diagrams, optionally walked through as the path of execution. Parameters: flows (list of {nodes: [[id, label, shape]], edges: [[from, to, label, lane]], at, size, start, gap, rankSep, positions (id -> [x, y]: hand placement instead of the dagre layout; an edge's lane is the x of its vertical run, or left / right), frames: [{label, nodes, color, pad, size, labelSide}], walk: [id or {node, say, badge, hold}], walkFrom, walkGap, badgeAt, badgeSize}), heading, texts, captions, chips, caption, seconds.
 
 The walk lights each node in turn with a gold ring, lights the arrow it came along and sends a dot along that arrow, so the viewer sees the loop cycling. A step's say shows as a caption for that step; its badge shows as a chip at badgeAt, so counter values stay readable while the path moves. captionLog answers {start. end. text} for every caption the walk shows, for narration timing.
 "
@@ -60,6 +60,8 @@ MKFlowSceneTemplate >> buildTimeline [
 			gap: gap
 			frames: (f at: 'frames' ifAbsent: [ #() ])
 			rankSep: (f at: 'rankSep' ifAbsent: [ 90 ]).
+		(f at: 'positions' ifAbsent: [ nil ]) ifNotNil: [:ps |
+			vis positions: (ps collect: [:v | (v at: 1) @ (v at: 2)]) ].
 		info := vis build.
 		walk := f at: 'walk' ifAbsent: [ #() ].
 		ids := walk collect: [:s | (s isString ifTrue: [ s ] ifFalse: [ s at: 'node' ]) asString ].

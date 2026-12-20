@@ -356,6 +356,10 @@ MKSpecValidator >> checkFlow: sc index: i [
 				id := w isString ifTrue: [ w ] ifFalse: [ w at: 'node' ifAbsent: [ nil ] ].
 				(id isString and: [ ids includes: id ]) ifFalse: [ self error: 'walk uses node id ', id printString, ' that is not in nodes' scene: i path: p, '.walk' ] ].
 			(f at: 'frames' ifAbsent: [ #() ]) do: [:fr | (fr at: 'nodes' ifAbsent: [ #() ]) do: [:id | (ids includes: id) ifFalse: [ self error: 'frame uses node id ', id printString, ' that is not in nodes' scene: i path: p, '.frames' ] ] ].
+			(f at: 'positions' ifAbsent: [ nil ]) ifNotNil: [:ps |
+				ps keysAndValuesDo: [:id :pt |
+					(ids includes: id) ifFalse: [ self error: 'positions has node id ', id printString, ' that is not in nodes' scene: i path: p, '.positions' ].
+					self checkPoint: pt scene: i path: p, '.positions.', id printString ] ].
 			(f includesKey: 'at') ifTrue: [ self checkPoint: (f at: 'at') scene: i path: p, '.at' ] ] ]
 ]
 
