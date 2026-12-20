@@ -224,7 +224,8 @@ MKFlowVisual >> drawForwardEdge: e [
 	self edgePaths at: (e first asString, '>', (e at: 2) asString) put: pts.
 	self path: self timeline pts: pts color: (Color r: 0.7 g: 0.75 b: 0.9) width: 3 head: true from: tt.
 	(e size > 2 and: [ (e at: 3) notEmpty ]) ifTrue: [
-		self placeLabel: (e at: 3) color: (Color r: 0.95 g: 0.78 b: 0.3) at: (sx + ((tx - sx) * 0.5) + (sx = tx ifTrue: [ 40 ] ifFalse: [ 0 ])) @ (my - (self fontSize * 0.55)) from: tt ]
+		"left of the arrow, so a yes/no label never sits on the line, a node border or a frame border"
+		self placeLabel: (e at: 3) color: (Color r: 0.95 g: 0.78 b: 0.3) at: ((sx + ((tx - sx) * 0.5)) - (self fontSize * 1.9)) @ my from: tt ]
 ]
 
 { #category : 'drawing' }
@@ -243,13 +244,14 @@ MKFlowVisual >> drawBackEdges [
 	| k |
 	k := 0.
 	backEdges do: [:e | | fa fb x pts tt |
-		k := k + 1. fa := info at: e first. fb := info at: (e at: 2). x := self maxX + 60 + (k * 26).
+		k := k + 1. fa := info at: e first. fb := info at: (e at: 2). x := self maxX + 70 + (k * 44).
 		tt := self startTime + ((rank at: e first) * self stepSeconds) + 0.5.
 		pts := self rounded: { (fa first x + ((fa at: 2) / 2)) @ fa first y. x @ fa first y. x @ fb first y. (fb first x + ((fb at: 2) / 2)) @ fb first y } radius: 20.
 		self edgePaths at: (e first asString, '>', (e at: 2) asString) put: pts.
 		self path: self timeline pts: pts color: (Color r: 1 g: 0.5 b: 0.55) width: 3 head: true from: tt.
 		(e size > 2 and: [ (e at: 3) notEmpty ]) ifTrue: [
-			self placeLabel: (e at: 3) color: (Color r: 1 g: 0.6 b: 0.6) at: (x + 70) @ ((fa first y + fb first y) / 2) from: tt ] ]
+			"just right of its own lane, so two return arrows keep two separate labels"
+			self placeLabel: (e at: 3) color: (Color r: 1 g: 0.6 b: 0.6) at: (x + 34) @ ((fa first y + fb first y) / 2) from: tt ] ]
 ]
 
 { #category : 'drawing' }
@@ -313,10 +315,13 @@ MKFlowVisual >> drawFrames [
 			b := MKMob roundRect: w h: h r: 18. b at: cx @ cy. b stroke: col. b fill: (col alpha: 0.06). b width: 2.
 			tl add: b.
 			(Smalltalk at: #MKDevVisuals) fade: b tl: tl from: t + 0.1 to: nil.
-			(f at: 'label' ifAbsent: [ nil ]) ifNotNil: [:s2 | | sz |
+			(f at: 'label' ifAbsent: [ nil ]) ifNotNil: [:s2 | | sz ly |
 				sz := f at: 'size' ifAbsent: [ 26 ].
-				"left of centre, so the arrow entering the frame from above does not run through the label"
-				lb := (Smalltalk at: #MKDevVisuals) label: s2 size: sz color: col at: (x0 + ((x1 - x0) * 0.26)) @ (y0 + (pad / 2)).
+				"left of centre and clear of the arrows: above the top edge, or inside the bottom padding (labelSide bottom)"
+				ly := (f at: 'labelSide' ifAbsent: [ 'top' ]) = 'bottom'
+					ifTrue: [ y1 - (pad / 2) ]
+					ifFalse: [ y0 - (sz * 0.6) ].
+				lb := (Smalltalk at: #MKDevVisuals) label: s2 size: sz color: col at: (x0 + (sz * 3.4)) @ ly.
 				tl add: lb.
 				(Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: t + 0.3 to: nil ] ] ]
 ]
