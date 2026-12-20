@@ -89,7 +89,7 @@ MKSpecValidator class >> schema [
 
 { #category : 'schema' }
 MKSpecValidator class >> commonKeys [
-	^ #('kind' 'heading' 'texts' 'caption' 'captionY' 'seconds')
+	^ #('kind' 'heading' 'texts' 'captions' 'chips' 'caption' 'captionY' 'seconds')
 ]
 
 { #category : 'running' }
@@ -192,7 +192,22 @@ MKSpecValidator >> checkCommon: sc index: i [
 			(t at: 'size' ifAbsent: [ 44 ]) isNumber ifFalse: [ self error: 'size must be a number' scene: i path: p, '.size' ].
 			(t includesKey: 'color') ifTrue: [ self checkColour: (t at: 'color') scene: i path: p, '.color' ].
 			(t includesKey: 'at') ifTrue: [ self checkPoint: (t at: 'at') scene: i path: p, '.at' ].
-			(t at: 'from' ifAbsent: [ 0 ]) isNumber ifFalse: [ self error: 'from must be a number (seconds)' scene: i path: p, '.from' ] ] ]
+			(t at: 'from' ifAbsent: [ 0 ]) isNumber ifFalse: [ self error: 'from must be a number (seconds)' scene: i path: p, '.from' ] ] ].
+	(self isList: (sc at: 'captions' ifAbsent: [ #() ])) ifFalse: [ ^ self error: 'captions must be a list' scene: i path: 'captions' ].
+	(sc at: 'captions' ifAbsent: [ #() ]) doWithIndex: [:c :j | | p |
+		p := 'captions[', j printString, ']'.
+		c isDictionary ifFalse: [ self error: 'must be an object with "text"' scene: i path: p ] ifTrue: [
+			(c at: 'text' ifAbsent: [ nil ]) isString ifFalse: [ self error: 'needs "text" (a string)' scene: i path: p ] ifTrue: [ self checkText: (c at: 'text') size: (c at: 'size' ifAbsent: [ 34 ]) scene: i path: p ].
+			(c includesKey: 'at') ifTrue: [ self checkPoint: (c at: 'at') scene: i path: p, '.at' ].
+			(c at: 'from' ifAbsent: [ 0 ]) isNumber ifFalse: [ self error: 'from must be a number (seconds)' scene: i path: p, '.from' ].
+			(c at: 'to' ifAbsent: [ nil ]) ifNotNil: [:t1 | ((t1 isNumber) and: [ t1 > (c at: 'from' ifAbsent: [ 0 ]) ]) ifFalse: [ self error: 'to must be a number after from' scene: i path: p, '.to' ] ] ] ].
+	(self isList: (sc at: 'chips' ifAbsent: [ #() ])) ifFalse: [ ^ self error: 'chips must be a list' scene: i path: 'chips' ].
+	(sc at: 'chips' ifAbsent: [ #() ]) doWithIndex: [:c :j | | p |
+		p := 'chips[', j printString, ']'.
+		c isDictionary ifFalse: [ self error: 'must be an object with "text"' scene: i path: p ] ifTrue: [
+			(c at: 'text' ifAbsent: [ nil ]) isString ifFalse: [ self error: 'needs "text" (a string)' scene: i path: p ] ifTrue: [ self checkText: (c at: 'text') size: (c at: 'size' ifAbsent: [ 40 ]) scene: i path: p ].
+			(c includesKey: 'at') ifTrue: [ self checkPoint: (c at: 'at') scene: i path: p, '.at' ].
+			(c at: 'from' ifAbsent: [ 0 ]) isNumber ifFalse: [ self error: 'from must be a number (seconds)' scene: i path: p, '.from' ] ] ]
 ]
 
 { #category : 'checks' }
@@ -336,6 +351,11 @@ MKSpecValidator >> checkFlow: sc index: i [
 			ids := (f at: 'nodes' ifAbsent: [ #() ]) collect: [:n | n first ].
 			ids isEmpty ifTrue: [ self error: 'needs "nodes": [[id, label, shape], ...]' scene: i path: p ].
 			(f at: 'edges' ifAbsent: [ #() ]) do: [:e | (e first: 2) do: [:id | (ids includes: id) ifFalse: [ self error: 'edge uses node id ', id printString, ' that is not in nodes' scene: i path: p, '.edges' ] ] ].
+			(f at: 'walk' ifAbsent: [ #() ]) do: [:w | | id |
+				(w isString or: [ w isDictionary ]) ifFalse: [ self error: 'a walk step is a node id or an object {node, say, badge, hold}' scene: i path: p, '.walk' ].
+				id := w isString ifTrue: [ w ] ifFalse: [ w at: 'node' ifAbsent: [ nil ] ].
+				(id isString and: [ ids includes: id ]) ifFalse: [ self error: 'walk uses node id ', id printString, ' that is not in nodes' scene: i path: p, '.walk' ] ].
+			(f at: 'frames' ifAbsent: [ #() ]) do: [:fr | (fr at: 'nodes' ifAbsent: [ #() ]) do: [:id | (ids includes: id) ifFalse: [ self error: 'frame uses node id ', id printString, ' that is not in nodes' scene: i path: p, '.frames' ] ] ].
 			(f includesKey: 'at') ifTrue: [ self checkPoint: (f at: 'at') scene: i path: p, '.at' ] ] ]
 ]
 

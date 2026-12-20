@@ -30,6 +30,12 @@ MKTimeline >> add: m [
 ]
 
 { #category : 'accessing' }
+MKTimeline >> mobs [
+	"every mobject in the scene, in drawing order (the HUD is separate)"
+	^ mobs
+]
+
+{ #category : 'accessing' }
 MKTimeline >> addAll: arr [
 	arr do: [:m | self add: m ]
 ]

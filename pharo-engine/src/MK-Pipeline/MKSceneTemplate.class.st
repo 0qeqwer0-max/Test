@@ -74,13 +74,19 @@ MKSceneTemplate >> build [
 
 { #category : 'helpers' }
 MKSceneTemplate >> addLabel: aString size: px color: col at: aPoint to: tl from: t [
+	^ self addLabel: aString size: px color: col at: aPoint to: tl from: t to: nil
+]
+
+{ #category : 'helpers' }
+MKSceneTemplate >> addLabel: aString size: px color: col at: aPoint to: tl from: t to: t1 [
+	"t1 nil = the label stays; a number = it leaves at t1"
 	| l |
 	l := (self hasArabic: aString)
 		ifTrue: [ (Smalltalk at: #MKMob) arText: aString size: px ]
 		ifFalse: [ MKToolkit label: aString size: px color: col at: aPoint ].
 	"Arabic (Pango) text is anchored by its layout box, so at: would run it off the right edge; fitAt: centres the ink"
 	(self hasArabic: aString) ifTrue: [ l fitAt: aPoint. l stroke: col ].
-	tl addFixed: l. MKToolkit fade: l tl: tl from: t to: nil. ^ l
+	tl addFixed: l. MKToolkit fade: l tl: tl from: t to: t1. ^ l
 ]
 
 { #category : 'helpers' }
@@ -110,7 +116,9 @@ MKSceneTemplate >> colorNamed: aKey [
 	aKey = 'red' ifTrue: [ ^ Color r: 1.0 g: 0.38 b: 0.35 ].
 	aKey = 'grey' ifTrue: [ ^ Color r: 0.6 g: 0.65 b: 0.75 ].
 	aKey = 'white' ifTrue: [ ^ Color white ].
-	^ self error: 'unknown colour ', aKey printString, ' (gold, green, red, grey, white or [r,g,b])'
+	aKey = 'blue' ifTrue: [ ^ Color r: 0.4 g: 0.8 b: 1 ].
+	aKey = 'bg' ifTrue: [ ^ Color r: 0.07 g: 0.09 b: 0.15 ].
+	^ self error: 'unknown colour ', aKey printString, ' (gold, green, red, grey, white, blue, bg or [r,g,b])'
 ]
 
 { #category : 'helpers' }
@@ -126,7 +134,13 @@ MKSceneTemplate >> decorate: tl [
 	(scene at: 'heading' ifAbsent: [ nil ]) ifNotNil: [:h | self addLabel: h size: 52 color: self gold at: 960 @ 90 to: tl from: 0 ].
 	(scene at: 'texts' ifAbsent: [ #() ]) do: [:t |
 		self addLabel: (t at: 'text') size: (t at: 'size' ifAbsent: [ 44 ]) color: (self colorNamed: (t at: 'color' ifAbsent: [ 'white' ])) at: (t at: 'at' ifAbsent: [ { 960. 540 } ]) first @ (t at: 'at' ifAbsent: [ { 960. 540 } ]) last to: tl from: (t at: 'from' ifAbsent: [ 0 ]) ].
-	(scene at: 'caption' ifAbsent: [ nil ]) ifNotNil: [:c | self addLabel: c size: 40 color: (self colorNamed: 'grey') at: 960 @ (scene at: 'captionY' ifAbsent: [ 920 ]) to: tl from: 0 ]
+	(scene at: 'caption' ifAbsent: [ nil ]) ifNotNil: [:c | self addLabel: c size: 40 color: (self colorNamed: 'grey') at: 960 @ (scene at: 'captionY' ifAbsent: [ 920 ]) to: tl from: 0 ].
+	(scene at: 'captions' ifAbsent: [ #() ]) do: [:c | | at |
+		at := c at: 'at' ifAbsent: [ { 960. 1040 } ].
+		self addLabel: (c at: 'text') size: (c at: 'size' ifAbsent: [ 34 ]) color: (self colorNamed: (c at: 'color' ifAbsent: [ 'grey' ])) at: (at at: 1) @ (at at: 2) to: tl from: (c at: 'from' ifAbsent: [ 0 ]) to: (c at: 'to' ifAbsent: [ nil ]) ].
+	(scene at: 'chips' ifAbsent: [ #() ]) do: [:c | | at |
+		at := c at: 'at' ifAbsent: [ { 960. 540 } ].
+		(Smalltalk at: #MKDiagrams) chip: tl text: (c at: 'text') size: (c at: 'size' ifAbsent: [ 40 ]) color: (self colorNamed: (c at: 'color' ifAbsent: [ 'white' ])) stroke: (self colorNamed: (c at: 'stroke' ifAbsent: [ 'gold' ])) fill: (self colorNamed: (c at: 'fill' ifAbsent: [ 'bg' ])) at: (at at: 1) @ (at at: 2) from: (c at: 'from' ifAbsent: [ 0 ]) to: (c at: 'to' ifAbsent: [ nil ]) ]
 ]
 
 { #category : 'sources' }

@@ -13,7 +13,8 @@ Class {
 		'layers',
 		'info',
 		'maxH',
-		'placedLabels'
+		'placedLabels',
+		'edgePaths'
 	],
 	#category : 'MK-Visuals',
 	#package : 'MK-Visuals'
@@ -110,6 +111,7 @@ MKFlowVisual >> build [
 	self orderLayers.
 	self sizeNodes.
 	self placeNodes.
+	self drawFrames.
 	self drawNodes.
 	placedLabels := OrderedCollection new.
 	self drawForwardEdges.
@@ -174,7 +176,8 @@ MKFlowVisual >> placeNodes [
 
 { #category : 'layout' }
 MKFlowVisual >> rankSeparation [
-	^ 90
+	"distance between ranks; a diagram with many ranks shrinks it so the whole graph still fits the frame"
+	^ self param: #rankSep default: 90
 ]
 
 { #category : 'layout' }
@@ -218,6 +221,7 @@ MKFlowVisual >> drawForwardEdge: e [
 	pts := ((rank at: (e at: 2)) - (rank at: e first)) > 1
 		ifTrue: [ self longEdgePointsFrom: e sx: sx sy: sy tx: tx ty: ty my: my ]
 		ifFalse: [ sx = tx ifTrue: [ { sx @ sy. tx @ ty } ] ifFalse: [ self rounded: { sx @ sy. sx @ my. tx @ my. tx @ ty } radius: 20 ] ].
+	self edgePaths at: (e first asString, '>', (e at: 2) asString) put: pts.
 	self path: self timeline pts: pts color: (Color r: 0.7 g: 0.75 b: 0.9) width: 3 head: true from: tt.
 	(e size > 2 and: [ (e at: 3) notEmpty ]) ifTrue: [
 		self placeLabel: (e at: 3) color: (Color r: 0.95 g: 0.78 b: 0.3) at: (sx + ((tx - sx) * 0.5) + (sx = tx ifTrue: [ 40 ] ifFalse: [ 0 ])) @ (my - (self fontSize * 0.55)) from: tt ]
@@ -242,6 +246,7 @@ MKFlowVisual >> drawBackEdges [
 		k := k + 1. fa := info at: e first. fb := info at: (e at: 2). x := self maxX + 60 + (k * 26).
 		tt := self startTime + ((rank at: e first) * self stepSeconds) + 0.5.
 		pts := self rounded: { (fa first x + ((fa at: 2) / 2)) @ fa first y. x @ fa first y. x @ fb first y. (fb first x + ((fb at: 2) / 2)) @ fb first y } radius: 20.
+		self edgePaths at: (e first asString, '>', (e at: 2) asString) put: pts.
 		self path: self timeline pts: pts color: (Color r: 1 g: 0.5 b: 0.55) width: 3 head: true from: tt.
 		(e size > 2 and: [ (e at: 3) notEmpty ]) ifTrue: [
 			self placeLabel: (e at: 3) color: (Color r: 1 g: 0.6 b: 0.6) at: (x + 70) @ ((fa first y + fb first y) / 2) from: tt ] ]
@@ -256,4 +261,74 @@ MKFlowVisual >> placeLabel: text color: aColor at: aPoint from: tt [
 	placedLabels add: { p. w. text }.
 	l := (Smalltalk at: #MKDevVisuals) label: text size: sz color: aColor at: p.
 	tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: tt to: nil
+]
+
+{ #category : 'parameters' }
+MKFlowVisual >> frames: aValue [
+	args at: #frames put: aValue
+]
+
+{ #category : 'parameters' }
+MKFlowVisual >> rankSep: aValue [
+	args at: #rankSep put: aValue
+]
+
+{ #category : 'accessing' }
+MKFlowVisual >> frames [
+	^ self param: #frames default: #()
+]
+
+{ #category : 'accessing' }
+MKFlowVisual >> edgePaths [
+	"edge key 'from>to' -> the points of that edge, so a walk can travel along the arrow it just used"
+	^ edgePaths ifNil: [ edgePaths := Dictionary new ]
+]
+
+{ #category : 'accessing' }
+MKFlowVisual >> edgePathFrom: a to: b [
+	^ self edgePaths at: (a asString, '>', b asString) ifAbsent: [ nil ]
+]
+
+{ #category : 'drawing' }
+MKFlowVisual >> drawFrames [
+	"a rounded frame behind a group of nodes (the inner loop inside the outer one), with a small label in its top padding"
+	| tl t |
+	tl := self timeline. t := self startTime.
+	self frames do: [:f | | ids pad col x0 y0 x1 y1 cx cy w h b lb |
+		ids := (f at: 'nodes') collect: [:i | i asString ].
+		pad := f at: 'pad' ifAbsent: [ 34 ].
+		col := self frameColour: (f at: 'color' ifAbsent: [ #(0.35 0.75 1) ]).
+		x0 := nil. y0 := nil. x1 := nil. y1 := nil.
+		ids do: [:i | (info includesKey: i) ifTrue: [
+			| ff c |
+			ff := info at: i.
+			c := ff first.
+			x0 := x0 isNil ifTrue: [ c x - ((ff at: 2) / 2) ] ifFalse: [ x0 min: (c x - ((ff at: 2) / 2)) ].
+			x1 := x1 isNil ifTrue: [ c x + ((ff at: 2) / 2) ] ifFalse: [ x1 max: (c x + ((ff at: 2) / 2)) ].
+			y0 := y0 isNil ifTrue: [ c y - ((ff at: 3) / 2) ] ifFalse: [ y0 min: (c y - ((ff at: 3) / 2)) ].
+			y1 := y1 isNil ifTrue: [ c y + ((ff at: 3) / 2) ] ifFalse: [ y1 max: (c y + ((ff at: 3) / 2)) ] ] ].
+		x0 isNil ifFalse: [
+			x0 := x0 - pad. y0 := y0 - pad. x1 := x1 + pad. y1 := y1 + pad.
+			cx := (x0 + x1) / 2. cy := (y0 + y1) / 2. w := x1 - x0. h := y1 - y0.
+			b := MKMob roundRect: w h: h r: 18. b at: cx @ cy. b stroke: col. b fill: (col alpha: 0.06). b width: 2.
+			tl add: b.
+			(Smalltalk at: #MKDevVisuals) fade: b tl: tl from: t + 0.1 to: nil.
+			(f at: 'label' ifAbsent: [ nil ]) ifNotNil: [:s2 | | sz |
+				sz := f at: 'size' ifAbsent: [ 26 ].
+				"left of centre, so the arrow entering the frame from above does not run through the label"
+				lb := (Smalltalk at: #MKDevVisuals) label: s2 size: sz color: col at: (x0 + ((x1 - x0) * 0.26)) @ (y0 + (pad / 2)).
+				tl add: lb.
+				(Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: t + 0.3 to: nil ] ] ]
+]
+
+{ #category : 'drawing' }
+MKFlowVisual >> frameColour: v [
+	v isString ifTrue: [
+		v = 'gold' ifTrue: [ ^ Color r: 0.95 g: 0.78 b: 0.3 ].
+		v = 'green' ifTrue: [ ^ Color r: 0.3 g: 0.8 b: 0.5 ].
+		v = 'red' ifTrue: [ ^ Color r: 1.0 g: 0.38 b: 0.35 ].
+		v = 'grey' ifTrue: [ ^ Color r: 0.6 g: 0.65 b: 0.75 ].
+		v = 'white' ifTrue: [ ^ Color white ].
+		^ Color r: 0.4 g: 0.8 b: 1 ].
+	^ Color r: (v at: 1) g: (v at: 2) b: (v at: 3)
 ]

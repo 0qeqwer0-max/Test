@@ -14,6 +14,10 @@ spec scenes doWithIndex: [:d :i | | tpl sec |
 	(d at: 'heading' ifAbsent: [ nil ]) ifNotNil: [:h | out nextPutAll: '  | ', h ].
 	(d at: 'text' ifAbsent: [ nil ]) ifNotNil: [:h | out nextPutAll: '  | ', h ].
 	out lf.
+	((tpl respondsTo: #captionLog) and: [ tpl captionLog notEmpty ]) ifTrue: [
+		tpl captionLog do: [:e |
+			out nextPutAll: '   CAP ', ((t0 + (e at: 1)) roundTo: 0.01) printString, ' - ',
+				((t0 + (e at: 2)) roundTo: 0.01) printString, '  ', (e at: 3); lf ] ].
 	(tpl respondsTo: #tour) ifTrue: [
 		tpl tour ifNotNil: [:tr |
 			tr log do: [:e |

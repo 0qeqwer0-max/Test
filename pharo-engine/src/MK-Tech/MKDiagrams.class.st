@@ -70,6 +70,17 @@ MKDiagrams class >> timeline: tl milestones: ms at: pos width: w start: t gap: g
 ]
 
 { #category : 'building' }
+MKDiagrams class >> flowVisual: tl nodes: ns edges: es at: pos size: px start: t gap: gp frames: fs rankSep: rs [
+	"the builder itself, so the caller keeps info and the edge paths (a walk travels along them)"
+	^ (MKFlowVisual on: tl) nodes: ns; edges: es; at: pos; size: px; start: t; gap: gp; frames: fs; rankSep: rs; yourself
+]
+
+{ #category : 'building' }
 MKDiagrams class >> walk: tl nodes: path info: info from: t gap: gp [
 	^ (MKWalkVisual on: tl) nodes: path; info: info; from: t; gap: gp; build
+]
+
+{ #category : 'building' }
+MKDiagrams class >> walk: tl nodes: path info: info from: t durations: ds paths: ps [
+	^ (MKWalkVisual on: tl) nodes: path; info: info; from: t; durations: ds; paths: ps; build
 ]
