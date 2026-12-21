@@ -1,0 +1,857 @@
+{
+ "format": "mk-video-spec",
+ "version": 1,
+ "title": "Chapter Three: topic tree",
+ "output": "../../out/chapter3_tree.mp4",
+ "width": 1920,
+ "height": 1080,
+ "fps": 20,
+ "scenes": [
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "root",
+     "Stock Market Analysis Approaches",
+     [
+      [
+       "fund",
+       "1. Fundamental Approach",
+       [
+        [
+         "aim",
+         "Aim: Fair Value vs Market Value (medium and long term)"
+        ]
+       ]
+      ],
+      [
+       "tech",
+       "2. Technical Approach (title only)"
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    380
+   ],
+   "size": 30,
+   "dx": 90,
+   "dy": 150,
+   "start": 0.3,
+   "gap": 0.8,
+   "seconds": 7,
+   "captions": [
+    {
+     "text": "الفصل بيتكلم عن طريقتين لتحليل السوق",
+     "from": 0.3,
+     "to": 3.4,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "والتركيز كله على الأولى: التحليل الأساسي",
+     "from": 3.4,
+     "to": 6.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "meth",
+     "Fundamental Analysis Methodology",
+     [
+      [
+       "s1",
+       "Stage 1: Macroeconomics Analysis"
+      ],
+      [
+       "s2",
+       "Stage 2: Industry Analysis"
+      ],
+      [
+       "s3",
+       "Stage 3: Company Analysis and Evaluation"
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    455
+   ],
+   "size": 26,
+   "dx": 70,
+   "dy": 150,
+   "start": 0.3,
+   "gap": 0.7,
+   "seconds": 6,
+   "captions": [
+    {
+     "text": "التحليل الأساسي بيمشي على تلات مراحل",
+     "from": 0.3,
+     "to": 3.0,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "كل مرحلة بتبني على اللي قبلها",
+     "from": 3.0,
+     "to": 5.7,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "s1",
+     "Stage 1: Macroeconomics Analysis",
+     [
+      [
+       "bc",
+       "1. Business Cycle",
+       [
+        [
+         "bc1",
+         "Contraction / Recession"
+        ],
+        [
+         "bc2",
+         "Trough"
+        ],
+        [
+         "bc3",
+         "Expansion / Recovery"
+        ],
+        [
+         "bc4",
+         "Peak"
+        ]
+       ]
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    390
+   ],
+   "size": 26,
+   "dx": 60,
+   "dy": 140,
+   "start": 0.3,
+   "gap": 0.7,
+   "seconds": 7,
+   "captions": [
+    {
+     "text": "أول حاجة: دورة الأعمال بأطوارها الأربعة",
+     "from": 0.3,
+     "to": 3.2,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "انكماش، قاع، توسع، وقمة",
+     "from": 3.2,
+     "to": 6.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "s1",
+     "Stage 1: Macroeconomics Analysis",
+     [
+      [
+       "pol",
+       "2. Fiscal and Monetary Policy",
+       [
+        [
+         "mon",
+         "Monetary Policy",
+         [
+          [
+           "m1",
+           "Money Supply"
+          ],
+          [
+           "m2",
+           "Interest Rates"
+          ]
+         ]
+        ],
+        [
+         "fis",
+         "Fiscal Policy",
+         [
+          [
+           "f1",
+           "Government Spending"
+          ],
+          [
+           "f2",
+           "Tax Rates"
+          ]
+         ]
+        ]
+       ]
+      ],
+      [
+       "pl",
+       "3. Price Levels"
+      ],
+      [
+       "gnp",
+       "4. Gross National Product (GNP)"
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    343
+   ],
+   "size": 22,
+   "dx": 45,
+   "dy": 125,
+   "start": 0.3,
+   "gap": 0.5,
+   "seconds": 8,
+   "captions": [
+    {
+     "text": "وبعدها اتجاهات السياسة النقدية والمالية",
+     "from": 0.3,
+     "to": 3.8,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "النقدية: المعروض وأسعار الفايدة. المالية: الإنفاق والضرايب",
+     "from": 3.8,
+     "to": 7.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "s1",
+     "Stage 1: Macroeconomics Analysis",
+     [
+      [
+       "fx",
+       "5. Exchange Rates",
+       [
+        [
+         "ca",
+         "Current Account",
+         [
+          [
+           "ca1",
+           "Exporting companies"
+          ],
+          [
+           "ca2",
+           "Import-dependent"
+          ]
+         ]
+        ],
+        [
+         "fa",
+         "Financial Account",
+         [
+          [
+           "fa1",
+           "Short-term capital flows"
+          ],
+          [
+           "fa2",
+           "Hot money"
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    320
+   ],
+   "size": 26,
+   "dx": 60,
+   "dy": 140,
+   "start": 0.3,
+   "gap": 0.6,
+   "seconds": 8,
+   "captions": [
+    {
+     "text": "وسعر الصرف وأثره على الحساب الجاري",
+     "from": 0.3,
+     "to": 3.8,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "وعلى الحساب المالي: تدفقات رأس المال قصيرة الأجل والأموال الساخنة",
+     "from": 3.8,
+     "to": 7.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "s2",
+     "Stage 2: Industry Analysis",
+     [
+      [
+       "df",
+       "1. Descriptive Factors of the Sector",
+       [
+        [
+         "A",
+         "A) Historical Performance"
+        ],
+        [
+         "B",
+         "B) Competition Structure"
+        ],
+        [
+         "C",
+         "C) Governmental Influences"
+        ],
+        [
+         "D",
+         "D) Demand and Supply"
+        ],
+        [
+         "E",
+         "E) Structural Changes"
+        ]
+       ]
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    390
+   ],
+   "size": 22,
+   "dx": 45,
+   "dy": 140,
+   "start": 0.3,
+   "gap": 0.5,
+   "seconds": 8,
+   "captions": [
+    {
+     "text": "المرحلة التانية: تحليل القطاع",
+     "from": 0.3,
+     "to": 3.0,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "خمس عوامل وصفية بتوصف قوة القطاع وتغيّره مع الوقت",
+     "from": 3.0,
+     "to": 7.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "s2",
+     "Stage 2: Industry Analysis",
+     [
+      [
+       "df",
+       "Descriptive Factors",
+       [
+        [
+         "B",
+         "B) Competition Structure",
+         [
+          [
+           "b1",
+           "Current competition"
+          ],
+          [
+           "b2",
+           "New entrants"
+          ],
+          [
+           "b3",
+           "Alternative products"
+          ],
+          [
+           "b4",
+           "Bargaining power of buyers and sellers"
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    343
+   ],
+   "size": 24,
+   "dx": 45,
+   "dy": 125,
+   "start": 0.3,
+   "gap": 0.5,
+   "seconds": 7,
+   "captions": [
+    {
+     "text": "بنفصّل شوية في هيكل المنافسة",
+     "from": 0.3,
+     "to": 3.0,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "المنافسين الحاليين، الداخلين الجدد، البدائل، وقوة تفاوض المشترين والبائعين",
+     "from": 3.0,
+     "to": 6.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "s2",
+     "Stage 2: Industry Analysis",
+     [
+      [
+       "lc",
+       "2. Industry Life Cycle",
+       [
+        [
+         "lc1",
+         "Emergence"
+        ],
+        [
+         "lc2",
+         "Accelerated Growth"
+        ],
+        [
+         "lc3",
+         "Maturity / Slow Growth"
+        ],
+        [
+         "lc4",
+         "Stability / Deterioration"
+        ]
+       ]
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    390
+   ],
+   "size": 25,
+   "dx": 55,
+   "dy": 140,
+   "start": 0.3,
+   "gap": 0.6,
+   "seconds": 7,
+   "captions": [
+    {
+     "text": "ودورة حياة القطاع من النشأة للنضج",
+     "from": 0.3,
+     "to": 3.2,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "نشأة، نمو متسارع، نضوج ونمو بطيء، واستقرار أو تدهور",
+     "from": 3.2,
+     "to": 6.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "s2",
+     "Stage 2: Industry Analysis",
+     [
+      [
+       "cv",
+       "3. Industry View from the Business Cycle",
+       [
+        [
+         "cv1",
+         "Growing industries"
+        ],
+        [
+         "cv2",
+         "Defensive industries"
+        ],
+        [
+         "cv3",
+         "Offensive industries"
+        ],
+        [
+         "cv4",
+         "Interest-rate sensitive"
+        ]
+       ]
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    390
+   ],
+   "size": 25,
+   "dx": 55,
+   "dy": 140,
+   "start": 0.3,
+   "gap": 0.6,
+   "seconds": 7,
+   "captions": [
+    {
+     "text": "ونظرة للقطاع من زاوية دورة الأعمال",
+     "from": 0.3,
+     "to": 3.2,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "قطاعات نامية، دفاعية، هجومية، وأكثر حساسية لأسعار الفايدة",
+     "from": 3.2,
+     "to": 6.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "s2",
+     "Stage 2: Industry Analysis",
+     [
+      [
+       "rg",
+       "4. Forecasting Demand and Profit Growth",
+       [
+        [
+         "rg1",
+         "Multiple Regression Model"
+        ]
+       ]
+      ],
+      [
+       "sw",
+       "Synthesis: four pillars to SWOT"
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    390
+   ],
+   "size": 25,
+   "dx": 70,
+   "dy": 140,
+   "start": 0.3,
+   "gap": 0.6,
+   "seconds": 6,
+   "captions": [
+    {
+     "text": "وتوقع نمو الطلب والأرباح بنموذج انحدار متعدد",
+     "from": 0.3,
+     "to": 3.2,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "وبعد الأربع محاور بنوصل لتحليل القوة والضعف والفرص والتهديدات",
+     "from": 3.2,
+     "to": 5.7,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "s3",
+     "Stage 3: Company Analysis and Evaluation",
+     [
+      [
+       "fr",
+       "First: Financial Ratios",
+       [
+        [
+         "r1",
+         "1. Liquidity",
+         [
+          [
+           "r1a",
+           "Current Assets / Current Liabilities"
+          ]
+         ]
+        ],
+        [
+         "r2",
+         "2. Activity",
+         [
+          [
+           "r2a",
+           "Debtors Turnover"
+          ]
+         ]
+        ],
+        [
+         "r3",
+         "3. Profitability",
+         [
+          [
+           "r3a",
+           "Gross, Operating, Net, ROE"
+          ]
+         ]
+        ]
+       ]
+      ],
+      [
+       "fv",
+       "Second: Fair Value vs Market Value"
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    343
+   ],
+   "size": 22,
+   "dx": 50,
+   "dy": 125,
+   "start": 0.3,
+   "gap": 0.5,
+   "seconds": 9,
+   "captions": [
+    {
+     "text": "المرحلة التالتة: تحليل الشركة وأدائها المالي",
+     "from": 0.3,
+     "to": 3.8,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "النسب المالية بثلاث مجموعات، وبعدها القيمة العادلة مقابل قيمة السوق",
+     "from": 3.8,
+     "to": 8.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "ex1",
+     "Example 1: Orascom (Quantitative Valuation)",
+     [
+      [
+       "f1",
+       "Formulas and symbols: V, M, E, K, Rf, beta, Rm",
+       [
+        [
+         "f2",
+         "Compute Rm and K, then Fair Value V = 1250.24",
+         [
+          [
+           "f3",
+           "Market Value = 540"
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    305
+   ],
+   "size": 26,
+   "dx": 60,
+   "dy": 150,
+   "start": 0.3,
+   "gap": 0.7,
+   "seconds": 8,
+   "captions": [
+    {
+     "text": "مثال تطبيقي على سهم أوراسكوم بالمعادلات والرموز",
+     "from": 0.3,
+     "to": 3.8,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "حسبنا العائد ومعامل المخاطرة، وطلعت القيمة العادلة أعلى من قيمة السوق",
+     "from": 3.8,
+     "to": 7.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "ex2",
+     "Example 2: Telekom Malaysia Bhd",
+     [
+      [
+       "e1",
+       "Macroeconomic Analysis"
+      ],
+      [
+       "e2",
+       "Industry Analysis"
+      ],
+      [
+       "e3",
+       "Financial Ratios"
+      ],
+      [
+       "e4",
+       "Decision: Buy"
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    960,
+    465
+   ],
+   "size": 24,
+   "dx": 60,
+   "dy": 130,
+   "start": 0.3,
+   "gap": 0.5,
+   "seconds": 8,
+   "captions": [
+    {
+     "text": "ومثال شامل على تيليكوم ماليزيا: اقتصاد كلي وقطاع ونسب مالية",
+     "from": 0.3,
+     "to": 4.0,
+     "at": [
+      960,
+      1000
+     ]
+    },
+    {
+     "text": "نسبة السيولة طلعت ٢٫٧ ودوران المدينين ١٫٦، والقرار شراء",
+     "from": 4.0,
+     "to": 7.6,
+     "at": [
+      960,
+      1000
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "outro",
+   "text": "شجرة موضوعات الفصل التالت",
+   "seconds": 3.5
+  }
+ ]
+}

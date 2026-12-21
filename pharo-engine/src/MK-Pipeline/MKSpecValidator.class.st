@@ -77,6 +77,7 @@ MKSpecValidator class >> schema [
 	d at: 'codeTour' put: { #(). #('file' 'code' 'from' 'until' 'size' 'at' 'yOffset' 'view' 'cps' 'speed' 'steps' 'array' 'arraySize' 'arrayAt' 'arrayFrom' 'arrayLimit' 'arrayFrozen' 'ref' 'refAt' 'refSize' 'refFrom') }.
 	d at: 'diff' put: { #('old' 'new'). #('size' 'at' 'diffAt' 'diffDur') }.
 	d at: 'flow' put: { #('flows'). #() }.
+	d at: 'tree' put: { #('nodes'). #('at' 'size' 'dx' 'dy' 'start' 'gap' 'groups' 'focus') }.
 	d at: 'table' put: { #('rows'). #('at' 'colW' 'size' 'start' 'gap' 'highlight') }.
 	d at: 'terminal' put: { #(). #('file' 'code' 'from' 'until' 'at' 'size' 'start' 'speed' 'lineGap') }.
 	d at: 'erdBuildUp' put: { #(). #('gap') }.
@@ -157,6 +158,7 @@ MKSpecValidator >> checkScene: sc index: i [
 	(sc includesKey: 'ref') ifTrue: [ self checkRef: (sc at: 'ref') index: i ].
 	kind = 'diff' ifTrue: [ self checkDiff: sc index: i ].
 	kind = 'flow' ifTrue: [ self checkFlow: sc index: i ].
+	kind = 'tree' ifTrue: [ self checkTree: sc index: i ].
 	kind = 'table' ifTrue: [ self checkTable: sc index: i ].
 	kind = 'terminal' ifTrue: [ self checkTerminal: sc index: i ].
 	(kind beginsWith: 'erd') ifTrue: [ self checkErd: sc index: i ].
@@ -413,4 +415,29 @@ MKSpecValidator >> checkErd: sc index: i [
 { #category : 'checks' }
 MKSpecValidator >> checkPointVector: v scene: i path: p [
 	((self isList: v) and: [ v size = 2 and: [ v allSatisfy: [:n | n isNumber ] ] ]) ifFalse: [ self error: 'must be two numbers' scene: i path: p ]
+]
+
+{ #category : 'checks' }
+MKSpecValidator >> checkTree: sc index: i [
+	| ids |
+	ids := OrderedCollection new.
+	(sc at: 'nodes' ifAbsent: [ #() ]) do: [:n | self collectTreeIds: n into: ids scene: i path: 'nodes' ].
+	ids isEmpty ifTrue: [ ^ self error: 'needs "nodes": nested {id. label. children}' scene: i path: 'nodes' ].
+	(sc at: 'groups' ifAbsent: [ #() ]) doWithIndex: [:g :j | | p |
+		p := 'groups[', j printString, ']'.
+		g isDictionary ifFalse: [ self error: 'a group is an object {ids. at}' scene: i path: p ] ifTrue: [
+			(g at: 'ids' ifAbsent: [ #() ]) do: [:id | (ids includes: id) ifFalse: [ self error: 'group uses node id ', id printString, ' that is not in the tree' scene: i path: p ] ].
+			(g at: 'at' ifAbsent: [ nil ]) isNumber ifFalse: [ self error: 'group needs "at" (seconds)' scene: i path: p ] ] ].
+	(sc at: 'focus' ifAbsent: [ #() ]) do: [:id | (ids includes: id) ifFalse: [ self error: 'focus uses node id ', id printString, ' that is not in the tree' scene: i path: 'focus' ] ].
+	(sc includesKey: 'at') ifTrue: [ self checkPoint: (sc at: 'at') scene: i path: 'at' ]
+]
+
+{ #category : 'checks' }
+MKSpecValidator >> collectTreeIds: aNode into: ids scene: i path: p [
+	aNode isCollection ifFalse: [ ^ self error: 'a tree node is {id. label. children}' scene: i path: p ].
+	(aNode at: 1) isString ifFalse: [ ^ self error: 'a tree node needs an id string' scene: i path: p ].
+	(aNode at: 2) isString ifFalse: [ ^ self error: 'a tree node needs a label string' scene: i path: p ].
+	(ids includes: (aNode at: 1)) ifTrue: [ ^ self error: 'duplicate node id ', (aNode at: 1) printString scene: i path: p ].
+	ids add: (aNode at: 1).
+	aNode size > 2 ifTrue: [ (aNode at: 3) do: [:k | self collectTreeIds: k into: ids scene: i path: p ] ]
 ]
