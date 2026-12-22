@@ -1,0 +1,361 @@
+{
+ "format": "mk-video-spec",
+ "version": 1,
+ "title": "Chapter Three: the whole topic tree",
+ "output": "../../out/chapter3_tree_full.png",
+ "width": 5800,
+ "height": 4600,
+ "fps": 20,
+ "scenes": [
+  {
+   "kind": "tree",
+   "nodes": [
+    [
+     "root",
+     "Stock Market Analysis Approaches",
+     [
+      [
+       "fund",
+       "1. Fundamental Approach",
+       [
+        [
+         "aim",
+         "Aim: Fair Value vs Market Value (medium and long term)"
+        ],
+        [
+         "meth",
+         "Fundamental Analysis Methodology",
+         [
+          [
+           "s1",
+           "Stage 1: Macroeconomics Analysis",
+           [
+            [
+             "bc",
+             "1. Business Cycle",
+             [
+              [
+               "bc1",
+               "Contraction / Recession"
+              ],
+              [
+               "bc2",
+               "Trough"
+              ],
+              [
+               "bc3",
+               "Expansion / Recovery"
+              ],
+              [
+               "bc4",
+               "Peak"
+              ]
+             ]
+            ],
+            [
+             "pol",
+             "2. Fiscal and Monetary Policy",
+             [
+              [
+               "mon",
+               "Monetary Policy",
+               [
+                [
+                 "m1",
+                 "Money Supply"
+                ],
+                [
+                 "m2",
+                 "Interest Rates"
+                ]
+               ]
+              ],
+              [
+               "fis",
+               "Fiscal Policy",
+               [
+                [
+                 "f1",
+                 "Government Spending"
+                ],
+                [
+                 "f2",
+                 "Tax Rates"
+                ]
+               ]
+              ]
+             ]
+            ],
+            [
+             "pl",
+             "3. Price Levels"
+            ],
+            [
+             "gnp",
+             "4. Gross National Product (GNP)"
+            ],
+            [
+             "fx",
+             "5. Exchange Rates",
+             [
+              [
+               "ca",
+               "Current Account",
+               [
+                [
+                 "ca1",
+                 "Exporting companies"
+                ],
+                [
+                 "ca2",
+                 "Import-dependent"
+                ]
+               ]
+              ],
+              [
+               "fa",
+               "Financial Account",
+               [
+                [
+                 "fa1",
+                 "Short-term capital flows"
+                ],
+                [
+                 "fa2",
+                 "Hot money"
+                ]
+               ]
+              ]
+             ]
+            ]
+           ]
+          ],
+          [
+           "s2",
+           "Stage 2: Industry Analysis",
+           [
+            [
+             "df",
+             "1. Descriptive Factors",
+             [
+              [
+               "A",
+               "A) Historical Performance"
+              ],
+              [
+               "B",
+               "B) Competition Structure",
+               [
+                [
+                 "b1",
+                 "Current competition"
+                ],
+                [
+                 "b2",
+                 "New entrants"
+                ],
+                [
+                 "b3",
+                 "Alternative products"
+                ],
+                [
+                 "b4",
+                 "Bargaining power of buyers and sellers"
+                ]
+               ]
+              ],
+              [
+               "C",
+               "C) Governmental Influences"
+              ],
+              [
+               "D",
+               "D) Demand and Supply"
+              ],
+              [
+               "E",
+               "E) Structural Changes"
+              ]
+             ]
+            ],
+            [
+             "lc",
+             "2. Industry Life Cycle",
+             [
+              [
+               "lc1",
+               "Emergence"
+              ],
+              [
+               "lc2",
+               "Accelerated Growth"
+              ],
+              [
+               "lc3",
+               "Maturity / Slow Growth"
+              ],
+              [
+               "lc4",
+               "Stability / Deterioration"
+              ]
+             ]
+            ],
+            [
+             "cv",
+             "3. Business Cycle View",
+             [
+              [
+               "cv1",
+               "Growing industries"
+              ],
+              [
+               "cv2",
+               "Defensive industries"
+              ],
+              [
+               "cv3",
+               "Offensive industries"
+              ],
+              [
+               "cv4",
+               "Interest-rate sensitive"
+              ]
+             ]
+            ],
+            [
+             "rg",
+             "4. Forecasting Demand and Profit Growth",
+             [
+              [
+               "rg1",
+               "Multiple Regression Model"
+              ]
+             ]
+            ],
+            [
+             "sw",
+             "Synthesis: four pillars to SWOT"
+            ]
+           ]
+          ],
+          [
+           "s3",
+           "Stage 3: Company Analysis",
+           [
+            [
+             "fr",
+             "First: Financial Ratios",
+             [
+              [
+               "r1",
+               "1. Liquidity",
+               [
+                [
+                 "r1a",
+                 "Current Assets / Current Liabilities"
+                ]
+               ]
+              ],
+              [
+               "r2",
+               "2. Activity",
+               [
+                [
+                 "r2a",
+                 "Debtors Turnover"
+                ]
+               ]
+              ],
+              [
+               "r3",
+               "3. Profitability",
+               [
+                [
+                 "r3a",
+                 "Gross, Operating, Net, ROE"
+                ]
+               ]
+              ]
+             ]
+            ],
+            [
+             "fv",
+             "Second: Fair Value vs Market Value"
+            ]
+           ]
+          ]
+         ]
+        ]
+       ]
+      ],
+      [
+       "tech",
+       "2. Technical Approach (title only)"
+      ],
+      [
+       "prac",
+       "3. Practical Examples & Problems",
+       [
+        [
+         "ex1",
+         "Example 1: Orascom (Quantitative Valuation)",
+         [
+          [
+           "ex1a",
+           "Formulas and symbols: V, M, E, K, Rf, beta, Rm",
+           [
+            [
+             "ex1b",
+             "Compute Rm and K, then Fair Value V = 1250.24",
+             [
+              [
+               "ex1c",
+               "Market Value = 540"
+              ]
+             ]
+            ]
+           ]
+          ]
+         ]
+        ],
+        [
+         "ex2",
+         "Example 2: Telekom Malaysia Bhd",
+         [
+          [
+           "e1",
+           "Macroeconomic Analysis"
+          ],
+          [
+           "e2",
+           "Industry Analysis"
+          ],
+          [
+           "e3",
+           "Financial Ratios"
+          ],
+          [
+           "e4",
+           "Decision: Buy"
+          ]
+         ]
+        ]
+       ]
+      ]
+     ]
+    ]
+   ],
+   "at": [
+    560,
+    2300
+   ],
+   "size": 30,
+   "dx": 34,
+   "dy": 380,
+   "direction": "right",
+   "start": 0.2,
+   "gap": 0.1,
+   "seconds": 1
+  }
+ ]
+}

@@ -77,7 +77,7 @@ MKSpecValidator class >> schema [
 	d at: 'codeTour' put: { #(). #('file' 'code' 'from' 'until' 'size' 'at' 'yOffset' 'view' 'cps' 'speed' 'steps' 'array' 'arraySize' 'arrayAt' 'arrayFrom' 'arrayLimit' 'arrayFrozen' 'ref' 'refAt' 'refSize' 'refFrom') }.
 	d at: 'diff' put: { #('old' 'new'). #('size' 'at' 'diffAt' 'diffDur') }.
 	d at: 'flow' put: { #('flows'). #() }.
-	d at: 'tree' put: { #('nodes'). #('at' 'size' 'dx' 'dy' 'start' 'gap' 'groups' 'focus') }.
+	d at: 'tree' put: { #('nodes'). #('at' 'size' 'dx' 'dy' 'direction' 'start' 'gap' 'groups' 'focus') }.
 	d at: 'table' put: { #('rows'). #('at' 'colW' 'size' 'start' 'gap' 'highlight') }.
 	d at: 'terminal' put: { #(). #('file' 'code' 'from' 'until' 'at' 'size' 'start' 'speed' 'lineGap') }.
 	d at: 'erdBuildUp' put: { #(). #('gap') }.

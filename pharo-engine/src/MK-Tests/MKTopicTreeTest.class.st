@@ -138,3 +138,56 @@ MKTopicTreeTest >> testValidatorRejectsAGroupIdThatIsNotInTheTree [
 	self deny: v isValid.
 	self assert: (v report includesSubstring: 'zz')
 ]
+
+{ #category : 'tests layout' }
+MKTopicTreeTest >> testDirectionRightPutsLevelsAcross [
+	"a tall poster instead of a wide strip: depth runs to the right, siblings run down"
+	| v p |
+	v := self tree. v direction: 'right'. v at: 300 @ 900. v build. p := v points.
+	self assert: (p at: 'r') x < (p at: 'a') x.
+	self assert: (p at: 'a') x < (p at: 'a1') x.
+	self assert: (p at: 'a1') y < (p at: 'a2') y.
+	self assert: (((p at: 'a1') x) - ((p at: 'a2') x)) abs < 0.001
+]
+
+{ #category : 'tests layout' }
+MKTopicTreeTest >> testExtentCoversEveryBox [
+	| v e |
+	v := self tree. v build. e := v extent.
+	v points keysAndValuesDo: [:k :p | | sz |
+		sz := v sizeOf: k.
+		self assert: (e origin x <= (p x - (sz x / 2))).
+		self assert: (e origin y <= (p y - (sz y / 2))).
+		self assert: ((p x + (sz x / 2)) <= (e corner x)).
+		self assert: ((p y + (sz y / 2)) <= (e corner y)) ]
+]
+
+{ #category : 'tests still' }
+MKTopicTreeTest >> testRenderStillWritesPngAtSpecSize [
+	| spec png bytes w h |
+	spec := MKVideoSpec new.
+	spec width: 320.
+	spec height: 240.
+	spec scenes: { Dictionary new
+		at: 'kind' put: 'tree';
+		at: 'nodes' put: { { 'r'. 'Root' } };
+		yourself }.
+	self assert: spec stillPath equals: 'erd_video.png'.
+	png := '/tmp/mk_still_test.png'.
+	png asFileReference ensureDelete.
+	spec renderStill: png.
+	bytes := png asFileReference binaryReadStreamDo: [ :s | s upToEnd ].
+	self assert: (bytes copyFrom: 1 to: 8) equals: #[137 80 78 71 13 10 26 10].
+	w := (bytes copyFrom: 17 to: 20) inject: 0 into: [ :a :b | a * 256 + b ].
+	h := (bytes copyFrom: 21 to: 24) inject: 0 into: [ :a :b | a * 256 + b ].
+	self assert: w equals: 320.
+	self assert: h equals: 240.
+	png asFileReference ensureDelete
+]
+
+{ #category : 'tests layout' }
+MKTopicTreeTest >> testDuplicateNodeIdIsRejected [
+	| v |
+	v := (MKTopicTreeVisual on: MKTimeline new) nodes: { { 'r'. 'Root'. { { 'a'. 'Alpha'. { { 'x'. 'One' } } }. { 'b'. 'Beta'. { { 'x'. 'Two' } } } } } }.
+	self should: [ v build ] raise: Error
+]

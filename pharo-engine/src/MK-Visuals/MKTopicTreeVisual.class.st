@@ -151,6 +151,7 @@ MKTopicTreeVisual >> walk [
 MKTopicTreeVisual >> walk: aNode depth: d parent: p [
 	| id label ks |
 	id := aNode at: 1. label := (aNode at: 2) asString.
+	(depths includesKey: id) ifTrue: [ self error: 'duplicate node id: ', id asString ].
 	ks := aNode size > 2 ifTrue: [ aNode at: 3 ] ifFalse: [ #() ].
 	order add: id. parents at: id put: p. depths at: id put: d. labels at: id put: label.
 	kids at: id put: (ks collect: [:k | k at: 1 ]).
@@ -160,32 +161,61 @@ MKTopicTreeVisual >> walk: aNode depth: d parent: p [
 
 { #category : 'layout' }
 MKTopicTreeVisual >> layout [
-	"leaves take the horizontal slots in order; a parent is centred over its first and last child"
-	| cursor pos |
+	"leaves take the slots in order; a parent is centred over its first and last child. direction down (default) puts levels down the page and siblings across it; right puts levels to the right and siblings down the page, which turns a very wide tree into a tall poster"
+	| cursor pos down |
+	down := self direction ~= 'right'.
 	cursor := 0.
 	pos := self position.
-	order do: [:id | | kids sz |
-		kids := self childrenOf: id.
+	order do: [:id | | ks sz along |
+		ks := self childrenOf: id.
 		sz := sizes at: id.
-		kids isEmpty
-			ifTrue: [
-				points at: id put: (cursor + (sz x / 2)) @ (pos y + ((depths at: id) * self verticalGap)).
-				cursor := cursor + sz x + self horizontalGap ]
-			ifFalse: [ nil ] ].
-	"parents, deepest first, so a parent sees its children already placed"
-	order reverse do: [:id | | kids first last |
-		kids := self childrenOf: id.
-		kids isEmpty ifFalse: [
-			first := (points at: kids first) x.
-			last := (points at: kids last) x.
-			points at: id put: ((first + last) / 2) @ (pos y + ((depths at: id) * self verticalGap)) ] ].
-	"centre the whole tree on the given point"
-	order isEmpty ifFalse: [ | minX maxX shift |
-		"centre on the boxes, not on their centres, so a wide label at the edge is not clipped"
-		minX := (points keys collect: [:k | (points at: k) x - ((sizes at: k) x / 2) ]) min.
-		maxX := (points keys collect: [:k | (points at: k) x + ((sizes at: k) x / 2) ]) max.
-		shift := pos x - ((minX + maxX) / 2).
-		points keys do: [:k | points at: k put: ((points at: k) x + shift) @ (points at: k) y ] ]
+		ks isEmpty ifTrue: [
+			along := down ifTrue: [ sz x ] ifFalse: [ sz y ].
+			points at: id put: (down
+				ifTrue: [ (cursor + (along / 2)) @ (pos y + ((depths at: id) * self verticalGap)) ]
+				ifFalse: [ (pos x + (self levelX: (depths at: id))) @ (cursor + (along / 2)) ]).
+			cursor := cursor + along + self horizontalGap ] ].
+	order reverse do: [:id | | ks mid |
+		ks := self childrenOf: id.
+		ks isEmpty ifFalse: [
+			down
+				ifTrue: [
+					mid := (((points at: ks first) x) + ((points at: ks last) x)) / 2.
+					points at: id put: mid @ (pos y + ((depths at: id) * self verticalGap)) ]
+				ifFalse: [
+					mid := (((points at: ks first) y) + ((points at: ks last) y)) / 2.
+					points at: id put: (pos x + (self levelX: (depths at: id))) @ mid ] ] ].
+	order isEmpty ifFalse: [
+		down
+			ifTrue: [ | minX maxX |
+				minX := (points keys collect: [:k | (points at: k) x - ((sizes at: k) x / 2) ]) min.
+				maxX := (points keys collect: [:k | (points at: k) x + ((sizes at: k) x / 2) ]) max.
+				points keys do: [:k | points at: k put: ((points at: k) x - ((minX + maxX) / 2) + pos x) @ (points at: k) y ] ]
+			ifFalse: [ | minY maxY |
+				minY := (points keys collect: [:k | (points at: k) y - ((sizes at: k) y / 2) ]) min.
+				maxY := (points keys collect: [:k | (points at: k) y + ((sizes at: k) y / 2) ]) max.
+				points keys do: [:k | points at: k put: (points at: k) x @ ((points at: k) y - ((minY + maxY) / 2) + pos y) ] ] ]
+]
+
+{ #category : 'layout' }
+MKTopicTreeVisual >> extent [
+	"the box bounds of the whole tree, so a still can size its canvas to fit"
+	| x0 y0 x1 y1 |
+	x0 := (points keys collect: [:k | (points at: k) x - ((sizes at: k) x / 2) ]) min.
+	x1 := (points keys collect: [:k | (points at: k) x + ((sizes at: k) x / 2) ]) max.
+	y0 := (points keys collect: [:k | (points at: k) y - ((sizes at: k) y / 2) ]) min.
+	y1 := (points keys collect: [:k | (points at: k) y + ((sizes at: k) y / 2) ]) max.
+	^ Rectangle origin: x0 @ y0 corner: x1 @ y1
+]
+
+{ #category : 'accessing' }
+MKTopicTreeVisual >> direction [
+	^ self param: #direction default: 'down'
+]
+
+{ #category : 'parameters' }
+MKTopicTreeVisual >> direction: aString [
+	args at: #direction put: aString asString
 ]
 
 { #category : 'layout' }
@@ -214,15 +244,22 @@ MKTopicTreeVisual >> draw [
 
 { #category : 'drawing' }
 MKTopicTreeVisual >> drawEdgeTo: anId to: tl [
-	| pa pp p sz midY ln dim |
+	| pa pp p sz ln dim t |
 	pa := self parentOf: anId.
 	pa ifNil: [ ^ self ].
 	pp := points at: pa. p := points at: anId. sz := sizes at: anId.
-	midY := ((pp y + ((self sizeOf: pa) y / 2)) + (p y - (sz y / 2))) / 2.
 	dim := self focus notEmpty and: [ (self focus includes: anId) not ].
-	ln := MKMob polyline: { pp x @ (pp y + ((self sizeOf: pa) y / 2)). pp x @ midY. p x @ midY. p x @ (p y - (sz y / 2)) }.
+	self direction = 'right'
+		ifTrue: [ | midX |
+			midX := ((pp x + ((self sizeOf: pa) x / 2)) + (p x - (sz x / 2))) / 2.
+			ln := MKMob polyline: { (pp x + ((self sizeOf: pa) x / 2)) @ pp y. midX @ pp y. midX @ p y. (p x - (sz x / 2)) @ p y } ]
+		ifFalse: [ | midY |
+			midY := ((pp y + ((self sizeOf: pa) y / 2)) + (p y - (sz y / 2))) / 2.
+			ln := MKMob polyline: { pp x @ (pp y + ((self sizeOf: pa) y / 2)). pp x @ midY. p x @ midY. p x @ (p y - (sz y / 2)) } ].
 	ln stroke: (dim ifTrue: [ Color r: 0.35 g: 0.4 b: 0.5 ] ifFalse: [ Color r: 0.5 g: 0.55 b: 0.7 ]). ln width: 2.
-	tl add: ln. (Smalltalk at: #MKDevVisuals) fade: ln tl: tl from: (self timeOf: anId) to: nil
+	tl add: ln.
+	t := self timeOf: anId.
+	(Smalltalk at: #MKDevVisuals) fade: ln tl: tl from: t to: nil
 ]
 
 { #category : 'drawing' }
@@ -249,4 +286,16 @@ MKTopicTreeVisual >> timeOf: anId [
 	g ifNotNil: [
 		g do: [:grp | ((grp at: 'ids') includes: anId) ifTrue: [ ^ (grp at: 'at') asNumber ] ] ].
 	^ self startTime + ((depths at: anId) * self stepSeconds)
+]
+
+{ #category : 'layout' }
+MKTopicTreeVisual >> levelX: aDepth [
+	"levels to the right: each level starts after the widest box of the level before it, so a long label never runs into the next column"
+	| x d w |
+	x := 0. d := 0.
+	[ d < aDepth ] whileTrue: [
+		w := order inject: 0 into: [:a :k | (depths at: k) = d ifTrue: [ a max: (sizes at: k) x ] ifFalse: [ a ] ].
+		x := x + w + self horizontalGap.
+		d := d + 1 ].
+	^ x
 ]

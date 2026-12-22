@@ -285,3 +285,30 @@ MKVideoSpec >> height: n [
 MKVideoSpec >> fps: n [
 	fps := n
 ]
+
+{ #category : 'rendering' }
+MKVideoSpec >> renderStill [
+	"Render the first scene as one still PNG at the spec's own width and height. The scene is laid out for that canvas (no 1920x1080 scaling), so a large poster stays legible. Answers the output path."
+	^ self renderStill: nil
+]
+
+{ #category : 'rendering' }
+MKVideoSpec >> renderStill: pathOrNil [
+	| target |
+	scenes isEmpty ifTrue: [ ^ self error: 'no scene to render' ].
+	target := self resolvePath: (pathOrNil ifNil: [ self stillPath ]).
+	MKNRenderTool new
+		renderStill: (self templateFor: scenes first) build
+		w: width
+		h: height
+		to: target.
+	^ target
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> stillPath [
+	"the still target: the spec's own output path with a .png extension"
+	| p |
+	p := outPath ifNil: [ ^ 'still.png' ].
+	^ (p copyUpToLast: $.), '.png'
+]

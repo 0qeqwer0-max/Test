@@ -53,3 +53,23 @@ MKNRenderTool >> renderNative: scenes w: w h: h fps: fps to: outPath [ | nc surf
 	enc finish.
 	Stdio stdout nextPutAll: 'MKN-RENDER-DONE ', outPath; lf; flush
 ]
+
+{ #category : 'operations' }
+MKNRenderTool >> renderStill: scene w: w h: h to: outPath [
+	"One frame at the canvas size: the scene is laid out for w x h and drawn fully revealed, then ffmpeg writes a PNG."
+	| nc ba raw done cmd |
+	nc := MKNCanvas width: w height: h.
+	nc draw: [ :c | c setPaint: (Color r: 0.04 g: 0.07 b: 0.14). c drawShape: (0 @ 0 corner: w @ h) ].
+	nc draw: [ :c | scene paint value: c value: nc value: 1.0 ].
+	ba := ByteArray new: w * h * 4.
+	LibC uniqueInstance memCopy: nc surface getDataPtr to: ba size: w * h * 4.
+	raw := '/tmp/mkn_still_', outPath hash printString, '.bgra'.
+	done := '/tmp/mkn_still_', outPath hash printString, '.done'.
+	(File named: raw) writeStreamDo: [ :s | s binary; nextPutAll: ba ].
+	LibC uniqueInstance system: 'rm -f ', done.
+	cmd := '(ffmpeg -y -loglevel error -f rawvideo -pix_fmt bgra -s ', w printString, 'x', h printString, ' -i ', raw, ' -frames:v 1 ', outPath, ' > /tmp/mkn_still.log 2>&1; touch ', done, ') &'.
+	LibC uniqueInstance system: cmd.
+	[ done asFileReference exists ] whileFalse: [ (Delay forMilliseconds: 100) wait ].
+	LibC uniqueInstance system: 'rm -f ', raw, ' ', done.
+	Stdio stdout nextPutAll: 'MKN-STILL-DONE ', outPath; lf; flush
+]
