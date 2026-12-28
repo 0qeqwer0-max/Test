@@ -8,7 +8,7 @@ depth buffer, so two faces that cut through each other can come out in the wrong
 Class {
 	#name : 'MK3DRenderer',
 	#superclass : 'Object',
-	#instVars : [ 'camera', 'width', 'height', 'light', 'fill', 'fillStrength', 'ambient', 'diffuse', 'rimStrength', 'specular', 'shininess', 'faces', 'painted', 'culled', 'behind', 'shadeCache' ],
+	#instVars : [ 'camera', 'width', 'height', 'light', 'fill', 'fillStrength', 'ambient', 'diffuse', 'rimStrength', 'specular', 'shininess', 'faces', 'painted', 'culled', 'behind', 'shadeCache', 'shading' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -25,8 +25,37 @@ MK3DRenderer >> setCamera: cam width: w height: h [
 	fill := (MKVec3 x: 0.75 y: 0.15 z: 0.64) normalized.
 	fillStrength := 0.20.
 	ambient := 0.28. diffuse := 0.85. rimStrength := 0.40. specular := 0.35. shininess := 22.
+	shading := #studio.
 	shadeCache := Dictionary new.
 	painted := 0. culled := 0. behind := 0
+]
+
+{ #category : 'accessing' }
+MK3DRenderer >> shading [ ^ shading ifNil: [ #studio ] ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> shading: aSymbol [
+	"#studio adds the reflection band and the hemisphere fill; #classic is the shading of rounds 1-25,
+	kept so a spec can reproduce an older render pixel for pixel"
+	shading := aSymbol
+]
+
+{ #category : 'testing' }
+MK3DRenderer >> studio [ ^ self shading = #studio ]
+
+{ #category : 'shading' }
+MK3DRenderer >> studioTermNormal: n vd: vd roughness: r [
+	"the studio look: a reflection band around the horizon whose width follows the roughness, plus a
+	hemisphere fill. Only +, - , * and / so the native path reproduces it exactly — no exp, no trig
+	(Pharo's exp and cos differ from libm by one ulp on some arguments, see round 25)."
+	| ndv rd t band hemi rr |
+	rr := r ifNil: [ 0.45 ].
+	ndv := n dot: vd.
+	rd := vd - (n * (2.0 * ndv)).
+	t := ((rd y) - 0.12) / (0.06 + (rr * 0.55)).
+	band := 1.0 / (1.0 + (t * t)).
+	hemi := 0.5 + (0.5 * (n y)).
+	^ (0.55 * band * (1.0 - (0.75 * rr))) + (0.12 * hemi)
 ]
 
 { #category : 'accessing' }
@@ -144,6 +173,7 @@ MK3DRenderer >> shade: part normal: n center: ctr [
 	h := (light + vd) normalized.
 	spec := ((n dot: h) max: 0) raisedTo: shininess.
 	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
+	self studio ifTrue: [ k := k + (self studioTermNormal: n vd: vd roughness: part roughness) ].
 	bucket := (k * 48) rounded.
 	key := part name, ':', bucket printString, ':', ((spec * 12) rounded) printString, ':', ((part alpha * 20) rounded) printString.
 	col := shadeCache at: key ifAbsent: [ nil ].
@@ -201,6 +231,7 @@ MK3DRenderer >> shadeWord: part normal: n center: ctr r: br g: bg b: bb [
 	h := (light + vd) normalized.
 	spec := ((n dot: h) max: 0) raisedTo: shininess.
 	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
+	self studio ifTrue: [ k := k + (self studioTermNormal: n vd: vd roughness: part roughness) ].
 	r := ((br * k) + (spec * specular)) min: 1.0.
 	g := ((bg * k) + (spec * specular)) min: 1.0.
 	b := ((bb * k) + (spec * specular * 1.1)) min: 1.0.

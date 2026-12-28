@@ -1,5 +1,14 @@
 # Changelog
 
+## Round 26 (in progress): the studio look
+- `MK3DPart>>roughness` (default 0.45, per-part scene key `roughness`): 0 polished, 1 fully rough.
+- `MK3DRenderer>>shading:` with `#studio` (default) and `#classic`. Studio adds a roughness-driven reflection band around the horizon plus a hemisphere fill to the diffuse term, in `shadeWord:...` and `shade:normal:center:`; classic is the shading of rounds 1-25 and is kept so an older render can be reproduced exactly. Scene key `shading` (`"classic"` or `"studio"`).
+- The studio term uses only `+ - * /`, no `exp` and no trig, because the VM's `exp` and `cos` differ from libm by one ulp on some arguments (round 25) and the term is written twice: once in `MK3DRenderer>>studioTermNormal:vd:roughness:` and once in `native/mkrnative.cpp` `lightTerms`.
+- `MK3DNativeTest` grows two tests: classic shading reproduces the pre-round-26 frame digest (`07baa3...` for the small scene, `1e9038...` for the reference scene, both taken from 660e3d6), and studio shading keeps the two rasterisers identical.
+- Measured: classic vs studio on the reference scene at 1920x1080, pure path, 327 -> 398 ms (+71 ms, +22 %); parity between the pure and native paths in studio mode is 0 differing words of 2,073,600.
+- Suite 235 tests, 0 failures, 0 errors.
+- Not in this round yet: baked per-vertex AO, the template contact shadow, and the composited still over a designed background.
+
 ## Round 25: the native depth path, byte for byte
 - `native/mkrnative.cpp`: the whole per-vertex pipeline in C++ — `worldVertices:explode:`, `project:`, `shadeWord:`, `shade:` + `wordFor:alpha:`, and the scanline fill with the depth buffer, the two-sided winding swap and the grain branch — in doubles, in the image's association order, with `-ffp-contract=off`.
 - `MK3DNativeRasterizer` (MK-Pipeline): builds the scene record (camera basis, light, one part each, mesh buffers uploaded once per mesh), calls the library, and blits the result the same way `MK3DRasterizer>>blitOn:` does.

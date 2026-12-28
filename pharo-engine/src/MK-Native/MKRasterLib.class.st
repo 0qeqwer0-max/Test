@@ -134,7 +134,7 @@ MKRasterLib class >> expectedAbi2 [
 	"what MK3DNativeRasterizer writes: magic, version, sizeof frame, sizeof part, offset of the
 	frame's parts/out/stats pointers, offset of the part's rotation, colour and alpha. mkr2_abi
 	answers these ten numbers so a moved field is a load error, not a frame of noise."
-	^ { self magic2. self version2. 264. 216. 240. 248. 256. 56. 160. 184 }
+	^ { self magic2. self version2. 272. 224. 240. 248. 256. 56. 160. 184 }
 ]
 
 { #category : 'abi' }

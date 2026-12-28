@@ -6,7 +6,7 @@ shell is opened for the interior shots.
 Class {
 	#name : 'MK3DPart',
 	#superclass : 'Object',
-	#instVars : [ 'name', 'mesh', 'position', 'rotation', 'explodeDir', 'color', 'alpha', 'meshCenter', 'grain' ],
+	#instVars : [ 'name', 'mesh', 'position', 'rotation', 'explodeDir', 'color', 'alpha', 'meshCenter', 'grain', 'roughness' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -19,7 +19,8 @@ MK3DPart class >> name: a mesh: m at: p color: c [
 { #category : 'initialization' }
 MK3DPart >> setName: a mesh: m at: p color: c [
 	name := a. mesh := m. position := p. color := c.
-	rotation := MKVec3 zero. explodeDir := MKVec3 zero. alpha := 1.0
+	rotation := MKVec3 zero. explodeDir := MKVec3 zero. alpha := 1.0.
+	roughness := 0.45
 ]
 
 { #category : 'accessing' }
@@ -49,6 +50,16 @@ MK3DPart >> grain: anArray [
 	{0.10. 2.5. 2.5}, brushed metal {0.06. 0.2. 5}"
 	grain := anArray
 ]
+
+{ #category : 'accessing' }
+MK3DPart >> roughness [
+	"0 polished .. 1 fully rough. The studio shading widens its reflection band with this and dims it;
+	the classic shading ignores it, so a classic spec renders the same whatever the value."
+	^ roughness ifNil: [ 0.45 ]
+]
+
+{ #category : 'accessing' }
+MK3DPart >> roughness: r [ roughness := r asFloat ]
 
 { #category : 'accessing' }
 MK3DPart >> alpha [ ^ alpha ]

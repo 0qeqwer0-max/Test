@@ -182,3 +182,50 @@ MK3DNativeTest >> testRealSceneIsByteIdentical [
 	1 to: pure size do: [ :i | (pure at: i) = (native at: i) ifFalse: [ diff := diff + 1 ] ].
 	self assert: diff = 0 description: diff printString, ' of ', pure size printString, ' words differ on the real scene'
 ]
+
+{ #category : 'helpers' }
+MK3DNativeTest >> frameHash: bits [
+	| ba |
+	ba := ByteArray new: bits size * 4.
+	1 to: bits size do: [ :i | ba unsignedLongAt: (i - 1) * 4 + 1 put: (bits at: i) bigEndian: false ].
+	^ MKFrameHash hashBytes: ba
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testClassicShadingReproducesThePreRound26Frame [
+	"The round 26 studio shading must be a switch, not a silent change: a scene rendered with
+	shading: #classic has to come out byte for byte as it did before round 26. The digest below was
+	taken from the tree at 660e3d6 (round 25, pushed) before the studio terms existed - box plus a
+	grain cylinder, 320x240, yaw 0.6 pitch 0.2 distance 420, explode 0."
+	| a b rend nc rast classic studio |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	a := MK3DPart name: 'box' mesh: (MK3DMesh boxW: 100 h: 60 d: 40) at: MKVec3 zero color: (Color r: 0.62 g: 0.55 b: 0.47).
+	b := MK3DPart name: 'grip' mesh: (MK3DMesh cylinderR: 40 from: -60 to: 60 sides: 24) at: (MKVec3 x: 30 y: 0 z: 0) color: (Color r: 0.5 g: 0.5 b: 0.55).
+	b grain: { 0.10. 2.5. 2.5 }.
+	rend := MK3DRenderer camera: (MK3DCamera target: MKVec3 zero yaw: 0.6 pitch: 0.2 distance: 420 fov: 38) width: 320 height: 240.
+	nc := MKNCanvas width: 320 height: 240.
+	rast := MK3DRasterizer renderer: rend width: 320 height: 240 samples: 1.
+	rend shading: #classic.
+	nc draw: [ :c | rast render: (Array with: a with: b) explode: 0 on: c ].
+	classic := self frameHash: (rast instVarNamed: 'bits').
+	self assert: classic = '07baa309afaab690ae9ffc641bd6121ee250a3fa256efc5b58af821d1dcbc860'
+		description: 'classic shading no longer reproduces the pre-round-26 frame: ', classic.
+	rend shading: #studio.
+	nc draw: [ :c | rast render: (Array with: a with: b) explode: 0 on: c ].
+	studio := self frameHash: (rast instVarNamed: 'bits').
+	self deny: studio = classic description: 'the studio switch did nothing'
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testStudioShadingKeepsTheTwoPathsIdentical [
+	"the studio term is written twice, once in MK3DRenderer and once in mkrnative.cpp: this is the
+	test that catches them drifting apart"
+	| a b |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	a := MK3DPart name: 'box' mesh: (MK3DMesh boxW: 100 h: 60 d: 40) at: MKVec3 zero color: (Color r: 0.62 g: 0.55 b: 0.47).
+	a roughness: 0.2.
+	b := MK3DPart name: 'grip' mesh: (MK3DMesh cylinderR: 40 from: -60 to: 60 sides: 24) at: (MKVec3 x: 30 y: 0 z: 0) color: (Color r: 0.5 g: 0.5 b: 0.55).
+	b roughness: 0.9.
+	b grain: { 0.10. 2.5. 2.5 }.
+	self assert: (self assertParity: (Array with: a with: b) width: 320 height: 240) > 0
+]

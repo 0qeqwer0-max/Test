@@ -108,12 +108,16 @@ MK3DSceneTemplate >> applyPartOverrides: aModel [
 		d at: 'color' ifPresent: [:v | p color: (self rgb: v) ].
 		d at: 'texture' ifPresent: [:prefix | p mesh uvs ifNotNil: [ p mesh texture: (self textureNamed: prefix) ] ].
 		d at: 'alpha' ifPresent: [:a | p alpha: a ].
+		d at: 'roughness' ifPresent: [:v | p roughness: v ].
 		d at: 'rotation' ifPresent: [:v | p rotation: (MKVec3 x: (v at: 1) y: (v at: 2) z: (v at: 3)) ] ]
 ]
 
 { #category : 'accessing' }
 MK3DSceneTemplate >> renderer [
-	^ renderer ifNil: [ renderer := MK3DRenderer camera: self defaultCamera width: 1920 height: 1080 ]
+	^ renderer ifNil: [
+		renderer := MK3DRenderer camera: self defaultCamera width: 1920 height: 1080.
+		renderer shading: ((scene at: 'shading' ifAbsent: [ 'studio' ]) = 'classic' ifTrue: [ #classic ] ifFalse: [ #studio ]).
+		renderer ]
 ]
 
 { #category : 'accessing' }

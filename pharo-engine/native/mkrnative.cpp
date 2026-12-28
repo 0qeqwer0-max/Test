@@ -59,6 +59,8 @@ typedef struct {
     const void* parts;    // 240  Mkr2Part[]
     uint8_t* out;         // 248  width*height*4 bytes
     int32_t* stats;       // 256  [drawn, triangles, facesSkipped, partsSkipped, partsRefused, status]
+    int32_t studio;       // 264  1 = the round 26 studio shading, 0 = the classic shading
+    int32_t pad1;         // 268
 } Mkr2Frame;
 
 typedef struct {
@@ -81,7 +83,8 @@ typedef struct {
     double grainAmp;           // 192  MK3DPart>>grain first, 0 when the part has no grain
     double grainFu;            // 200
     double grainFv;            // 208
-} Mkr2Part;                    // 216                    // 192
+    double roughness;          // 216  MK3DPart>>roughness, the studio band's width and strength
+} Mkr2Part;                    // 224                    // 192
 
 typedef struct {
     int32_t w, h;
@@ -185,6 +188,7 @@ typedef struct {
     double light[3], fill[3], eye[3];
     double ambient, diffuse, fillStrength, rimStrength, specular;
     int32_t shininess;
+    int32_t studio;
 } Mkr2Light;
 
 static inline int32_t comp255(double v) {
@@ -196,7 +200,7 @@ static inline int32_t comp255(double v) {
 
 // the light terms both shading paths share
 static inline void lightTerms(const Mkr2Light* L, double nx, double ny, double nz,
-                              double cx, double cy, double cz,
+                              double cx, double cy, double cz, double roughness,
                               double* k, double* spec, double* vdx, double* vdy, double* vdz) {
     const double lam = maxZero(nx * L->light[0] + ny * L->light[1] + nz * L->light[2]);
     const double lam2 = maxZero(nx * L->fill[0] + ny * L->fill[1] + nz * L->fill[2]);
@@ -206,15 +210,28 @@ static inline void lightTerms(const Mkr2Light* L, double nx, double ny, double n
     double hx = L->light[0] + dx, hy = L->light[1] + dy, hz = L->light[2] + dz;
     normalize3(&hx, &hy, &hz);
     *spec = raisedToInteger(maxZero(nx * hx + ny * hy + nz * hz), L->shininess);
-    *k = L->ambient + (L->diffuse * lam) + (L->fillStrength * lam2) + (L->rimStrength * raisedToInteger(rim, 3));
+    double kk = L->ambient + (L->diffuse * lam) + (L->fillStrength * lam2) + (L->rimStrength * raisedToInteger(rim, 3));
+    if (L->studio) {
+        // MK3DRenderer>>studioTermNormal:vd:roughness:, the same four operations in the same order
+        const double ndv = (nx * dx) + (ny * dy) + (nz * dz);
+        const double sc = 2.0 * ndv;
+        const double rx = dx - (nx * sc);
+        const double ry = dy - (ny * sc);
+        const double t = (ry - 0.12) / (0.06 + (roughness * 0.55));
+        const double band = 1.0 / (1.0 + (t * t));
+        const double hemi = 0.5 + (0.5 * ny);
+        kk = kk + ((0.55 * band * (1.0 - (0.75 * roughness))) + (0.12 * hemi));
+    }
+    *k = kk;
     *vdx = dx; *vdy = dy; *vdz = dz;
 }
 
 // the packed word the Gouraud path interpolates
 static uint32_t shadeWordC(const Mkr2Light* L, double nx, double ny, double nz,
-                           double cx, double cy, double cz, double br, double bg, double bb) {
+                           double cx, double cy, double cz, double br, double bg, double bb,
+                           double roughness) {
     double k, spec, vx, vy, vz;
-    lightTerms(L, nx, ny, nz, cx, cy, cz, &k, &spec, &vx, &vy, &vz);
+    lightTerms(L, nx, ny, nz, cx, cy, cz, roughness, &k, &spec, &vx, &vy, &vz);
     const double r = minOne((br * k) + (spec * L->specular));
     const double g = minOne((bg * k) + (spec * L->specular));
     const double b = minOne((bb * k) + ((spec * L->specular) * 1.1));
@@ -225,9 +242,9 @@ static uint32_t shadeWordC(const Mkr2Light* L, double nx, double ny, double nz,
 // shade: builds a Color, wordFor:alpha: reads it back: the 10 bit round trip is part of the answer
 static uint32_t shadeFlatWordC(const Mkr2Light* L, double nx, double ny, double nz,
                                double cx, double cy, double cz, double br, double bg, double bb,
-                               double alpha) {
+                               double alpha, double roughness) {
     double k, spec, vx, vy, vz;
-    lightTerms(L, nx, ny, nz, cx, cy, cz, &k, &spec, &vx, &vy, &vz);
+    lightTerms(L, nx, ny, nz, cx, cy, cz, roughness, &k, &spec, &vx, &vy, &vz);
     const double cr = colorComponent(minOne((br * k) + (spec * L->specular)));
     const double cg = colorComponent(minOne((bg * k) + (spec * L->specular)));
     const double cb = colorComponent(minOne((bb * k) + ((spec * L->specular) * 1.1)));
@@ -484,6 +501,7 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
     L.eye[0] = cam.eye[0]; L.eye[1] = cam.eye[1]; L.eye[2] = cam.eye[2];
     L.ambient = f->ambient; L.diffuse = f->diffuse; L.fillStrength = f->fillStrength;
     L.rimStrength = f->rimStrength; L.specular = f->specular; L.shininess = f->shininess;
+    L.studio = f->studio;
 
     const Mkr2Part* parts = (const Mkr2Part*)f->parts;
     for (int32_t pi = 0; pi < f->nparts; ++pi) {
@@ -529,7 +547,7 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
                 const double bg = p->colors ? p->colors[i * 3 + 1] : p->color[1];
                 const double bb = p->colors ? p->colors[i * 3 + 2] : p->color[2];
                 ctx->words[i] = shadeWordC(&L, p->normals[i * 3 + 0], p->normals[i * 3 + 1], p->normals[i * 3 + 2],
-                                           ctx->wx[i], ctx->wy[i], ctx->wz[i], br, bg, bb);
+                                           ctx->wx[i], ctx->wy[i], ctx->wz[i], br, bg, bb, p->roughness);
             }
         }
         run.gAmp = p->grainAmp;
@@ -569,7 +587,7 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
             uint32_t flatWord = 0;
             if (!smooth) {
                 flatWord = shadeFlatWordC(&L, nx, ny, nz, ctx2, cty2, ctz2,
-                                          p->color[0], p->color[1], p->color[2], p->alpha);
+                                          p->color[0], p->color[1], p->color[2], p->alpha, p->roughness);
             }
             for (int32_t k = 1; k + 1 < n; ++k) {
                 const int32_t i0 = idx[0], i1 = idx[k], i2 = idx[k + 1];

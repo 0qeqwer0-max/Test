@@ -102,7 +102,7 @@ MK3DNativeRasterizer >> ensureOpen [
 	out := ByteArray new: self w * self h * 4.
 	bitmap := Bitmap new: self w * self h.
 	statsBuf := ByteArray new: 24.
-	frameBuf := ByteArray new: 264
+	frameBuf := ByteArray new: 272
 ]
 
 { #category : 'releasing' }
@@ -195,7 +195,8 @@ MK3DNativeRasterizer >> writePart: p at: base explode: amount [
 	b doubleAt: base + 185 put: p alpha asFloat.
 	b doubleAt: base + 193 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 1) asFloat ]).
 	b doubleAt: base + 201 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 2) asFloat ]).
-	b doubleAt: base + 209 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 3) asFloat ])
+	b doubleAt: base + 209 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 3) asFloat ]).
+	b doubleAt: base + 217 put: p roughness asFloat
 ]
 
 { #category : 'private' }
@@ -204,8 +205,8 @@ MK3DNativeRasterizer >> marshal: parts explode: amount [
 	| b cam n lc |
 	b := frameBuf.
 	n := parts size.
-	partBuf := ByteArray new: 216 * (n max: 1).
-	parts withIndexDo: [ :p :i | self writePart: p at: (i - 1) * 216 explode: amount ].
+	partBuf := ByteArray new: 224 * (n max: 1).
+	parts withIndexDo: [ :p :i | self writePart: p at: (i - 1) * 224 explode: amount ].
 	cam := renderer camera.
 	b doubleAt: 1 put: cam eye x asFloat.
 	b doubleAt: 9 put: cam eye y asFloat.
@@ -243,7 +244,9 @@ MK3DNativeRasterizer >> marshal: parts explode: amount [
 	b unsignedLongAt: 237 put: n bigEndian: false.
 	b unsignedLongLongAt: 241 put: (self addrOf: partBuf).
 	b unsignedLongLongAt: 249 put: (self addrOf: out).
-	b unsignedLongLongAt: 257 put: (self addrOf: statsBuf)
+	b unsignedLongLongAt: 257 put: (self addrOf: statsBuf).
+	b unsignedLongAt: 265 put: (renderer studio ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
+	b unsignedLongAt: 269 put: 0 bigEndian: false
 ]
 
 { #category : 'rendering' }
