@@ -24,7 +24,7 @@ that hold it; the per-frame work is the scene record itself, a few kilobytes.
 Class {
 	#name : 'MK3DNativeRasterizer',
 	#superclass : 'Object',
-	#instVars : [ 'renderer', 'width', 'height', 'samples', 'ctx', 'out', 'frameBuf', 'partBuf', 'statsBuf', 'meshes', 'bitmap', 'drawn', 'triangles' ],
+	#instVars : [ 'renderer', 'width', 'height', 'samples', 'ctx', 'out', 'frameBuf', 'partBuf', 'statsBuf', 'meshes', 'bitmap', 'drawn', 'triangles', 'aoMode' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -38,7 +38,7 @@ MK3DNativeRasterizer class >> renderer: r width: w height: h samples: n [
 MK3DNativeRasterizer >> setRenderer: r width: aWidth height: aHeight samples: n [
 	renderer := r.
 	width := aWidth. height := aHeight. samples := n max: 1.
-	meshes := IdentityDictionary new.
+	meshes := IdentityDictionary new. aoMode := nil.
 	drawn := 0. triangles := 0
 ]
 
@@ -132,6 +132,18 @@ MK3DNativeRasterizer >> doublesOf: aCollection [
 ]
 
 { #category : 'private' }
+MK3DNativeRasterizer >> aoDoublesOf: m [
+	"the mesh's baked per vertex AO as n doubles, or nil when this renderer does not use AO: the bake is
+	the expensive part of the upload, so a classic or ao-off frame does not pay for it"
+	| a ba |
+	a := renderer aoActive ifTrue: [ m ambientOcclusion ] ifFalse: [ nil ].
+	a ifNil: [ ^ nil ].
+	ba := ByteArray new: a size * 8.
+	1 to: a size do: [ :i | ba doubleAt: (i - 1) * 8 + 1 put: (a at: i) asFloat ].
+	^ ba
+]
+
+{ #category : 'private' }
 MK3DNativeRasterizer >> uploadMesh: m [
 	"the mesh as the five buffers mkr2_frame wants, built once per mesh"
 	| faces faceStart faceIdx total |
@@ -152,6 +164,7 @@ MK3DNativeRasterizer >> uploadMesh: m [
 		with: (m colors ifNil: [ nil ] ifNotNil: [ :c | self doublesOf: c ])
 		with: faceStart
 		with: faceIdx
+		with: (self aoDoublesOf: m)
 ]
 
 { #category : 'private' }
@@ -196,7 +209,9 @@ MK3DNativeRasterizer >> writePart: p at: base explode: amount [
 	b doubleAt: base + 193 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 1) asFloat ]).
 	b doubleAt: base + 201 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 2) asFloat ]).
 	b doubleAt: base + 209 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 3) asFloat ]).
-	b doubleAt: base + 217 put: p roughness asFloat
+	b doubleAt: base + 217 put: p roughness asFloat.
+	"round 26: the part's baked AO, one double per vertex, or a null pointer for 1.0 everywhere"
+	b unsignedLongLongAt: base + 225 put: ((renderer aoActive and: [ p ao ]) ifTrue: [ self addrOf: (bufs at: 6) ] ifFalse: [ 0 ])
 ]
 
 { #category : 'private' }
@@ -205,8 +220,8 @@ MK3DNativeRasterizer >> marshal: parts explode: amount [
 	| b cam n lc |
 	b := frameBuf.
 	n := parts size.
-	partBuf := ByteArray new: 224 * (n max: 1).
-	parts withIndexDo: [ :p :i | self writePart: p at: (i - 1) * 224 explode: amount ].
+	partBuf := ByteArray new: 232 * (n max: 1).
+	parts withIndexDo: [ :p :i | self writePart: p at: (i - 1) * 232 explode: amount ].
 	cam := renderer camera.
 	b doubleAt: 1 put: cam eye x asFloat.
 	b doubleAt: 9 put: cam eye y asFloat.
@@ -246,7 +261,7 @@ MK3DNativeRasterizer >> marshal: parts explode: amount [
 	b unsignedLongLongAt: 249 put: (self addrOf: out).
 	b unsignedLongLongAt: 257 put: (self addrOf: statsBuf).
 	b unsignedLongAt: 265 put: (renderer studio ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
-	b unsignedLongAt: 269 put: 0 bigEndian: false
+	b unsignedLongAt: 269 put: (renderer aoActive ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false
 ]
 
 { #category : 'rendering' }
@@ -256,6 +271,7 @@ MK3DNativeRasterizer >> render: parts explode: amount on: c [
 	cam := renderer camera.
 	self canRender: parts ifNotNil: [ :why | Error signal: 'native rasteriser: ', why ].
 	cam prepareFor: self w height: self h.
+	renderer aoActive = aoMode ifFalse: [ meshes := IdentityDictionary new. aoMode := renderer aoActive ].
 	self ensureOpen.
 	self marshal: parts explode: amount.
 	r := self lib frame: ctx f: (self addrOf: frameBuf).

@@ -19,6 +19,8 @@
 // the environment term, and samples > 1 (the image's own WarpBlt downscale is the aa pass).
 //
 // The caller checks mkr2_abi first: a struct that moved is a load error, not a frame of noise.
+// Round 26 moved the part record (AO pointer at 224, 232 bytes) and took the frame's pad word for the
+// AO flag, so MKR2_VERSION is 3: a library built before that answers 2 and is refused at load.
 
 #include <cstdint>
 #include <cstddef>
@@ -28,7 +30,7 @@
 #include <new>
 
 #define MKR2_MAGIC 0x4D4B5232
-#define MKR2_VERSION 2
+#define MKR2_VERSION 3
 #define MKR2_MAX_DIM 8192
 
 // flags
@@ -60,7 +62,7 @@ typedef struct {
     uint8_t* out;         // 248  width*height*4 bytes
     int32_t* stats;       // 256  [drawn, triangles, facesSkipped, partsSkipped, partsRefused, status]
     int32_t studio;       // 264  1 = the round 26 studio shading, 0 = the classic shading
-    int32_t pad1;         // 268
+    int32_t ao;           // 268  1 = multiply the ambient term by each vertex's baked AO
 } Mkr2Frame;
 
 typedef struct {
@@ -84,7 +86,8 @@ typedef struct {
     double grainFu;            // 200
     double grainFv;            // 208
     double roughness;          // 216  MK3DPart>>roughness, the studio band's width and strength
-} Mkr2Part;                    // 224                    // 192
+    const double* ao;          // 224  per vertex ambient occlusion 0..1, or NULL for 1.0 everywhere
+} Mkr2Part;                    // 232
 
 typedef struct {
     int32_t w, h;
@@ -105,7 +108,7 @@ typedef struct {
 extern "C" {
 
 uint32_t mkr2_abi(int32_t* out, int32_t n) {
-    if (!out || n < 10) return 0;
+    if (!out || n < 12) return 0;
     out[0] = (int32_t)MKR2_MAGIC;
     out[1] = MKR2_VERSION;
     out[2] = (int32_t)sizeof(Mkr2Frame);
@@ -116,6 +119,8 @@ uint32_t mkr2_abi(int32_t* out, int32_t n) {
     out[7] = (int32_t)offsetof(Mkr2Part, rotCos);
     out[8] = (int32_t)offsetof(Mkr2Part, color);
     out[9] = (int32_t)offsetof(Mkr2Part, alpha);
+    out[10] = (int32_t)offsetof(Mkr2Part, ao);
+    out[11] = (int32_t)offsetof(Mkr2Frame, ao);
     return MKR2_MAGIC;
 }
 
@@ -200,7 +205,7 @@ static inline int32_t comp255(double v) {
 
 // the light terms both shading paths share
 static inline void lightTerms(const Mkr2Light* L, double nx, double ny, double nz,
-                              double cx, double cy, double cz, double roughness,
+                              double cx, double cy, double cz, double roughness, double ao,
                               double* k, double* spec, double* vdx, double* vdy, double* vdz) {
     const double lam = maxZero(nx * L->light[0] + ny * L->light[1] + nz * L->light[2]);
     const double lam2 = maxZero(nx * L->fill[0] + ny * L->fill[1] + nz * L->fill[2]);
@@ -210,7 +215,7 @@ static inline void lightTerms(const Mkr2Light* L, double nx, double ny, double n
     double hx = L->light[0] + dx, hy = L->light[1] + dy, hz = L->light[2] + dz;
     normalize3(&hx, &hy, &hz);
     *spec = raisedToInteger(maxZero(nx * hx + ny * hy + nz * hz), L->shininess);
-    double kk = L->ambient + (L->diffuse * lam) + (L->fillStrength * lam2) + (L->rimStrength * raisedToInteger(rim, 3));
+    double kk = (L->ambient * ao) + (L->diffuse * lam) + (L->fillStrength * lam2) + (L->rimStrength * raisedToInteger(rim, 3));
     if (L->studio) {
         // MK3DRenderer>>studioTermNormal:vd:roughness:, the same four operations in the same order
         const double ndv = (nx * dx) + (ny * dy) + (nz * dz);
@@ -230,9 +235,9 @@ static inline void lightTerms(const Mkr2Light* L, double nx, double ny, double n
 // the packed word the Gouraud path interpolates
 static uint32_t shadeWordC(const Mkr2Light* L, double nx, double ny, double nz,
                            double cx, double cy, double cz, double br, double bg, double bb,
-                           double roughness) {
+                           double roughness, double ao) {
     double k, spec, vx, vy, vz;
-    lightTerms(L, nx, ny, nz, cx, cy, cz, roughness, &k, &spec, &vx, &vy, &vz);
+    lightTerms(L, nx, ny, nz, cx, cy, cz, roughness, ao, &k, &spec, &vx, &vy, &vz);
     const double r = minOne((br * k) + (spec * L->specular));
     const double g = minOne((bg * k) + (spec * L->specular));
     const double b = minOne((bb * k) + ((spec * L->specular) * 1.1));
@@ -243,9 +248,9 @@ static uint32_t shadeWordC(const Mkr2Light* L, double nx, double ny, double nz,
 // shade: builds a Color, wordFor:alpha: reads it back: the 10 bit round trip is part of the answer
 static uint32_t shadeFlatWordC(const Mkr2Light* L, double nx, double ny, double nz,
                                double cx, double cy, double cz, double br, double bg, double bb,
-                               double alpha, double roughness) {
+                               double alpha, double roughness, double ao) {
     double k, spec, vx, vy, vz;
-    lightTerms(L, nx, ny, nz, cx, cy, cz, roughness, &k, &spec, &vx, &vy, &vz);
+    lightTerms(L, nx, ny, nz, cx, cy, cz, roughness, ao, &k, &spec, &vx, &vy, &vz);
     const double cr = colorComponent(minOne((br * k) + (spec * L->specular)));
     const double cg = colorComponent(minOne((bg * k) + (spec * L->specular)));
     const double cb = colorComponent(minOne((bb * k) + ((spec * L->specular) * 1.1)));
@@ -540,6 +545,8 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
                                                &ctx->sx[i], &ctx->sy[i], &last);
             ctx->dep[i] = 1.0 / (last >= 1.0e-6 ? last : 1.0e-6);
         }
+        // the AO buffer is per vertex and in model space, so it needs no rotation with the part
+        const int useAo = f->ao != 0 && p->ao != NULL;
         // vertexWords: one lit colour per vertex, once per part (Gouraud), or the flat part colour
         const int smooth = p->smooth != 0 && p->normals != NULL;
         if (smooth) {
@@ -547,8 +554,9 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
                 const double br = p->colors ? p->colors[i * 3 + 0] : p->color[0];
                 const double bg = p->colors ? p->colors[i * 3 + 1] : p->color[1];
                 const double bb = p->colors ? p->colors[i * 3 + 2] : p->color[2];
+                const double ao = useAo ? p->ao[i] : 1.0;
                 ctx->words[i] = shadeWordC(&L, p->normals[i * 3 + 0], p->normals[i * 3 + 1], p->normals[i * 3 + 2],
-                                           ctx->wx[i], ctx->wy[i], ctx->wz[i], br, bg, bb, p->roughness);
+                                           ctx->wx[i], ctx->wy[i], ctx->wz[i], br, bg, bb, p->roughness, ao);
             }
         }
         run.gAmp = p->grainAmp;
@@ -587,8 +595,15 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
             if (p->grainAmp > 0.0) uvForFace(p, idx, n, ctx->uu, ctx->vv);
             uint32_t flatWord = 0;
             if (!smooth) {
+                // MK3DMesh>>aoForFace: the mean of the face's vertex values, summed in face order
+                double aoFlat = 1.0;
+                if (useAo) {
+                    double sum = 0.0;
+                    for (int32_t k = 0; k < n; ++k) sum = sum + p->ao[idx[k]];
+                    aoFlat = sum / (double)n;
+                }
                 flatWord = shadeFlatWordC(&L, nx, ny, nz, ctx2, cty2, ctz2,
-                                          p->color[0], p->color[1], p->color[2], p->alpha, p->roughness);
+                                          p->color[0], p->color[1], p->color[2], p->alpha, p->roughness, aoFlat);
             }
             for (int32_t k = 1; k + 1 < n; ++k) {
                 const int32_t i0 = idx[0], i1 = idx[k], i2 = idx[k + 1];

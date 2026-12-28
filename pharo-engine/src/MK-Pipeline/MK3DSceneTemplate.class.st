@@ -7,7 +7,10 @@ when their time comes.
 
 Keys: model (camera), camera ([[t, yaw, pitch, distance], ...]), explode ([[t, amount], ...]),
 shell ([[t, alpha], ...]), shellParts ([names]), labels ([{text, part|point, at, from, size}]),
-fov, target ([x, y, z]), bgTop, bgBottom, shadow (true/false), plus the common heading/texts/caption.
+fov, target ([x, y, z]), bgTop, bgBottom, shadow (true/false), shading ('studio'/'classic'),
+ao (true/false: the baked ambient occlusion, its own switch), grid (true/false: the background
+grid), floor (the shadow plane's world y, default: the product's lowest point), plus the common
+heading/texts/caption.
 "
 Class {
 	#name : 'MK3DSceneTemplate',
@@ -109,6 +112,7 @@ MK3DSceneTemplate >> applyPartOverrides: aModel [
 		d at: 'texture' ifPresent: [:prefix | p mesh uvs ifNotNil: [ p mesh texture: (self textureNamed: prefix) ] ].
 		d at: 'alpha' ifPresent: [:a | p alpha: a ].
 		d at: 'roughness' ifPresent: [:v | p roughness: v ].
+		d at: 'ao' ifPresent: [:v | p ao: v ].
 		d at: 'rotation' ifPresent: [:v | p rotation: (MKVec3 x: (v at: 1) y: (v at: 2) z: (v at: 3)) ] ]
 ]
 
@@ -117,6 +121,8 @@ MK3DSceneTemplate >> renderer [
 	^ renderer ifNil: [
 		renderer := MK3DRenderer camera: self defaultCamera width: 1920 height: 1080.
 		renderer shading: ((scene at: 'shading' ifAbsent: [ 'studio' ]) = 'classic' ifTrue: [ #classic ] ifFalse: [ #studio ]).
+		"its own switch: a scene can ask for studio without AO, and classic never carries it"
+		renderer ao: ((scene at: 'ao' ifAbsent: [ true ]) ifTrue: [ true ] ifFalse: [ false ]).
 		renderer ]
 ]
 

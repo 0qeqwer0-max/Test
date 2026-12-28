@@ -126,20 +126,24 @@ MKRasterLib class >> magic2 [
 
 { #category : 'abi' }
 MKRasterLib class >> version2 [
-	^ 2
+	"round 26 moved the part record (AO pointer at 224, 232 bytes) and took the frame's pad word
+	for the AO flag: a library built before that answers 2 and is refused at load"
+	^ 3
 ]
 
 { #category : 'abi' }
 MKRasterLib class >> expectedAbi2 [
 	"what MK3DNativeRasterizer writes: magic, version, sizeof frame, sizeof part, offset of the
-	frame's parts/out/stats pointers, offset of the part's rotation, colour and alpha. mkr2_abi
-	answers these ten numbers so a moved field is a load error, not a frame of noise."
-	^ { self magic2. self version2. 272. 224. 240. 248. 256. 56. 160. 184 }
+	frame's parts/out/stats pointers, offset of the part's rotation, colour, alpha and AO pointer, and
+	offset of the frame's AO flag. mkr2_abi answers these twelve numbers so a moved field is a load
+	error, not a frame of noise. Round 26 grew the part record by the AO pointer (216 roughness ->
+	224 AO, 224 -> 232 bytes) and took the frame's pad word for the AO flag, so version2 is 3."
+	^ { self magic2. self version2. 272. 232. 240. 248. 256. 56. 160. 184. 224. 268 }
 ]
 
 { #category : 'abi' }
 MKRasterLib class >> abiNames2 [
-	^ #('magic' 'version' 'sizeof frame' 'sizeof part' 'offset frame.parts' 'offset frame.out' 'offset frame.stats' 'offset part.rotCos' 'offset part.color' 'offset part.alpha')
+	^ #('magic' 'version' 'sizeof frame' 'sizeof part' 'offset frame.parts' 'offset frame.out' 'offset frame.stats' 'offset part.rotCos' 'offset part.color' 'offset part.alpha' 'offset part.ao' 'offset frame.ao')
 ]
 
 { #category : 'abi' }
@@ -150,9 +154,9 @@ MKRasterLib >> abi2Into: out n: n [
 { #category : 'abi' }
 MKRasterLib >> abi2 [
 	| out |
-	out := ByteArray new: 40.
-	self abi2Into: out n: 10.
-	^ (1 to: 10) collect: [ :i | out longAt: (i - 1) * 4 + 1 bigEndian: false ]
+	out := ByteArray new: 48.
+	self abi2Into: out n: 12.
+	^ (1 to: 12) collect: [ :i | out longAt: (i - 1) * 4 + 1 bigEndian: false ]
 ]
 
 { #category : 'abi' }

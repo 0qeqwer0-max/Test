@@ -46,7 +46,10 @@ MK3DNativeTest >> assertParity: parts width: w height: h [
 { #category : 'tests' }
 MK3DNativeTest >> testLibraryAnswersTheRound25Abi [
 	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
-	self assert: MKRasterLib expectedAbi2 size = 10.
+	self assert: MKRasterLib expectedAbi2 size = 12.
+	self assert: (MKRasterLib expectedAbi2 at: 4) = 232 description: 'round 26: the part record grew by the AO pointer'.
+	self assert: (MKRasterLib expectedAbi2 at: 11) = 224 description: 'round 26: the AO pointer sits after roughness'.
+	self assert: (MKRasterLib expectedAbi2 at: 12) = 268 description: 'round 26: the AO flag took the frame pad word'.
 	self assert: MKRasterLib expectedAbi2 first = MKRasterLib magic2.
 	self assert: MKRasterLib expectedAbi2 second = MKRasterLib version2.
 	self assert: (MKRasterLib uniqueInstance abi2) = MKRasterLib expectedAbi2
@@ -228,4 +231,78 @@ MK3DNativeTest >> testStudioShadingKeepsTheTwoPathsIdentical [
 	b roughness: 0.9.
 	b grain: { 0.10. 2.5. 2.5 }.
 	self assert: (self assertParity: (Array with: a with: b) width: 320 height: 240) > 0
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testStudioWithAoKeepsTheTwoPathsIdentical [
+	"the AO multiply is written twice: once in MK3DRenderer>>shadeWord:...ao:, once in
+	mkrnative.cpp lightTerms. This is the test that catches them drifting apart. It also proves the AO
+	is doing something, or the parity above it is the parity of multiplying by 1.0."
+	| a b rend nc on off diff rast |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	a := MK3DPart name: 'sphere' mesh: (MK3DMesh sphereR: 46 sides: 48 rings: 24) at: (MKVec3 x: -50 y: 0 z: 0) color: (Color r: 0.62 g: 0.63 b: 0.66).
+	b := MK3DPart name: 'torus' mesh: (MK3DMesh torusR: 46 r: 24 sides: 48 rings: 24) at: (MKVec3 x: 50 y: 0 z: 0) color: (Color r: 0.58 g: 0.59 b: 0.62).
+	self assert: (self assertParity: (Array with: a with: b) width: 320 height: 240) > 0.
+	rend := MK3DRenderer camera: (MK3DCamera target: MKVec3 zero yaw: 0.6 pitch: 0.2 distance: 420 fov: 38) width: 320 height: 240.
+	nc := MKNCanvas width: 320 height: 240.
+	rend ao: true.
+	rast := MK3DRasterizer renderer: rend width: 320 height: 240 samples: 1.
+	nc draw: [ :c | rast render: (Array with: a with: b) explode: 0 on: c ].
+	on := (rast instVarNamed: 'bits') copy.
+	rend ao: false.
+	rast := MK3DRasterizer renderer: rend width: 320 height: 240 samples: 1.
+	nc draw: [ :c | rast render: (Array with: a with: b) explode: 0 on: c ].
+	off := (rast instVarNamed: 'bits') copy.
+	diff := 0.
+	1 to: on size do: [ :i | (on at: i) = (off at: i) ifFalse: [ diff := diff + 1 ] ].
+	self assert: diff > 100 description: 'AO changed nothing, so the parity above proves nothing'
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testAoOffReproducesTheStudioFrameBeforeAo [
+	"The AO term has to be a switch, not a silent change: studio with ao: false comes out byte for byte
+	as studio did at 0a130e5, before the ambient term carried anything. The digest was taken from that
+	tree: box plus a grain cylinder, 320x240, yaw 0.6 pitch 0.2 distance 420, explode 0."
+	| a b rend nc rast h |
+	a := MK3DPart name: 'box' mesh: (MK3DMesh boxW: 100 h: 60 d: 40) at: MKVec3 zero color: (Color r: 0.62 g: 0.55 b: 0.47).
+	b := (MK3DPart name: 'grip' mesh: (MK3DMesh cylinderR: 40 from: -60 to: 60 sides: 24) at: (MKVec3 x: 30 y: 0 z: 0) color: (Color r: 0.5 g: 0.5 b: 0.55)) grain: { 0.10. 2.5. 2.5 }; yourself.
+	rend := MK3DRenderer camera: (MK3DCamera target: MKVec3 zero yaw: 0.6 pitch: 0.2 distance: 420 fov: 38) width: 320 height: 240.
+	rend shading: #studio. rend ao: false.
+	nc := MKNCanvas width: 320 height: 240.
+	rast := MK3DRasterizer renderer: rend width: 320 height: 240 samples: 1.
+	nc draw: [ :c | rast render: (Array with: a with: b) explode: 0 on: c ].
+	h := self frameHash: (rast instVarNamed: 'bits').
+	self assert: h = '501b22df25c82ffc01be70561edbe1bf43eb29405f488806e7677be6aed32323'
+		description: 'studio with AO off no longer reproduces the pre-AO studio frame: ', h
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testRealSceneWithAoIsByteIdentical [
+	"the shipping scene in studio+AO mode: camera_param_spec scene 3, 26,987 triangles, 1920x1080, aa 1"
+	| spec d tmpl parts rend nc cam exp rast nat pure native diff |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	spec := MKVideoSpec readFrom: (MKNativeLibrary engineRoot / 'examples' / 'camera' / 'camera_param_spec.json') fullName.
+	d := (spec scenes at: 3) copy.
+	d at: 'aa' put: 1.
+	tmpl := spec templateFor: d.
+	parts := tmpl model3D parts.
+	rend := tmpl renderer.
+	rend ao: true.
+	self assert: rend aoActive description: 'the reference scene has to be in AO mode for this test'.
+	nc := MKNCanvas width: 1920 height: 1080.
+	cam := tmpl cameraAt: 2.5.
+	rend camera: cam.
+	exp := tmpl valueAt: 2.5 keys: (d at: 'explode' ifAbsent: [ { { 0. 0 } } ]) column: 2.
+	rast := MK3DRasterizer renderer: rend width: 1920 height: 1080 samples: 1.
+	nat := MK3DNativeRasterizer renderer: rend width: 1920 height: 1080 samples: 1.
+	nat canRender: parts ifNotNil: [ :why | self fail: 'native path refused the real scene: ', why ].
+	nc draw: [ :c | rast render: parts explode: exp on: c ].
+	nc draw: [ :c | nat render: parts explode: exp on: c ].
+	pure := (rast instVarNamed: 'bits') copy.
+	native := (nat instVarNamed: 'bitmap') copy.
+	self assert: rast drawn > 200000.
+	self assert: nat drawn = rast drawn.
+	diff := 0.
+	1 to: pure size do: [ :i | (pure at: i) = (native at: i) ifFalse: [ diff := diff + 1 ] ].
+	self assert: diff = 0 description: diff printString, ' of ', pure size printString, ' words differ on the real scene with AO on'
 ]

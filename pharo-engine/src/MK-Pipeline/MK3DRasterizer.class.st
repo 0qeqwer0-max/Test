@@ -105,7 +105,7 @@ MK3DRasterizer >> raster: part explode: amount [
 					ifTrue: [ self
 						fan: sp
 						depth: dp
-						words: (Array with: (self wordFor: (renderer shade: part normal: n center: ctr) alpha: alpha)) ]
+						words: (Array with: (self wordFor: (renderer shade: part normal: n center: ctr ao: (renderer aoOf: part face: f)) alpha: alpha)) ]
 					ifFalse: [ self fanWords: sp depth: dp face: f words: vwords ] ] ] ]
 ]
 
@@ -174,22 +174,24 @@ MK3DRasterizer >> setViewVectors [
 MK3DRasterizer >> vertexWords: part normals: nrm verts: verts [
 	"one lit colour per vertex, once per part per frame (not once per face corner); a mesh with baked
 	vertex colours lights those instead of the part colour"
-	| out cols pc |
+	| out cols pc ao |
 	out := Array new: verts size.
 	cols := part mesh colors.
 	pc := part color.
+	ao := renderer aoArrayFor: part.
 	curTex notNil ifTrue: [
 		qPhong == true
 			ifTrue: [ 1 to: verts size do: [:i | | n |
 				n := nrm at: i.
 				out at: i put: (4278190080 + (((n x * 127.5 + 127.5) rounded min: 255 max: 0) bitShift: 16) + (((n y * 127.5 + 127.5) rounded min: 255 max: 0) bitShift: 8) + ((n z * 127.5 + 127.5) rounded min: 255 max: 0)) ] ]
-			ifFalse: [ 1 to: verts size do: [:i | out at: i put: (renderer lightWord: (nrm at: i) center: (verts at: i)) ] ].
+			ifFalse: [ 1 to: verts size do: [:i | out at: i put: (renderer lightWord: (nrm at: i) center: (verts at: i) ao: (ao ifNil: [ 1.0 ] ifNotNil: [ :x | x at: i ])) ] ].
 		^ out ].
-	1 to: verts size do: [:i | | c |
+	1 to: verts size do: [:i | | c a |
 		c := cols ifNil: [ nil ] ifNotNil: [:cc | cc at: i ].
+		a := ao ifNil: [ 1.0 ] ifNotNil: [ :x | x at: i ].
 		out at: i put: (c isNil
-			ifTrue: [ renderer shadeWord: part normal: (nrm at: i) center: (verts at: i) r: pc red g: pc green b: pc blue ]
-			ifFalse: [ renderer shadeWord: part normal: (nrm at: i) center: (verts at: i) r: c first g: c second b: c third ]) ].
+			ifTrue: [ renderer shadeWord: part normal: (nrm at: i) center: (verts at: i) ao: a r: pc red g: pc green b: pc blue ]
+			ifFalse: [ renderer shadeWord: part normal: (nrm at: i) center: (verts at: i) ao: a r: c first g: c second b: c third ]) ].
 	^ out
 ]
 
@@ -207,7 +209,7 @@ MK3DRasterizer >> fanSmooth: sp depth: dp face: f part: part normals: nrm verts:
 	| words |
 	words := Array new: f size.
 	1 to: f size do: [:k |
-		words at: k put: (renderer shadeWord: part normal: (nrm at: (f at: k)) center: (verts at: (f at: k))) ].
+		words at: k put: (renderer shadeWord: part normal: (nrm at: (f at: k)) center: (verts at: (f at: k)) ao: (renderer aoOf: part at: (f at: k))) ].
 	self fan: sp depth: dp words: words
 ]
 

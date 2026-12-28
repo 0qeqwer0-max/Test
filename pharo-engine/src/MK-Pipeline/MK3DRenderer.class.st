@@ -8,7 +8,7 @@ depth buffer, so two faces that cut through each other can come out in the wrong
 Class {
 	#name : 'MK3DRenderer',
 	#superclass : 'Object',
-	#instVars : [ 'camera', 'width', 'height', 'light', 'fill', 'fillStrength', 'ambient', 'diffuse', 'rimStrength', 'specular', 'shininess', 'faces', 'painted', 'culled', 'behind', 'shadeCache', 'shading' ],
+	#instVars : [ 'camera', 'width', 'height', 'light', 'fill', 'fillStrength', 'ambient', 'diffuse', 'rimStrength', 'specular', 'shininess', 'faces', 'painted', 'culled', 'behind', 'shadeCache', 'shading', 'ao' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -25,7 +25,7 @@ MK3DRenderer >> setCamera: cam width: w height: h [
 	fill := (MKVec3 x: 0.75 y: 0.15 z: 0.64) normalized.
 	fillStrength := 0.20.
 	ambient := 0.28. diffuse := 0.85. rimStrength := 0.40. specular := 0.35. shininess := 22.
-	shading := #studio.
+	shading := #studio. ao := true.
 	shadeCache := Dictionary new.
 	painted := 0. culled := 0. behind := 0
 ]
@@ -42,6 +42,39 @@ MK3DRenderer >> shading: aSymbol [
 
 { #category : 'testing' }
 MK3DRenderer >> studio [ ^ self shading = #studio ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> ao [ ^ ao ifNil: [ true ] ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> ao: aBoolean [
+	"its own switch, separate from the shading one, so a scene can ask for studio without AO. #classic
+	never carries AO - it is the shading of rounds 1-25 pixel for pixel - and aoActive is where that
+	is decided, once, for both paths."
+	ao := aBoolean
+]
+
+{ #category : 'testing' }
+MK3DRenderer >> aoActive [ ^ self studio and: [ self ao ] ]
+
+{ #category : 'shading' }
+MK3DRenderer >> aoArrayFor: part [
+	"the per vertex baked AO of this part as a Float64Array, or nil when AO is off for this frame or
+	this part asked for it off: one lookup per part, not per vertex"
+	^ self aoActive ifTrue: [ part aoArray ] ifFalse: [ nil ]
+]
+
+{ #category : 'shading' }
+MK3DRenderer >> aoOf: part at: i [
+	"the AO of one vertex, for the flat path's smooth fallback"
+	^ self aoActive ifTrue: [ part aoArray ifNil: [ 1.0 ] ifNotNil: [ :a | a at: i ] ] ifFalse: [ 1.0 ]
+]
+
+{ #category : 'shading' }
+MK3DRenderer >> aoOf: part face: f [
+	"the AO of a flat face: the mean of its vertices' baked values, or 1.0 when AO is off"
+	^ self aoActive ifTrue: [ part aoForFace: f ] ifFalse: [ 1.0 ]
+]
 
 { #category : 'shading' }
 MK3DRenderer >> studioTermNormal: n vd: vd roughness: r [
@@ -142,7 +175,7 @@ MK3DRenderer >> addFacesOf: part explode: amount [
 				ctr := self centerOf: f verts: verts.
 				vis := camera seesNormal: n at: ctr.
 				vis
-					ifTrue: [ faces add: (MK3DFace points: sp depth: d / f size color: (self shade: part normal: n center: ctr) part: part name) ]
+					ifTrue: [ faces add: (MK3DFace points: sp depth: d / f size color: (self shade: part normal: n center: ctr ao: (self aoOf: part face: f)) part: part name) ]
 					ifFalse: [ culled := culled + 1 ] ]
 			ifFalse: [ behind := behind + 1 ] ]
 ]
@@ -165,8 +198,14 @@ MK3DRenderer >> centerOf: f verts: verts [
 
 { #category : 'shading' }
 MK3DRenderer >> shade: part normal: n center: ctr [
+	^ self shade: part normal: n center: ctr ao: 1.0
+]
+
+{ #category : 'shading' }
+MK3DRenderer >> shade: part normal: n center: ctr ao: a [
 	"ambient + Lambert + rim, a little specular; cached per part and brightness so one frame does not
-	build thousands of Color objects"
+	build thousands of Color objects. a is this face's ambient occlusion and multiplies the ambient
+	term only; the cache key stays (part, brightness, specular, alpha) because a is already inside k"
 	| base lam lam2 vd h rim spec k key col bucket |
 	base := part color.
 	lam := (n dot: light) max: 0.
@@ -175,7 +214,7 @@ MK3DRenderer >> shade: part normal: n center: ctr [
 	rim := 1.0 - ((n dot: vd) abs).
 	h := (light + vd) normalized.
 	spec := ((n dot: h) max: 0) raisedTo: shininess.
-	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
+	k := (ambient * a) + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
 	self studio ifTrue: [ k := k + (self studioTermNormal: n vd: vd roughness: part roughness) ].
 	bucket := (k * 48) rounded.
 	key := part name, ':', bucket printString, ':', ((spec * 12) rounded) printString, ':', ((part alpha * 20) rounded) printString.
@@ -202,8 +241,14 @@ MK3DRenderer >> eyePosition [ ^ camera eye ]
 
 { #category : 'shading' }
 MK3DRenderer >> lightWord: n center: ctr [
+	^ self lightWord: n center: ctr ao: 1.0
+]
+
+{ #category : 'shading' }
+MK3DRenderer >> lightWord: n center: ctr ao: a [
 	"the light only, for textured parts: red = diffuse factor / 2 (it can exceed 1), green = specular term.
-	The rasteriser multiplies the texture colour by the first and adds the second per pixel"
+	The rasteriser multiplies the texture colour by the first and adds the second per pixel. a is the
+	vertex's baked AO, into the ambient term like every other shading path"
 	| lam lam2 vd rim h spec k |
 	lam := (n dot: light) max: 0.
 	lam2 := (n dot: fill) max: 0.
@@ -211,7 +256,7 @@ MK3DRenderer >> lightWord: n center: ctr [
 	rim := 1.0 - ((n dot: vd) abs).
 	h := (light + vd) normalized.
 	spec := ((n dot: h) max: 0) raisedTo: shininess.
-	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
+	k := (ambient * a) + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
 	^ 4278190080
 		+ (((k * 127.5) rounded min: 255 max: 0) bitShift: 16)
 		+ (((spec * 255) rounded min: 255 max: 0) bitShift: 8)
@@ -219,13 +264,24 @@ MK3DRenderer >> lightWord: n center: ctr [
 
 { #category : 'shading' }
 MK3DRenderer >> shadeWord: part normal: n center: ctr [
-	^ self shadeWord: part normal: n center: ctr r: part color red g: part color green b: part color blue
+	^ self shadeWord: part normal: n center: ctr ao: 1.0 r: part color red g: part color green b: part color blue
+]
+
+{ #category : 'shading' }
+MK3DRenderer >> shadeWord: part normal: n center: ctr ao: a [
+	^ self shadeWord: part normal: n center: ctr ao: a r: part color red g: part color green b: part color blue
 ]
 
 { #category : 'shading' }
 MK3DRenderer >> shadeWord: part normal: n center: ctr r: br g: bg b: bb [
+	^ self shadeWord: part normal: n center: ctr ao: 1.0 r: br g: bg b: bb
+]
+
+{ #category : 'shading' }
+MK3DRenderer >> shadeWord: part normal: n center: ctr ao: a r: br g: bg b: bb [
 	"the same light as shade:normal:center: but answers a packed ARGB word: the rasteriser needs one
-	value per vertex and cannot afford a Color and a cache key for every vertex of a 27k triangle mesh"
+	value per vertex and cannot afford a Color and a cache key for every vertex of a 27k triangle mesh.
+	a is this vertex's baked ambient occlusion, multiplied into the ambient term only."
 	| lam lam2 vd rim h spec k r g b |
 	lam := (n dot: light) max: 0.
 	lam2 := (n dot: fill) max: 0.
@@ -233,7 +289,7 @@ MK3DRenderer >> shadeWord: part normal: n center: ctr r: br g: bg b: bb [
 	rim := 1.0 - ((n dot: vd) abs).
 	h := (light + vd) normalized.
 	spec := ((n dot: h) max: 0) raisedTo: shininess.
-	k := ambient + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
+	k := (ambient * a) + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
 	self studio ifTrue: [ k := k + (self studioTermNormal: n vd: vd roughness: part roughness) ].
 	r := ((br * k) + (spec * specular)) min: 1.0.
 	g := ((bg * k) + (spec * specular)) min: 1.0.

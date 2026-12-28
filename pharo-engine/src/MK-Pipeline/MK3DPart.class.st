@@ -6,7 +6,7 @@ shell is opened for the interior shots.
 Class {
 	#name : 'MK3DPart',
 	#superclass : 'Object',
-	#instVars : [ 'name', 'mesh', 'position', 'rotation', 'explodeDir', 'color', 'alpha', 'meshCenter', 'grain', 'roughness' ],
+	#instVars : [ 'name', 'mesh', 'position', 'rotation', 'explodeDir', 'color', 'alpha', 'meshCenter', 'grain', 'roughness', 'ao' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -20,7 +20,7 @@ MK3DPart class >> name: a mesh: m at: p color: c [
 MK3DPart >> setName: a mesh: m at: p color: c [
 	name := a. mesh := m. position := p. color := c.
 	rotation := MKVec3 zero. explodeDir := MKVec3 zero. alpha := 1.0.
-	roughness := 0.45
+	roughness := 0.45. ao := true
 ]
 
 { #category : 'accessing' }
@@ -62,6 +62,28 @@ MK3DPart >> roughness [
 MK3DPart >> roughness: r [ roughness := r asFloat ]
 
 { #category : 'accessing' }
+MK3DPart >> ao [
+	"whether this part takes the baked ambient occlusion. Off is for a part that should stay exactly as
+	the classic shading had it - a glass element, or a surface whose bake the caller does not trust."
+	^ ao ifNil: [ true ]
+]
+
+{ #category : 'accessing' }
+MK3DPart >> ao: aBoolean [ ao := aBoolean ]
+
+{ #category : 'geometry' }
+MK3DPart >> aoArray [
+	"the mesh's per vertex baked AO, or nil when this part asked for AO off"
+	^ self ao ifTrue: [ mesh ambientOcclusion ] ifFalse: [ nil ]
+]
+
+{ #category : 'geometry' }
+MK3DPart >> aoForFace: f [
+	"a flat face has no single vertex: its AO is the mean of its vertices', or 1.0 when this part is off"
+	^ self ao ifTrue: [ mesh aoForFace: f ] ifFalse: [ 1.0 ]
+]
+
+{ #category : 'accessing' }
 MK3DPart >> alpha [ ^ alpha ]
 
 { #category : 'accessing' }
@@ -87,6 +109,24 @@ MK3DPart >> worldVertices: explodeAmount [
 	out := Array new: mesh vertices size.
 	1 to: out size do: [:i | out at: i put: ((mesh vertices at: i) rotatedBy: rotation) + off ].
 	^ out
+]
+
+{ #category : 'geometry' }
+MK3DPart >> worldBounds: explodeAmount [
+	"the part's mesh bounds turned and moved: {min. max} in world space. Eight corners of the box, not
+	every vertex, so a contact shadow costs the same on a 74 vertex cylinder as on a 7,548 vertex shell."
+	| b lo hi off corners |
+	b := mesh bounds. lo := b first. hi := b last.
+	off := position + (explodeDir * explodeAmount).
+	corners := Array new: 8.
+	1 to: 8 do: [ :i | | v |
+		v := MKVec3
+			x: ((i bitAnd: 1) = 0 ifTrue: [ lo x ] ifFalse: [ hi x ])
+			y: ((i bitAnd: 2) = 0 ifTrue: [ lo y ] ifFalse: [ hi y ])
+			z: ((i bitAnd: 4) = 0 ifTrue: [ lo z ] ifFalse: [ hi z ]).
+		corners at: i put: ((v rotatedBy: rotation) + off) ].
+	^ { (corners inject: corners first into: [ :a :v | MKVec3 x: (a x min: v x) y: (a y min: v y) z: (a z min: v z) ]).
+		(corners inject: corners first into: [ :a :v | MKVec3 x: (a x max: v x) y: (a y max: v y) z: (a z max: v z) ]) }
 ]
 
 { #category : 'geometry' }

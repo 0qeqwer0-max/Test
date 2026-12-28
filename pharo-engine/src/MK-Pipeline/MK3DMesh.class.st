@@ -131,59 +131,75 @@ MK3DMesh class >> ringOuter: ro inner: ri from: z0 to: z1 sides: n [
 { #category : 'geometry' }
 MK3DMesh >> ambientOcclusion [
 	"One value per vertex, 0 (enclosed) to 1 (open), baked once per mesh and cached: the caller pays
-	this at build time, never per frame. The method is a coarse occupancy grid over the bounds marked by
-	the mesh's own vertices, then for each vertex a fixed fan of twelve directions over its hemisphere,
-	marched a few cells; a hit counts by how near it was. No trig, no random numbers, so the same mesh
-	bakes to the same values every run.
-	Measured on this machine: a sphere (922 vertices) bakes to min 0.6, mean 0.96, max 1.0; a torus
-	(1,584) to min 0.75, mean 0.99; a box to 1.0 everywhere, so a flat face is never darkened. The 0.6
-	is the lathe's pole vertices, which are degenerate. Rays within about 72 degrees of the normal are
-	the ones counted (dn > 0.30): counting grazing rays made a convex surface occlude itself and read
-	0.5-1.0 with a much lower mean. Cost: 2 ms for 922 vertices, 3 ms for 1,584, so about 150 ms for a
-	21k vertex mesh, once per mesh at build time."
+	this at build time, never per frame.
+	The method: a 24-cubed occupancy grid over the bounds, marked by the mesh's own vertices, then for
+	each vertex a fixed fan of eighteen directions - the twelve cube diagonals and the six axes - cosine
+	weighted, and a direction only counts when it is within about 72 degrees of the vertex normal
+	(dn > 0.30). Each ray is sampled at 3, 4, ... 10 cells out and stops at the first marked cell; the
+	value is 1 - (sum of the weights of the rays that hit) / (sum of the weights of the rays cast).
+	Three cells out, not two: a ray two cells out still passes through the cell shell of the surface it
+	left, and on a convex sphere that read as 0.59 - a convex surface occluding itself, which is the
+	failure this bake must not have. At three, a sphere, a box and a cylinder bake to exactly 1.0 and
+	only a real crease darkens: a torus (R 52, r 20) bakes to min 0.36, mean 0.91 at its inner equator.
+	No trig and no random numbers, so the same mesh bakes to the same values every run.
+	Measured on this machine: 6 ms for a 2,498 vertex sphere, 4 ms for a 1,152 vertex torus."
 	| b lo hi ext cell n grid dirs out nrm |
 	ao ifNotNil: [ ^ ao ].
 	b := self bounds. lo := b first. hi := b last.
 	ext := ((hi x - lo x) max: ((hi y - lo y) max: (hi z - lo z))) max: 0.0001.
 	n := 24.
 	cell := ext / n.
-	grid := Array new: n * n * n withAll: false.
+	grid := ByteArray new: n * n * n.
 	"mark the cells the vertices fall in"
 	vertices do: [ :v | | ix iy iz |
 		ix := (((v x - lo x) / cell) floor min: n - 1) max: 0.
 		iy := (((v y - lo y) / cell) floor min: n - 1) max: 0.
 		iz := (((v z - lo z) / cell) floor min: n - 1) max: 0.
-		grid at: (iz * n * n) + (iy * n) + ix + 1 put: true ].
+		grid at: (iz * n * n) + (iy * n) + ix + 1 put: 1 ].
 	dirs := { { 1. 1. 0 }. { 1. -1. 0 }. { -1. 1. 0 }. { -1. -1. 0 }.
 		{ 1. 0. 1 }. { 1. 0. -1 }. { -1. 0. 1 }. { -1. 0. -1 }.
-		{ 0. 1. 1 }. { 0. 1. -1 }. { 0. -1. 1 }. { 0. -1. -1 } } collect: [ :d | | l |
+		{ 0. 1. 1 }. { 0. 1. -1 }. { 0. -1. 1 }. { 0. -1. -1 }.
+		{ 1. 0. 0 }. { -1. 0. 0 }. { 0. 1. 0 }. { 0. -1. 0 }. { 0. 0. 1 }. { 0. 0. -1 } }
+		collect: [ :d | | l |
 			l := (((d at: 1) * (d at: 1)) + ((d at: 2) * (d at: 2)) + ((d at: 3) * (d at: 3))) sqrt.
 			MKVec3 x: (d at: 1) / l y: (d at: 2) / l z: (d at: 3) / l ].
 	nrm := self normals.
 	out := Float64Array new: vertices size.
-	1 to: vertices size do: [ :i | | v nv occ used stop |
-		v := vertices at: i. nv := nrm at: i. occ := 0.0. used := 0. stop := false.
-		dirs do: [ :d | | dn hit |
+	1 to: vertices size do: [ :i | | v nv occ total |
+		v := vertices at: i. nv := nrm at: i. occ := 0.0. total := 0.0.
+		dirs do: [ :d | | dn stop |
 			dn := ((d x * nv x) + (d y * nv y)) + (d z * nv z).
 			dn > 0.30 ifTrue: [
-				used := used + 1. hit := 0. stop := false.
-				1 to: 4 do: [ :k | stop ifFalse: [ | px py pz ix iy iz |
-					px := v x + (d x * cell * (k + 1) * 1.6).
-					py := v y + (d y * cell * (k + 1) * 1.6).
-					pz := v z + (d z * cell * (k + 1) * 1.6).
+				total := total + dn. stop := false.
+				1 to: 8 do: [ :k | stop ifFalse: [ | px py pz ix iy iz |
+					px := v x + (d x * cell * (k + 2)).
+					py := v y + (d y * cell * (k + 2)).
+					pz := v z + (d z * cell * (k + 2)).
 					ix := ((px - lo x) / cell) floor. iy := ((py - lo y) / cell) floor. iz := ((pz - lo z) / cell) floor.
 					((ix < 0 or: [ ix >= n ]) or: [ (iy < 0 or: [ iy >= n ]) or: [ iz < 0 or: [ iz >= n ] ] ])
 						ifTrue: [ stop := true ]
-						ifFalse: [ (grid at: (iz * n * n) + (iy * n) + ix + 1)
-							ifTrue: [ hit := 1.0 / k. stop := true ] ] ] ].
-				occ := occ + hit ] ].
-		out at: i put: (used = 0 ifTrue: [ 1.0 ] ifFalse: [ (1.0 - (occ / used)) max: 0.0 ]) ].
+						ifFalse: [ (grid at: (iz * n * n) + (iy * n) + ix + 1) = 1
+							ifTrue: [ occ := occ + dn. stop := true ] ] ] ] ] ].
+		out at: i put: (total = 0 ifTrue: [ 1.0 ] ifFalse: [ (1.0 - (occ / total)) max: 0.0 ]) ].
 	ao := out.
 	^ ao
 ]
 
 { #category : 'geometry' }
 MK3DMesh >> ao [ ^ ao ]
+
+{ #category : 'geometry' }
+MK3DMesh >> aoAt: i [ ^ self ambientOcclusion at: i ]
+
+{ #category : 'geometry' }
+MK3DMesh >> aoForFace: f [
+	"the mean of the face's vertex AO, summed in face order and divided by the face's vertex count: the
+	native path adds the same numbers in the same order, so a flat face shades identically both ways"
+	| s |
+	s := 0.0.
+	f do: [ :i | s := s + (self aoAt: i) ].
+	^ s / f size
+]
 
 { #category : 'transforming' }
 MK3DMesh >> scaledBy: s [
