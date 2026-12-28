@@ -24,7 +24,7 @@ that hold it; the per-frame work is the scene record itself, a few kilobytes.
 Class {
 	#name : 'MK3DNativeRasterizer',
 	#superclass : 'Object',
-	#instVars : [ 'renderer', 'width', 'height', 'samples', 'ctx', 'out', 'frameBuf', 'partBuf', 'statsBuf', 'meshes', 'bitmap', 'drawn', 'triangles', 'aoMode' ],
+	#instVars : [ 'renderer', 'width', 'height', 'samples', 'ctx', 'out', 'frameBuf', 'partBuf', 'statsBuf', 'meshes', 'bitmap', 'drawn', 'triangles', 'aoMode', 'direct', 'origin', 'stride', 'flags', 'outPtr', 'surface' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -39,7 +39,8 @@ MK3DNativeRasterizer >> setRenderer: r width: aWidth height: aHeight samples: n 
 	renderer := r.
 	width := aWidth. height := aHeight. samples := n max: 1.
 	meshes := IdentityDictionary new. aoMode := nil.
-	drawn := 0. triangles := 0
+	drawn := 0. triangles := 0.
+	direct := true. origin := 0 @ 0. surface := nil
 ]
 
 { #category : 'accessing' }
@@ -56,6 +57,31 @@ MK3DNativeRasterizer >> samples [ ^ samples ]
 
 { #category : 'accessing' }
 MK3DNativeRasterizer >> drawn [ ^ drawn ]
+
+{ #category : 'accessing' }
+MK3DNativeRasterizer >> direct [ ^ direct ifNil: [ true ] ]
+
+{ #category : 'accessing' }
+MK3DNativeRasterizer >> direct: aBoolean [
+	"round 27: by default the library writes the drawn pixels straight into the canvas surface, one
+	pass, and the frame never exists as a separate buffer. direct: false keeps the round 25 path (the
+	library fills a ByteArray, that becomes a Bitmap, and Athens draws it), which is what the parity
+	tests read. Both have to produce the same canvas."
+	direct := aBoolean
+]
+
+{ #category : 'accessing' }
+MK3DNativeRasterizer >> origin [ ^ origin ifNil: [ 0 @ 0 ] ]
+
+{ #category : 'accessing' }
+MK3DNativeRasterizer >> origin: aPoint [
+	"where the frame lands on the surface in direct mode: a panel of a split screen, not the whole
+	canvas. The blit path takes its offset from the canvas transform instead."
+	origin := aPoint
+]
+
+{ #category : 'accessing' }
+MK3DNativeRasterizer >> stride [ ^ stride ]
 
 { #category : 'accessing' }
 MK3DNativeRasterizer >> triangles [ ^ triangles ]
@@ -99,8 +125,9 @@ MK3DNativeRasterizer >> ensureOpen [
 	c := self lib open: self w h: self h.
 	c isNil ifTrue: [ Error signal: 'mkr2_open failed' ].
 	ctx := c.
-	out := ByteArray new: self w * self h * 4.
-	bitmap := Bitmap new: self w * self h.
+	self direct ifFalse: [
+		out := ByteArray new: self w * self h * 4.
+		bitmap := Bitmap new: self w * self h ].
 	statsBuf := ByteArray new: 24.
 	frameBuf := ByteArray new: 280
 ]
@@ -255,16 +282,18 @@ MK3DNativeRasterizer >> marshal: parts explode: amount [
 	b unsignedLongAt: 221 put: self w bigEndian: false.
 	b unsignedLongAt: 225 put: self h bigEndian: false.
 	b unsignedLongAt: 229 put: 1 bigEndian: false.
-	b unsignedLongAt: 233 put: 0 bigEndian: false.
+	b unsignedLongAt: 233 put: flags bigEndian: false.
 	b unsignedLongAt: 237 put: n bigEndian: false.
 	b unsignedLongLongAt: 241 put: (self addrOf: partBuf).
-	b unsignedLongLongAt: 249 put: (self addrOf: out).
+	b unsignedLongLongAt: 249 put: outPtr.
 	b unsignedLongLongAt: 257 put: (self addrOf: statsBuf).
 	b unsignedLongAt: 265 put: (renderer studio ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
 	b unsignedLongAt: 269 put: (renderer aoActive ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
 	"round 27: where the band is evaluated, per vertex (0) or per pixel (1). Classic never carries a
 	 band, so the flag is only ever set for studio."
-	b unsignedLongAt: 273 put: (renderer bandPerPixel ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false
+	b unsignedLongAt: 273 put: (renderer bandPerPixel ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
+	"round 27: the row stride of the target, so a frame can be a panel of a wider surface"
+	b unsignedLongAt: 277 put: stride bigEndian: false
 ]
 
 { #category : 'rendering' }
@@ -276,12 +305,15 @@ MK3DNativeRasterizer >> render: parts explode: amount on: c [
 	cam prepareFor: self w height: self h.
 	renderer aoActive = aoMode ifFalse: [ meshes := IdentityDictionary new. aoMode := renderer aoActive ].
 	self ensureOpen.
+	self prepareTarget: c.
 	self marshal: parts explode: amount.
 	r := self lib frame: ctx f: (self addrOf: frameBuf).
 	r = 0 ifFalse: [ Error signal: 'mkr2_frame status ', r printString ].
 	drawn := statsBuf unsignedLongAt: 1 bigEndian: false.
 	triangles := statsBuf unsignedLongAt: 5 bigEndian: false.
-	self blitOn: c.
+	surface
+		ifNil: [ self blitOn: c ]
+		ifNotNil: [ :s | s markDirty ].
 	cam prepareFor: width height: height.
 	^ drawn
 ]
@@ -305,6 +337,9 @@ MK3DNativeRasterizer >> project: points explode: amount [
 	"the projection on its own, for the parity harness: one {x. y. depth. visible} per point"
 	| xyz out3 ok n r |
 	self ensureOpen.
+	"the probe marshals a frame record for the camera only, so it needs the target fields set, not a
+	target: nothing is drawn"
+	outPtr := 0. stride := self w * 4. flags := 0. surface := nil.
 	self marshal: (Array with: (MK3DPart name: 'probe' mesh: (MK3DMesh vertices: points faces: #()) at: (MKVec3 x: 0 y: 0 z: 0) color: Color white)) explode: amount.
 	n := points size.
 	xyz := self doublesOf: points.
@@ -325,4 +360,33 @@ MK3DNativeRasterizer >> blitOn: c [
 	paint := f asAthensPaintOn: c.
 	c setPaint: paint.
 	c drawShape: (0 @ 0 corner: width @ height)
+]
+
+{ #category : 'private' }
+MK3DNativeRasterizer >> prepareTarget: c [
+	"where this frame's pixels go. In direct mode that is the canvas surface's own memory at the
+	origin, with the surface's stride, in the premultiplied BGRA order cairo keeps; cairo has to be
+	flushed first, and marked dirty after, or it does not know the bytes changed underneath it. When
+	the canvas does not expose a surface, or direct is off, the frame goes to its own buffer and is
+	blitted."
+	| s |
+	surface := nil.
+	outPtr := 0. stride := self w * 4. flags := 0.
+	self direct ifFalse: [ outPtr := self addrOf: out. ^ self ].
+	s := self surfaceOf: c.
+	s ifNil: [
+		"no surface to write into: fall back to the buffer and the blit, allocating it now"
+		out ifNil: [ out := ByteArray new: self w * self h * 4. bitmap := Bitmap new: self w * self h ].
+		outPtr := self addrOf: out. ^ self ].
+	s flush.
+	surface := s.
+	stride := s stride.
+	outPtr := (s getDataPtr asInteger + ((origin y) * stride) + ((origin x) * 4)) asInteger.
+	flags := 3   "MKR2_DIRECT | MKR2_OUT_BGRA: do not clear, and write cairo's own byte order"
+]
+
+{ #category : 'private' }
+MK3DNativeRasterizer >> surfaceOf: c [
+	"The canvas's cairo surface, or nil when this canvas is not one (a Form canvas, a test double)."
+	^ (c respondsTo: #surface) ifTrue: [ c surface ] ifFalse: [ nil ]
 ]

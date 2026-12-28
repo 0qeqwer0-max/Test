@@ -98,6 +98,7 @@ MK3DBandTest >> testBandPerPixelKeepsTheTwoPathsIdentical [
 	rast := MK3DRasterizer renderer: rend width: 320 height: 240 samples: 1.
 	nat := MK3DNativeRasterizer renderer: rend width: 320 height: 240 samples: 1.
 	nat canRender: parts ifNotNil: [ :why | self fail: 'native path refused the scene: ', why ].
+	nat direct: false.
 	nc draw: [ :c | rast render: parts explode: 0 on: c ].
 	pure := (rast instVarNamed: 'bits') copy.
 	nc draw: [ :c | nat render: parts explode: 0 on: c ].
@@ -128,6 +129,7 @@ MK3DBandTest >> testRealSceneWithThePerPixelBandIsByteIdentical [
 	rast := MK3DRasterizer renderer: rend width: 1920 height: 1080 samples: 1.
 	nat := MK3DNativeRasterizer renderer: rend width: 1920 height: 1080 samples: 1.
 	nat canRender: parts ifNotNil: [ :why | self fail: 'native path refused the real scene: ', why ].
+	nat direct: false.
 	nc draw: [ :c | rast render: parts explode: exp on: c ].
 	pure := (rast instVarNamed: 'bits') copy.
 	nc draw: [ :c | nat render: parts explode: exp on: c ].

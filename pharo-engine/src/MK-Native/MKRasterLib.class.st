@@ -127,9 +127,9 @@ MKRasterLib class >> magic2 [
 { #category : 'abi' }
 MKRasterLib class >> version2 [
 	"round 26 moved the part record (AO pointer at 224, 232 bytes) and took the frame's pad word
-	for the AO flag; round 27 added the band switch at 272: a library built before either answers an
-	older number and is refused at load"
-	^ 4
+	for the AO flag; round 27 added the band switch at 272 and the row stride at 276: a library built
+	before either answers an older number and is refused at load"
+	^ 5
 ]
 
 { #category : 'abi' }
@@ -139,13 +139,14 @@ MKRasterLib class >> expectedAbi2 [
 	offset of the frame's AO flag. mkr2_abi answers these twelve numbers so a moved field is a load
 	error, not a frame of noise. Round 26 grew the part record by the AO pointer (216 roughness ->
 	224 AO, 224 -> 232 bytes) and took the frame's pad word for the AO flag; round 27 added the band
-	switch, the thirteenth number, at 272, so the frame record is 280 bytes."
-	^ { self magic2. self version2. 280. 232. 240. 248. 256. 56. 160. 184. 224. 268. 272 }
+	switch, the thirteenth number, at 272, so the frame record is 280 bytes; round 27 also added the
+	row stride at 276, the fourteenth."
+	^ { self magic2. self version2. 280. 232. 240. 248. 256. 56. 160. 184. 224. 268. 272. 276 }
 ]
 
 { #category : 'abi' }
 MKRasterLib class >> abiNames2 [
-	^ #('magic' 'version' 'sizeof frame' 'sizeof part' 'offset frame.parts' 'offset frame.out' 'offset frame.stats' 'offset part.rotCos' 'offset part.color' 'offset part.alpha' 'offset part.ao' 'offset frame.ao' 'offset frame.band')
+	^ #('magic' 'version' 'sizeof frame' 'sizeof part' 'offset frame.parts' 'offset frame.out' 'offset frame.stats' 'offset part.rotCos' 'offset part.color' 'offset part.alpha' 'offset part.ao' 'offset frame.ao' 'offset frame.band' 'offset frame.stride')
 ]
 
 { #category : 'abi' }
@@ -156,9 +157,9 @@ MKRasterLib >> abi2Into: out n: n [
 { #category : 'abi' }
 MKRasterLib >> abi2 [
 	| out |
-	out := ByteArray new: 52.
-	self abi2Into: out n: 13.
-	^ (1 to: 13) collect: [ :i | out longAt: (i - 1) * 4 + 1 bigEndian: false ]
+	out := ByteArray new: 56.
+	self abi2Into: out n: 14.
+	^ (1 to: 14) collect: [ :i | out longAt: (i - 1) * 4 + 1 bigEndian: false ]
 ]
 
 { #category : 'abi' }

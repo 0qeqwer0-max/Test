@@ -24,6 +24,9 @@ MK3DNativeTest >> renderBoth: parts width: w height: h yaw: yaw pitch: pitch dis
 	rast := MK3DRasterizer renderer: rend width: w height: h samples: 1.
 	nat := MK3DNativeRasterizer renderer: rend width: w height: h samples: 1.
 	nat canRender: parts ifNotNil: [ :why | self fail: 'native path refused the scene: ', why ].
+	"the parity tests read the frame the library wrote, so they take the buffer path; the direct write
+	into the canvas has its own test"
+	nat direct: false.
 	nc draw: [ :c | rast render: parts explode: 0 on: c ].
 	nc draw: [ :c | nat render: parts explode: 0 on: c ].
 	^ { (rast instVarNamed: 'bits') copy. (nat instVarNamed: 'bitmap') copy. rast. nat }
@@ -46,11 +49,12 @@ MK3DNativeTest >> assertParity: parts width: w height: h [
 { #category : 'tests' }
 MK3DNativeTest >> testLibraryAnswersTheRound25Abi [
 	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
-	self assert: MKRasterLib expectedAbi2 size = 13.
+	self assert: MKRasterLib expectedAbi2 size = 14.
 	self assert: (MKRasterLib expectedAbi2 at: 4) = 232 description: 'round 26: the part record grew by the AO pointer'.
 	self assert: (MKRasterLib expectedAbi2 at: 11) = 224 description: 'round 26: the AO pointer sits after roughness'.
 	self assert: (MKRasterLib expectedAbi2 at: 12) = 268 description: 'round 26: the AO flag took the frame pad word'.
 	self assert: (MKRasterLib expectedAbi2 at: 13) = 272 description: 'round 27: the band switch follows the AO flag'.
+	self assert: (MKRasterLib expectedAbi2 at: 14) = 276 description: 'round 27: the row stride follows the band switch'.
 	self assert: (MKRasterLib expectedAbi2 at: 3) = 280 description: 'round 27: the frame record is 280 bytes'.
 	self assert: MKRasterLib expectedAbi2 first = MKRasterLib magic2.
 	self assert: MKRasterLib expectedAbi2 second = MKRasterLib version2.
@@ -176,6 +180,7 @@ MK3DNativeTest >> testRealSceneIsByteIdentical [
 	rast := MK3DRasterizer renderer: rend width: 1920 height: 1080 samples: 1.
 	nat := MK3DNativeRasterizer renderer: rend width: 1920 height: 1080 samples: 1.
 	nat canRender: parts ifNotNil: [ :why | self fail: 'native path refused the real scene: ', why ].
+	nat direct: false.
 	nc draw: [ :c | rast render: parts explode: exp on: c ].
 	nc draw: [ :c | nat render: parts explode: exp on: c ].
 	pure := (rast instVarNamed: 'bits') copy.
@@ -298,6 +303,7 @@ MK3DNativeTest >> testRealSceneWithAoIsByteIdentical [
 	rast := MK3DRasterizer renderer: rend width: 1920 height: 1080 samples: 1.
 	nat := MK3DNativeRasterizer renderer: rend width: 1920 height: 1080 samples: 1.
 	nat canRender: parts ifNotNil: [ :why | self fail: 'native path refused the real scene: ', why ].
+	nat direct: false.
 	nc draw: [ :c | rast render: parts explode: exp on: c ].
 	nc draw: [ :c | nat render: parts explode: exp on: c ].
 	pure := (rast instVarNamed: 'bits') copy.

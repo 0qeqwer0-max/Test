@@ -31,11 +31,12 @@
 #include <new>
 
 #define MKR2_MAGIC 0x4D4B5232
-#define MKR2_VERSION 4
+#define MKR2_VERSION 5
 #define MKR2_MAX_DIM 8192
 
 // flags
 #define MKR2_OUT_BGRA 1  // premultiplied B,G,R,A (cairo ARGB32) instead of the Form's A,R,G,B
+#define MKR2_DIRECT   2  // out points into a live surface: do not clear it, write only drawn pixels
 
 typedef struct {
     double eye[3];        // 0    MK3DCamera>>prepareFor:height: answers these twelve doubles
@@ -65,6 +66,7 @@ typedef struct {
     int32_t studio;       // 264  1 = the round 26 studio shading, 0 = the classic shading
     int32_t ao;           // 268  1 = multiply the ambient term by each vertex's baked AO
     int32_t band;         // 272  1 = evaluate the studio band per pixel, 0 = per vertex
+    int32_t stride;       // 276  bytes per row of out; 0 means width * 4
 } Mkr2Frame;
 
 typedef struct {
@@ -111,7 +113,7 @@ typedef struct {
 extern "C" {
 
 uint32_t mkr2_abi(int32_t* out, int32_t n) {
-    if (!out || n < 13) return 0;
+    if (!out || n < 14) return 0;
     out[0] = (int32_t)MKR2_MAGIC;
     out[1] = MKR2_VERSION;
     out[2] = (int32_t)sizeof(Mkr2Frame);
@@ -125,6 +127,7 @@ uint32_t mkr2_abi(int32_t* out, int32_t n) {
     out[10] = (int32_t)offsetof(Mkr2Part, ao);
     out[11] = (int32_t)offsetof(Mkr2Frame, ao);
     out[12] = (int32_t)offsetof(Mkr2Frame, band);
+    out[13] = (int32_t)offsetof(Mkr2Frame, stride);
     return MKR2_MAGIC;
 }
 
@@ -312,11 +315,11 @@ typedef struct {
     uint8_t* out;
     double* depth;
     int32_t* stats;   // drawn, triangles, facesSkipped, partsSkipped, partsRefused, status
+    int32_t stride;   // bytes per row of out
     double gAmp, gFu, gFv;
 } Mkr2Run;
 
-static inline void putPixel(Mkr2Run* r, int32_t at, int32_t rr, int32_t gg, int32_t bb) {
-    uint8_t* p = r->out + (size_t)at * 4;
+static inline void putPixel(Mkr2Run* r, uint8_t* p, int32_t rr, int32_t gg, int32_t bb) {
     if (r->bgra) {
         p[0] = (uint8_t)bb; p[1] = (uint8_t)gg; p[2] = (uint8_t)rr; p[3] = 255;
     } else {
@@ -400,6 +403,7 @@ static void fillTriangle(Mkr2Run* r,
             dv = ((tv0 * d0) + (tv1 * d1) + (tv2 * d2)) * inv;
         }
         const int32_t rowAt = y * r->W;
+        uint8_t* row = r->out + (size_t)y * (size_t)r->stride;
         for (int32_t x = minX; x <= maxX; ++x) {
             if (e0 >= 0.0 && e1 >= 0.0 && e2 >= 0.0) {
                 const int32_t at = rowAt + x;
@@ -415,7 +419,7 @@ static void fillTriangle(Mkr2Run* r,
                         gg = comp255((double)gg * mod);
                         bb = comp255((double)bb * mod);
                     }
-                    putPixel(r, at, rr, gg, bb);
+                    putPixel(r, row + (size_t)x * 4, rr, gg, bb);
                     r->stats[0] += 1;   // drawn
                 }
             }
@@ -501,6 +505,7 @@ static void fillTriangleBand(Mkr2Run* r,
             dv = ((tv0 * d0) + (tv1 * d1) + (tv2 * d2)) * inv;
         }
         const int32_t rowAt = y * r->W;
+        uint8_t* row = r->out + (size_t)y * (size_t)r->stride;
         for (int32_t x = minX; x <= maxX; ++x) {
             if (e0 >= 0.0 && e1 >= 0.0 && e2 >= 0.0) {
                 const int32_t at = rowAt + x;
@@ -543,7 +548,7 @@ static void fillTriangleBand(Mkr2Run* r,
                         gg = comp255((double)gg * mod);
                         bb = comp255((double)bb * mod);
                     }
-                    putPixel(r, at, rr, gg, bb);
+                    putPixel(r, row + (size_t)x * 4, rr, gg, bb);
                     r->stats[0] += 1;
                 }
             }
@@ -624,12 +629,17 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
         ctx->depth = d; ctx->w = W; ctx->h = H;
     }
     std::memset(ctx->depth, 0, (size_t)W * (size_t)H * sizeof(double));
-    std::memset(f->out, 0, (size_t)W * (size_t)H * 4);
+    // a direct frame writes into a live surface: clearing it would erase what is already there, and
+    // every pixel the fill does not draw has to keep the surface's own content, exactly as the blit
+    // path's transparent pixels leave the canvas alone
+    const int direct = (f->flags & MKR2_DIRECT) != 0;
+    if (!direct) std::memset(f->out, 0, (size_t)W * (size_t)H * 4);
 
     Mkr2Run run;
     run.ctx = ctx; run.W = W; run.H = H;
     run.bgra = (f->flags & MKR2_OUT_BGRA) != 0;
     run.out = f->out; run.depth = ctx->depth; run.stats = f->stats;
+    run.stride = f->stride > 0 ? f->stride : W * 4;
     run.gAmp = 0.0; run.gFu = 0.0; run.gFv = 0.0;
 
     Mkr2Cam cam;
