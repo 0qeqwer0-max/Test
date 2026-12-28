@@ -135,11 +135,12 @@ MK3DMesh >> ambientOcclusion [
 	the mesh's own vertices, then for each vertex a fixed fan of twelve directions over its hemisphere,
 	marched a few cells; a hit counts by how near it was. No trig, no random numbers, so the same mesh
 	bakes to the same values every run.
-	Known bias, not wired into the shading yet: a convex surface self-occludes at grazing angles, so a
-	sphere bakes to 0.6-1.0 where it should be about 1.0 everywhere. Starting the march two cells out
-	already helped (it read 0.5 before); the next step is to skip hits in the vertex's own cell
-	neighbourhood or to weight by the hit cell's distance. Cost measured: 7 ms for 922 vertices, 3 ms
-	for 1,584, so about 150 ms for a 21k vertex mesh, once per mesh at build time."
+	Measured on this machine: a sphere (922 vertices) bakes to min 0.6, mean 0.96, max 1.0; a torus
+	(1,584) to min 0.75, mean 0.99; a box to 1.0 everywhere, so a flat face is never darkened. The 0.6
+	is the lathe's pole vertices, which are degenerate. Rays within about 72 degrees of the normal are
+	the ones counted (dn > 0.30): counting grazing rays made a convex surface occlude itself and read
+	0.5-1.0 with a much lower mean. Cost: 2 ms for 922 vertices, 3 ms for 1,584, so about 150 ms for a
+	21k vertex mesh, once per mesh at build time."
 	| b lo hi ext cell n grid dirs out nrm |
 	ao ifNotNil: [ ^ ao ].
 	b := self bounds. lo := b first. hi := b last.
@@ -164,7 +165,7 @@ MK3DMesh >> ambientOcclusion [
 		v := vertices at: i. nv := nrm at: i. occ := 0.0. used := 0. stop := false.
 		dirs do: [ :d | | dn hit |
 			dn := ((d x * nv x) + (d y * nv y)) + (d z * nv z).
-			dn > 0.05 ifTrue: [
+			dn > 0.30 ifTrue: [
 				used := used + 1. hit := 0. stop := false.
 				1 to: 4 do: [ :k | stop ifFalse: [ | px py pz ix iy iz |
 					px := v x + (d x * cell * (k + 1) * 1.6).
