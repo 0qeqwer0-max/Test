@@ -45,17 +45,20 @@ MK3DRenderer >> studio [ ^ self shading = #studio ]
 
 { #category : 'shading' }
 MK3DRenderer >> studioTermNormal: n vd: vd roughness: r [
-	"the studio look: a reflection band around the horizon whose width follows the roughness, plus a
-	hemisphere fill. Only +, - , * and / so the native path reproduces it exactly — no exp, no trig
-	(Pharo's exp and cos differ from libm by one ulp on some arguments, see round 25)."
-	| ndv rd t band hemi rr |
+	"the studio look: a narrow reflection band around the horizon, its width following the roughness.
+	A face whose reflection direction is far from the band gets exactly 0, so flat faces keep the
+	classic shading pixel for pixel and only curvature near the reflection direction lights up. The
+	hemisphere fill this started with was dropped: on a boxy object it read as a global brightness
+	lift, which is worse than no change. Only +, - , * and / so the native path reproduces it exactly."
+	| ndv rd t band rr |
 	rr := r ifNil: [ 0.45 ].
 	ndv := n dot: vd.
 	rd := vd - (n * (2.0 * ndv)).
-	t := ((rd y) - 0.12) / (0.06 + (rr * 0.55)).
-	band := 1.0 / (1.0 + (t * t)).
-	hemi := 0.5 + (0.5 * (n y)).
-	^ (0.55 * band * (1.0 - (0.75 * rr))) + (0.12 * hemi)
+	t := ((rd y) - 0.10) / (0.015 + (rr * 0.20)).
+	"a hard window, so a face outside the band gets exactly 0 and keeps its classic pixels"
+	t abs > 1.0 ifTrue: [ ^ 0.0 ].
+	band := (1.0 - (t * t)) squared.
+	^ 0.6 * band * (1.0 - (0.6 * rr))
 ]
 
 { #category : 'accessing' }

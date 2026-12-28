@@ -217,10 +217,11 @@ static inline void lightTerms(const Mkr2Light* L, double nx, double ny, double n
         const double sc = 2.0 * ndv;
         const double rx = dx - (nx * sc);
         const double ry = dy - (ny * sc);
-        const double t = (ry - 0.12) / (0.06 + (roughness * 0.55));
-        const double band = 1.0 / (1.0 + (t * t));
-        const double hemi = 0.5 + (0.5 * ny);
-        kk = kk + ((0.55 * band * (1.0 - (0.75 * roughness))) + (0.12 * hemi));
+        const double t = (ry - 0.10) / (0.015 + (roughness * 0.20));
+        if (t <= 1.0 && t >= -1.0) {
+            const double u = 1.0 - (t * t);
+            kk = kk + (0.6 * (u * u) * (1.0 - (0.6 * roughness)));
+        }
     }
     *k = kk;
     *vdx = dx; *vdy = dy; *vdz = dz;
