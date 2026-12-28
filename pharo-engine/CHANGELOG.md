@@ -7,7 +7,8 @@
 - `MK3DNativeTest` grows two tests: classic shading reproduces the pre-round-26 frame digest (`07baa3...` for the small scene, `1e9038...` for the reference scene, both taken from 660e3d6), and studio shading keeps the two rasterisers identical.
 - Measured: classic vs studio on the reference scene at 1920x1080, pure path, 327 -> 398 ms (+71 ms, +22 %); parity between the pure and native paths in studio mode is 0 differing words of 2,073,600.
 - Suite 235 tests, 0 failures, 0 errors.
-- Not in this round yet: baked per-vertex AO, the template contact shadow, and the composited still over a designed background.
+- `MK3DMesh>>ambientOcclusion` (in progress): per-vertex AO baked once per mesh and cached, from a 24-cubed occupancy grid marked by the mesh's own vertices and a fixed twelve-direction hemisphere fan, no trig and no randomness. Cost 7 ms for 922 vertices, 3 ms for 1,584 (about 150 ms for a 21k mesh, build time). Not wired into the shading yet: it over-darkens convex surfaces (a sphere bakes 0.6-1.0 where it should be ~1.0), which is the next thing to fix.
+- Not in this round yet: AO wired into the ambient term, the template contact shadow, and the composited still over a designed background.
 
 ## Round 25: the native depth path, byte for byte
 - `native/mkrnative.cpp`: the whole per-vertex pipeline in C++ — `worldVertices:explode:`, `project:`, `shadeWord:`, `shade:` + `wordFor:alpha:`, and the scanline fill with the depth buffer, the two-sided winding swap and the grain branch — in doubles, in the image's association order, with `-ffp-contract=off`.
