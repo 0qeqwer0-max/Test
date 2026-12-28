@@ -1,0 +1,99 @@
+{
+  "format": "mk-headphone-scene",
+  "version": 1,
+  "title": "The headphone the round-27 clips showed, rebuilt from parametric parts, and its interactive viewer",
+  "engine": {
+    "repo": "github.com/0qeqwer0-max/Test",
+    "folder": "pharo-engine",
+    "branch": "round-23",
+    "base": "0541866 Round 27: write the frame straight into the canvas, and drop the blit",
+    "build": "bash scripts/build_native.sh",
+    "pharo": "Pharo 12, PHARO_DIR pointing at a folder with pharo, Pharo.image, Pharo.changes, *.sources"
+  },
+  "model": {
+    "builder": "examples/headphone/headphone_model.st (class MKHP, class method build)",
+    "parts": 10,
+    "vertices": 4782,
+    "triangles": 9352,
+    "units": "millimetres",
+    "layout": "x is ear to ear, y is up, z is front to back; the model sits on the origin with the cups at y = -42",
+    "part_list": [
+      { "name": "headband", "built_from": "a rounded-rect section swept along a 190 degree arc, radius 87, section 13 by 32", "color": [0.1554, 0.1603, 0.1701], "roughness": 0.5, "triangles": 2048 },
+      { "name": "cupL", "built_from": "MK3DMesh lathe, 11 point lens profile, 96 sides, turned -90 degrees about y", "color": [0.6999, 0.7097, 0.7302], "roughness": 0.3, "triangles": 1728 },
+      { "name": "cupR", "built_from": "the same lathe, turned +90 degrees about y", "color": [0.6999, 0.7097, 0.7302], "roughness": 0.3, "triangles": 1728 },
+      { "name": "cushionL", "built_from": "MK3DMesh torusR: 38 r: 12.5 sides: 40 rings: 16, axis along x", "color": [0.055, 0.055, 0.06], "roughness": 0.55, "triangles": 1280 },
+      { "name": "cushionR", "built_from": "the same torus", "color": [0.055, 0.055, 0.06], "roughness": 0.55, "triangles": 1280 },
+      { "name": "armL", "built_from": "MK3DMesh roundedBoxW: 19 h: 30 d: 14 radius: 6 segments: 4, tilted -0.10 rad about z", "color": [0.62, 0.63, 0.65], "roughness": 0.35, "triangles": 80 },
+      { "name": "armR", "built_from": "the same box, tilted +0.10 rad", "color": [0.62, 0.63, 0.65], "roughness": 0.35, "triangles": 80 },
+      { "name": "pivotL", "built_from": "MK3DMesh cylinderR: 9 from: -8 to: 8 sides: 24, axis along x", "color": [0.72, 0.73, 0.75], "roughness": 0.3, "triangles": 96 },
+      { "name": "pivotR", "built_from": "the same cylinder", "color": [0.72, 0.73, 0.75], "roughness": 0.3, "triangles": 96 },
+      { "name": "cable", "built_from": "a quadratic Bezier tube, 40 steps, 12 sides, radius 3.6, from the bottom of the left cup out of frame", "color": [0.11, 0.11, 0.12], "roughness": 0.6, "triangles": 936 }
+    ],
+    "note": "This is a rebuild, not the geometry of the round-27 clips: that model lived in an agent workspace and is gone. Proportions were matched to the clip still r27_still_pixel.png by measuring it: the clip body is 588 px tall by 737 wide (ratio 0.80), this rebuild renders 459 by 558 (0.82) at the same camera."
+  },
+  "camera": {
+    "class": "MK3DCamera target:yaw:pitch:distance:fov:",
+    "target": [0.0, -26.0, 0.0],
+    "yaw_rad": -0.75,
+    "pitch_rad": 0.1,
+    "distance_mm": 876.0,
+    "fov_deg": 30.0,
+    "note": "the viewer opens at yaw -0.75, pitch 0.10, distance 695 (its own framing) and clamps distance to 249 .. 1667"
+  },
+  "render": {
+    "shading": "studio",
+    "ao": true,
+    "band": "pixel",
+    "aa": 2,
+    "background": { "top": [28, 30, 38], "bottom": [4, 5, 8], "note": "8 bit, top to bottom, linear" },
+    "still_command": "PHARO_DIR=/path/to/pharo scripts/fresh.sh scripts/load_repo.st examples/headphone/headphone_model.st examples/headphone/headphone_export.st",
+    "still_output": "out/headphone_yaw-075.png, out/headphone_yaw000.png at 1920x1080"
+  },
+  "export": {
+    "file": "examples/headphone/mesh.json",
+    "written_by": "examples/headphone/headphone_export.st",
+    "encoding": "positions in thousandths of a millimetre, normals in ten-thousandths, AO in thousandths, indices 1-based (Pharo face order)",
+    "fields": ["bounds", "parts[].name", "parts[].color", "parts[].rough", "parts[].v", "parts[].vn", "parts[].i", "parts[].in", "pos", "nrm", "ao", "idx"]
+  },
+  "viewer": {
+    "template": "examples/headphone/viewer_template.html",
+    "build": "python3 examples/headphone/build_viewer.py  ->  examples/headphone/viewer.html",
+    "size_bytes": 341263,
+    "webgl2": true,
+    "network_calls": 0,
+    "controls": "drag to yaw and pitch, wheel or pinch to zoom, Reset button, one line of text",
+    "limits": "no surface grain, no contact shadow, no per-part AO off, no textures; shading is the studio formula evaluated per pixel, not the engine's rasteriser"
+  },
+  "measured": {
+    "same_camera_engine_vs_webgl_1920x1080": {
+      "silhouette_bbox_engine": [661, 262, 1224, 1079],
+      "silhouette_bbox_webgl": [661, 262, 1224, 1079],
+      "silhouette_iou": 0.901,
+      "mean_abs_diff_per_channel_over_the_object": 1.48,
+      "pixels_over_8_of_255": "2.2%",
+      "pixels_over_24_of_255": "1.0%",
+      "note": "difference is edge anti-aliasing plus the interpolation differences listed in the README"
+    },
+    "frame_rate": {
+      "environment": "headless Chrome 159, software rasterisation (SwiftShader), no GPU, this box",
+      "viewport": [1280, 720],
+      "fps": 25,
+      "ms_per_frame": 40,
+      "blank_page_ms_per_frame": 16.4,
+      "note": "the 40 ms is render cost, not a vsync cap; a real GPU was not available to test"
+    },
+    "clip_reference": {
+      "file": "r27_still_pixel.png",
+      "what": "the round-27 per-pixel still the rebuild was proportioned against",
+      "body_px": [737, 588]
+    }
+  },
+  "engine_findings": {
+    "rotated_parts_fixed": "a part with a non-zero rotation used to draw nothing at all: MK3DRasterizer>>raster:explode: handed fan: one colour word for the whole face and fan: loops 2 to: words size - 1. Fixed on round-23 by e5ae9de.",
+    "still_open": [
+      "a rotated part cannot go through the native rasteriser: canRender: rejects it",
+      "a rotated part that carries a texture is filled with its flat colour instead of the texture"
+    ],
+    "why_this_model_still_bakes_rotations": "the export needs smooth per-vertex normals and per-vertex baked AO; a rotated part renders through the flat path, which has one normal per face and the mean AO of its corners"
+  }
+}

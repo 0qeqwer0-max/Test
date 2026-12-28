@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Headphone - engine mesh</title>
+<style>
+  html,body{margin:0;height:100%;background:#0a0c12;overflow:hidden;
+    font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    color:#c9cdd6;-webkit-user-select:none;user-select:none}
+  #c{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}
+  #c.drag{cursor:grabbing}
+  #hud{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom));pointer-events:none;
+    background:linear-gradient(to top,rgba(4,5,8,.72),rgba(4,5,8,0))}
+  #hud .txt{opacity:.78;font-size:13px;letter-spacing:.01em}
+  #reset{pointer-events:auto;appearance:none;border:1px solid rgba(200,208,222,.28);
+    background:rgba(20,24,34,.72);color:#dfe4ee;border-radius:999px;padding:7px 15px;font:inherit;
+    font-size:13px;cursor:pointer}
+  #reset:hover{background:rgba(34,40,54,.85)}
+  #reset:active{transform:translateY(1px)}
+  #err{position:fixed;inset:0;display:none;place-items:center;text-align:center;padding:24px;
+    background:#0a0c12;color:#e7ebf3;font-size:15px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <button id="reset" type="button">Reset</button>
+  <span class="txt">Drag to rotate &middot; scroll or pinch to zoom</span>
+</div>
+<div id="err">This viewer needs WebGL2, which this browser did not provide.</div>
+
+<script id="mesh" type="application/json">__MESH__</script>
+<script>
+"use strict";
+(function () {
+  var MESH = JSON.parse(document.getElementById("mesh").textContent);
+  var canvas = document.getElementById("c");
+  var errBox = document.getElementById("err");
+  var gl = canvas.getContext("webgl2", {antialias: true, alpha: false, depth: true,
+                                        premultipliedAlpha: false, preserveDrawingBuffer: true});
+  if (!gl) { errBox.style.display = "grid"; return; }
+
+  /* ---------- geometry: positions, normals, baked AO, per-part ranges ---------- */
+  var NV = MESH.pos.length / 3;
+  var verts = new Float32Array(NV * 7);
+  for (var i = 0; i < NV; i++) {
+    verts[i*7+0] = MESH.pos[i*3] / 1000;
+    verts[i*7+1] = MESH.pos[i*3+1] / 1000;
+    verts[i*7+2] = MESH.pos[i*3+2] / 1000;
+    verts[i*7+3] = MESH.nrm[i*3] / 10000;
+    verts[i*7+4] = MESH.nrm[i*3+1] / 10000;
+    verts[i*7+5] = MESH.nrm[i*3+2] / 10000;
+    verts[i*7+6] = MESH.ao[i] / 1000;
+  }
+  var idx = new Uint16Array(MESH.idx.length);
+  for (var ii = 0; ii < MESH.idx.length; ii++) idx[ii] = MESH.idx[ii] - 1;  /* Pharo faces are 1-based */
+  var triCount = idx.length / 3;
+
+  var vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  var vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+  var ibo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+  var stride = 7 * 4;
+
+  /* ---------- shaders ---------- */
+  var VS = [
+    "#version 300 es",
+    "in vec3 aPos; in vec3 aNrm; in float aAo;",
+    "uniform mat4 uMVP;",
+    "out vec3 vN; out vec3 vP; out float vAo;",
+    "void main(){ vN = aNrm; vP = aPos; vAo = aAo; gl_Position = uMVP * vec4(aPos, 1.0); }"
+  ].join("\n");
+
+  /* the studio shading of MK3DRenderer, evaluated per pixel: ambient(AO) + Lambert + fill + rim,
+     a small specular, and the reflection band around the horizon with its width set by roughness */
+  var FS = [
+    "#version 300 es",
+    "precision highp float;",
+    "in vec3 vN; in vec3 vP; in float vAo;",
+    "uniform vec3 uEye; uniform vec3 uLight; uniform vec3 uFill;",
+    "uniform vec3 uBase; uniform float uRough;",
+    "uniform float uAmbient; uniform float uDiffuse; uniform float uFillStrength;",
+    "uniform float uRimStrength; uniform float uSpecular; uniform float uShininess;",
+    "uniform float uBand;",
+    "out vec4 fragColor;",
+    "void main(){",
+    "  vec3 n = normalize(vN);",
+    "  vec3 vd = normalize(vP - uEye);",
+    "  float lam = max(dot(n, uLight), 0.0);",
+    "  float lam2 = max(dot(n, uFill), 0.0);",
+    "  float rim = 1.0 - abs(dot(n, vd));",
+    "  vec3 h = normalize(uLight + vd);",
+    "  float spec = pow(max(dot(n, h), 0.0), uShininess);",
+    "  float k = uAmbient * vAo + uDiffuse * lam + uFillStrength * lam2",
+    "          + uRimStrength * (rim * rim * rim);",
+    "  vec3 col = uBase * k + spec * uSpecular * vec3(1.0, 1.0, 1.1);",
+    "  if (uBand > 0.5) {",
+    "    vec3 rd = vd - n * (2.0 * dot(n, vd));",
+    "    float t = (rd.y - 0.10) / (0.015 + uRough * 0.20);",
+    "    if (abs(t) <= 1.0) {",
+    "      float w = 1.0 - t * t;",
+    "      col += 0.6 * w * w * (1.0 - 0.6 * uRough) * uBase;",
+    "    }",
+    "  }",
+    "  fragColor = vec4(min(col, vec3(1.0)), 1.0);",
+    "}"
+  ].join("\n");
+
+  var BGVS = [
+    "#version 300 es",
+    "in vec2 aP; out vec2 vP;",
+    "void main(){ vP = aP; gl_Position = vec4(aP, 0.0, 1.0); }"
+  ].join("\n");
+  var BGFS = [
+    "#version 300 es",
+    "precision highp float;",
+    "in vec2 vP; out vec4 o;",
+    "uniform float uH;",
+    "void main(){",
+    "  float y = gl_FragCoord.y / uH;",
+    "  vec3 top = vec3(28.0, 30.0, 38.0) / 255.0;",
+    "  vec3 bot = vec3(4.0, 5.0, 8.0) / 255.0;",
+    "  o = vec4(mix(bot, top, y), 1.0);",
+    "}"
+  ].join("\n");
+
+  function compile(type, src) {
+    var s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function program(vs, fs) {
+    var p = gl.createProgram();
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return p;
+  }
+  var prog = program(VS, FS);
+  var bgProg = program(BGVS, BGFS);
+
+  gl.bindVertexArray(vao);
+  var aPos = gl.getAttribLocation(prog, "aPos");
+  var aNrm = gl.getAttribLocation(prog, "aNrm");
+  var aAo = gl.getAttribLocation(prog, "aAo");
+  gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, stride, 0);
+  gl.enableVertexAttribArray(aNrm); gl.vertexAttribPointer(aNrm, 3, gl.FLOAT, false, stride, 12);
+  gl.enableVertexAttribArray(aAo); gl.vertexAttribPointer(aAo, 1, gl.FLOAT, false, stride, 24);
+
+  var bgVao = gl.createVertexArray();
+  gl.bindVertexArray(bgVao);
+  var bgBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bgBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+  var bgLoc = gl.getAttribLocation(bgProg, "aP");
+  gl.enableVertexAttribArray(bgLoc);
+  gl.vertexAttribPointer(bgLoc, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  /* ---------- camera: the engine's MK3DCamera orbit ---------- */
+  var U = {
+    mvp: gl.getUniformLocation(prog, "uMVP"),
+    eye: gl.getUniformLocation(prog, "uEye"),
+    light: gl.getUniformLocation(prog, "uLight"),
+    fill: gl.getUniformLocation(prog, "uFill"),
+    base: gl.getUniformLocation(prog, "uBase"),
+    rough: gl.getUniformLocation(prog, "uRough"),
+    ambient: gl.getUniformLocation(prog, "uAmbient"),
+    diffuse: gl.getUniformLocation(prog, "uDiffuse"),
+    fillStrength: gl.getUniformLocation(prog, "uFillStrength"),
+    rimStrength: gl.getUniformLocation(prog, "uRimStrength"),
+    specular: gl.getUniformLocation(prog, "uSpecular"),
+    shininess: gl.getUniformLocation(prog, "uShininess"),
+    band: gl.getUniformLocation(prog, "uBand"),
+    bgH: gl.getUniformLocation(bgProg, "uH")
+  };
+
+  function norm(v) { var l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0]/l, v[1]/l, v[2]/l]; }
+  var LIGHT = norm([-0.30, 0.70, 0.65]);
+  var FILL = norm([0.75, 0.15, 0.64]);
+
+  /* model centre from the body parts (the cable is left out so the headphone sits centred) */
+  var lo = [1e9,1e9,1e9], hi = [-1e9,-1e9,-1e9];
+  MESH.parts.forEach(function (p) {
+    if (p.name === "cable") return;
+    for (var i = p.v; i < p.v + p.vn; i++) {
+      for (var k = 0; k < 3; k++) {
+        var val = MESH.pos[i*3+k] / 1000;
+        if (val < lo[k]) lo[k] = val;
+        if (val > hi[k]) hi[k] = val;
+      }
+    }
+  });
+  var CENTER = [(lo[0]+hi[0])/2, (lo[1]+hi[1])/2, (lo[2]+hi[2])/2];
+  var BODY_H = hi[1] - lo[1], BODY_W = hi[0] - lo[0];
+  var RADIUS = 0.5 * Math.hypot(BODY_W, BODY_H);
+
+  var FOV = 30 * Math.PI / 180;
+  var HOME = { yaw: -0.75, pitch: 0.10, dist: Math.max(BODY_H, BODY_W) / (2 * Math.tan(FOV/2)) * 1.42 };
+  var MIN_DIST = RADIUS * 1.55;          /* never inside the mesh */
+  var MAX_DIST = HOME.dist * 2.4;
+  var view = { yaw: HOME.yaw, pitch: HOME.pitch, dist: HOME.dist };
+
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  function eyeOf() {
+    var cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
+    return [CENTER[0] + view.dist * cp * Math.sin(view.yaw),
+            CENTER[1] + view.dist * sp,
+            CENTER[2] + view.dist * cp * Math.cos(view.yaw)];
+  }
+
+  function perspective(fovy, aspect, near, far) {
+    var f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    return [f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0];
+  }
+  function lookAt(eye, ctr, up) {
+    var z = norm([eye[0]-ctr[0], eye[1]-ctr[1], eye[2]-ctr[2]]);
+    var x = norm([up[1]*z[2]-up[2]*z[1], up[2]*z[0]-up[0]*z[2], up[0]*z[1]-up[1]*z[0]]);
+    var y = [z[1]*x[2]-z[2]*x[1], z[2]*x[0]-z[0]*x[2], z[0]*x[1]-z[1]*x[0]];
+    return [x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+            -(x[0]*eye[0]+x[1]*eye[1]+x[2]*eye[2]),
+            -(y[0]*eye[0]+y[1]*eye[1]+y[2]*eye[2]),
+            -(z[0]*eye[0]+z[1]*eye[1]+z[2]*eye[2]), 1];
+  }
+  function mul(a, b) {
+    var o = new Array(16);
+    for (var r = 0; r < 4; r++) for (var c = 0; c < 4; c++) {
+      o[c*4+r] = a[0*4+r]*b[c*4+0] + a[1*4+r]*b[c*4+1] + a[2*4+r]*b[c*4+2] + a[3*4+r]*b[c*4+3];
+    }
+    return o;
+  }
+
+  /* ---------- draw ---------- */
+  var dpr = 1;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = Math.floor(canvas.clientWidth * dpr), h = Math.floor(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  }
+
+  function frame() {
+    resize();
+    var w = canvas.width, h = canvas.height;
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0.04, 0.05, 0.08, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(bgProg);
+    gl.uniform1f(U.bgH, h);
+    gl.bindVertexArray(bgVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+    var eye = eyeOf();
+    var proj = perspective(FOV, w / h, 2, 6000);
+    var mv = lookAt(eye, CENTER, [0, 1, 0]);
+    var mvp = mul(proj, mv);
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
+    gl.frontFace(gl.CCW);
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(U.mvp, false, new Float32Array(mvp));
+    gl.uniform3fv(U.eye, eye);
+    gl.uniform3fv(U.light, LIGHT);
+    gl.uniform3fv(U.fill, FILL);
+    gl.uniform1f(U.ambient, 0.28);
+    gl.uniform1f(U.diffuse, 0.85);
+    gl.uniform1f(U.fillStrength, 0.20);
+    gl.uniform1f(U.rimStrength, 0.40);
+    gl.uniform1f(U.specular, 0.35);
+    gl.uniform1f(U.shininess, 22.0);
+    gl.uniform1f(U.band, 1.0);
+    gl.bindVertexArray(vao);
+    for (var p = 0; p < MESH.parts.length; p++) {
+      var part = MESH.parts[p];
+      gl.uniform3fv(U.base, part.color);
+      gl.uniform1f(U.rough, part.rough);
+      gl.drawElements(gl.TRIANGLES, part["in"], gl.UNSIGNED_SHORT, part.i * 2);
+    }
+    gl.bindVertexArray(null);
+  }
+
+  /* ---------- input: drag to rotate, wheel / pinch to zoom ---------- */
+  var dragging = false, lastX = 0, lastY = 0, velY = 0, velP = 0;
+  var pts = new Map(), pinchStart = 0, pinchDist0 = 0;
+
+  canvas.addEventListener("pointerdown", function (e) {
+    canvas.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (pts.size === 1) { dragging = true; lastX = e.clientX; lastY = e.clientY; velY = velP = 0; canvas.classList.add("drag"); }
+    if (pts.size === 2) { var a = Array.from(pts.values()); pinchStart = Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y); pinchDist0 = view.dist; dragging = false; }
+  });
+  canvas.addEventListener("pointermove", function (e) {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, {x: e.clientX, y: e.clientY});
+    if (pts.size === 2) {
+      var a = Array.from(pts.values());
+      var d = Math.hypot(a[0].x-a[1].x, a[0].y-a[1].y);
+      if (pinchStart > 0) view.dist = clamp(pinchDist0 * pinchStart / Math.max(d, 1), MIN_DIST, MAX_DIST);
+      return;
+    }
+    if (!dragging) return;
+    var dx = e.clientX - lastX, dy = e.clientY - lastY;
+    lastX = e.clientX; lastY = e.clientY;
+    var k = 0.0075;
+    view.yaw -= dx * k;
+    view.pitch = clamp(view.pitch + dy * k, -1.15, 1.15);
+    velY = -dx * k; velP = dy * k;
+  });
+  function endPointer(e) {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinchStart = 0;
+    if (pts.size === 0) { dragging = false; canvas.classList.remove("drag"); }
+  }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+
+  canvas.addEventListener("wheel", function (e) {
+    e.preventDefault();
+    var d = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    view.dist = clamp(view.dist * Math.exp(d * 0.0016), MIN_DIST, MAX_DIST);
+  }, {passive: false});
+
+  document.getElementById("reset").addEventListener("click", function () {
+    view.yaw = HOME.yaw; view.pitch = HOME.pitch; view.dist = HOME.dist; velY = velP = 0;
+  });
+  window.addEventListener("keydown", function (e) {
+    var s = 0.08;
+    if (e.key === "ArrowLeft") view.yaw += s;
+    else if (e.key === "ArrowRight") view.yaw -= s;
+    else if (e.key === "ArrowUp") view.pitch = clamp(view.pitch - s, -1.15, 1.15);
+    else if (e.key === "ArrowDown") view.pitch = clamp(view.pitch + s, -1.15, 1.15);
+    else return;
+    e.preventDefault();
+  });
+
+  /* a small hook so a capture script can pose the camera; it does not change how the page behaves */
+  window.__viewer = {
+    set: function (yaw, pitch, dist) {
+      if (yaw !== undefined) view.yaw = yaw;
+      if (pitch !== undefined) view.pitch = pitch;
+      if (dist !== undefined) view.dist = clamp(dist, MIN_DIST, MAX_DIST);
+    },
+    home: function () { view.yaw = HOME.yaw; view.pitch = HOME.pitch; view.dist = HOME.dist; },
+    drawOnce: function () { frame(); },
+    sync: function () { gl.finish(); },
+    setTarget: function (x, y, z) { CENTER[0] = x; CENTER[1] = y; CENTER[2] = z; },
+    hud: function (on) { document.getElementById("hud").style.display = on ? "" : "none"; },
+    state: function () { return {yaw: view.yaw, pitch: view.pitch, dist: view.dist,
+                                 minDist: MIN_DIST, maxDist: MAX_DIST, center: CENTER,
+                                 triangles: triCount, verts: NV}; }
+  };
+
+  var raf = 0, prev = performance.now(), fpsAcc = 0, fpsN = 0;
+  window.__fps = 0;
+  function loop(now) {
+    var dt = Math.min((now - prev) / 1000, 0.1);
+    prev = now;
+    if (!dragging && (Math.abs(velY) > 1e-4 || Math.abs(velP) > 1e-4)) {
+      view.yaw += velY;
+      view.pitch = clamp(view.pitch + velP, -1.15, 1.15);
+      velY *= 0.93; velP *= 0.93;
+    }
+    frame();
+    if (dt > 0) { fpsAcc += 1 / dt; fpsN++; if (fpsN >= 30) { window.__fps = fpsAcc / fpsN; fpsAcc = 0; fpsN = 0; } }
+    raf = requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
