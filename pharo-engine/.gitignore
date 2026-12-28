@@ -1,0 +1,3 @@
+# written by the Pharo VM into the working directory
+PharoDebug.log
+crash.dmp

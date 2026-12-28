@@ -1,5 +1,16 @@
 # Changelog
 
+## Round 25: the native depth path, byte for byte
+- `native/mkrnative.cpp`: the whole per-vertex pipeline in C++ — `worldVertices:explode:`, `project:`, `shadeWord:`, `shade:` + `wordFor:alpha:`, and the scanline fill with the depth buffer, the two-sided winding swap and the grain branch — in doubles, in the image's association order, with `-ffp-contract=off`.
+- `MK3DNativeRasterizer` (MK-Pipeline): builds the scene record (camera basis, light, one part each, mesh buffers uploaded once per mesh), calls the library, and blits the result the same way `MK3DRasterizer>>blitOn:` does.
+- `MKRasterLib`: round 25 entry points `mkr2_abi`/`mkr2_open`/`mkr2_frame`/`mkr2_close`/`mkr2_project` plus a second ABI check, so a moved struct field fails at load naming the field.
+- Byte parity, tested: `MK3DNativeTest` (9 tests) renders the same scene both ways and counts differing words. The shipping reference scene (26,987 triangles, 1920x1080, `aa: 1`) is identical in all 2,073,600 words, as is the parametric teardown with grain on. `project:` is also checked vertex by vertex against `MK3DCamera>>project:`.
+- Measured, 5 runs each at 1920x1080: reference scene 394 ms -> 114 ms for the whole frame (3.5x), and the fill alone 291 ms -> 11 ms (26x). The scene record costs under 1 ms per frame, so the round 24 note's 50-100 ms marshalling estimate was wrong by an order of magnitude.
+- The Athens blit (103 ms per 1080p frame) is now the bottleneck and both paths pay it; a small scene (5,036 triangles) gains only 1.14x for that reason. `docs/ROUND25_NATIVE_RASTERISER.md` records the numbers and the next step.
+- Refused rather than approximated: textures, the phong/env/trilinear quality keys, `aa: 2`, and rotated parts (the flat path shades through `MK3DRenderer>>shade:`, whose bucket cache makes a face's colour depend on which face filled the bucket first). `canRender:` answers the reason.
+- Not wired into the product yet: `MK3DSceneTemplate>>rasterizer` still answers `MK3DRasterizer`.
+- Tests: suite 233 tests, 0 failures, 0 errors on a stock Pharo 12 image with the library built.
+
 ## Round 24: render manifest, native library resolution and an ABI check
 - `MKManifest` (MK-Pipeline): every spec render writes `<output>.build.json` with the sha256 of the spec, of all 274 `.st` files under `src/`, of the output video, and of every frame buffer that went into the encoder, plus a chain digest over the frame list. `MK_MANIFEST=0` turns it off.
 - `scripts/manifest_check.st`: re-hashes the spec, the sources and the output, recomputes the frame chain, prints `MANIFEST OK ...` or one line per problem, exits non-zero. Catches a changed source, a changed spec, a changed video and an edited frame list.
