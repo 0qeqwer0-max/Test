@@ -14,7 +14,22 @@ Class {
 
 { #category : 'building' }
 MK3DKit class >> build: aName [
-	^ aName = 'camera35' ifTrue: [ self camera35 ] ifFalse: [ self error: 'no kit named ', aName printString ]
+	^ aName = 'camera35' ifTrue: [ self camera35 ]
+		ifFalse: [ aName = 'sphereTorus' ifTrue: [ self sphereTorus ] ifFalse: [ self error: 'no kit named ', aName printString ] ]
+]
+
+{ #category : 'building' }
+MK3DKit class >> sphereTorus [
+	"the pair the look terms are shown on: a sphere, which is convex, so AO and the reflection band must
+	leave it alone, and a torus, whose hole is a real crease. Both sit on the origin so one camera frames
+	them side by side."
+	| m |
+	m := MK3DModel new.
+	m add: 'sphere' mesh: (MK3DMesh sphereR: 46 sides: 128 rings: 64)
+		at: (MKVec3 x: -64 y: 0 z: 0) color: (Color r: 0.62 g: 0.63 b: 0.66) explode: MKVec3 zero.
+	m add: 'torus' mesh: (MK3DMesh torusR: 46 r: 24 sides: 96 rings: 48)
+		at: (MKVec3 x: 60 y: 0 z: 0) color: (Color r: 0.58 g: 0.59 b: 0.62) explode: MKVec3 zero.
+	^ m
 ]
 
 { #category : 'building' }

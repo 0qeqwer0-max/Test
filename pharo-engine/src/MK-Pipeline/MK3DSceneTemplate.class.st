@@ -162,13 +162,16 @@ MK3DSceneTemplate >> build [
 MK3DSceneTemplate >> paint: c nc: nc t: t tl: tl [
 	| cam exp shellAlpha parts |
 	self background: c nc: nc.
-	(scene at: 'shadow' ifAbsent: [ true ]) ifTrue: [ self shadow: c nc: nc ].
 	cam := self cameraAt: t.
-	self renderer camera: cam.
 	exp := self valueAt: t keys: (scene at: 'explode' ifAbsent: [ { { 0. 0 } } ]) column: 2.
 	shellAlpha := self valueAt: t keys: (scene at: 'shell' ifAbsent: [ { { 0. 1 } } ]) column: 2.
 	parts := self model3D parts.
 	parts do: [:p | ((scene at: 'shellParts' ifAbsent: [ { 'shell' } ]) includes: p name) ifTrue: [ p alpha: shellAlpha ] ].
+	"the contact shadow is projected on the floor plane, so it needs a prepared camera and the parts as
+	they are at this instant; the same numbers serve the depth path and the painter path"
+	cam prepareFor: 1920 height: 1080.
+	(scene at: 'shadow' ifAbsent: [ true ]) ifTrue: [ self shadow: c nc: nc parts: parts explode: exp cam: cam ].
+	self renderer camera: cam.
 	self render3D: parts explode: exp on: c.
 	self drawLabels: c nc: nc t: t cam: cam explode: exp.
 	tl paintLayer: c at: t ctx: { 0. 0. 1. 0. 1. 1. 0 }
@@ -185,17 +188,57 @@ MK3DSceneTemplate >> background: c nc: nc [
 		nc rect: (0 @ ((i - 1) * (1080 / n)) corner: 1920 @ ((i * (1080 / n)) + 2))
 			color: (Color r: (top red + ((bot red - top red) * f)) g: (top green + ((bot green - top green) * f)) b: (top blue + ((bot blue - top blue) * f)))
 			on: c ].
-	(scene at: 'glow' ifAbsent: [ true ]) ifTrue: [ 14 to: 1 by: -1 do: [:i | nc circle: 960 @ 470 radius: i * 44 color: ((Color r: 0.30 g: 0.42 b: 0.75) alpha: 0.012) on: c ] ]
+	(scene at: 'glow' ifAbsent: [ true ]) ifTrue: [ 14 to: 1 by: -1 do: [:i | nc circle: 960 @ 470 radius: i * 44 color: ((Color r: 0.30 g: 0.42 b: 0.75) alpha: 0.012) on: c ] ].
+	(scene at: 'grid' ifAbsent: [ false ]) ifTrue: [ self grid: nc on: c ]
 ]
 
 { #category : 'drawing' }
-MK3DSceneTemplate >> shadow: c nc: nc [
-	"a soft ellipse on the floor under the product: three passes, wider and fainter"
-	#((300 62 0.16) (230 48 0.16) (160 34 0.14)) do: [:spec | | pts n rx ry |
-		rx := spec first. ry := spec second. n := 44.
-		pts := (1 to: n) collect: [:i | | a | a := (i - 1) / n * 2 * Float pi. (960 + (a cos * rx)) @ (790 + (a sin * ry)) ].
-		c setPaint: ((Color black) alpha: (spec third * ((scene at: 'light' ifAbsent: [ false ]) ifTrue: [ 0.45 ] ifFalse: [ 1.0 ]))).
-		c drawShape: (c createPath: [:b | b absolute. b moveTo: pts first. pts allButFirst do: [:q | b lineTo: q ]. b close ]) ]
+MK3DSceneTemplate >> grid: nc on: c [
+	"the designed background's other half: one pixel lines on a fixed pitch over the gradient, faint
+	enough to read as a grid and not as a table. Scene key grid, off unless a spec asks for it."
+	| step alpha nx ny |
+	step := (scene at: 'gridStep' ifAbsent: [ 60 ]) asInteger.
+	alpha := (scene at: 'gridAlpha' ifAbsent: [ 0.05 ]) asFloat.
+	nx := 1920 // step. ny := 1080 // step.
+	0 to: nx do: [ :i | nc rect: ((i * step) @ 0 corner: ((i * step) + 1) @ 1080) color: (Color white alpha: alpha) on: c ].
+	0 to: ny do: [ :i | nc rect: (0 @ (i * step) corner: 1920 @ ((i * step) + 1)) color: (Color white alpha: alpha) on: c ]
+]
+
+{ #category : 'drawing' }
+MK3DSceneTemplate >> shadow: c nc: nc parts: parts explode: exp cam: cam [
+	"a soft contact shadow on the product's own footprint, instead of the fixed ellipse at 960 @ 790
+	rounds 1-25 drew: the ground plane sits at the product's lowest point (scene key floor overrides it),
+	the footprint is the x/z extent of the parts as they are right now, explode included, and the three
+	passes are circles on that plane projected through the camera. So the shadow follows the object as
+	the camera orbits, shrinks with it, and is the same for the depth path and the painter path because
+	it is drawn on the canvas before either of them runs."
+	| b lo hi fy cx cz rx rz |
+	b := self shadowBox: parts explode: exp.
+	lo := b first. hi := b last.
+	fy := (scene at: 'floor' ifPresent: [ :v | v asFloat ] ifAbsent: [ lo y ]).
+	cx := (lo x + hi x) / 2.0. cz := (lo z + hi z) / 2.0.
+	rx := ((hi x - lo x) / 2.0) max: 1.0. rz := ((hi z - lo z) / 2.0) max: 1.0.
+	#(1.0 0.78 0.58) with: #(0.16 0.16 0.14) do: [:scale :alpha | | pts n ok |
+		n := 44. pts := OrderedCollection new. ok := true.
+		1 to: n do: [:i | | ang p |
+			ang := (i - 1) / n * 2 * Float pi.
+			p := cam project: (MKVec3 x: (cx + (ang cos * rx * scale)) y: fy z: (cz + (ang sin * rz * scale))).
+			p isNil ifTrue: [ ok := false ] ifFalse: [ pts add: p ] ].
+		ok ifTrue: [
+			c setPaint: ((Color black) alpha: (alpha * ((scene at: 'light' ifAbsent: [ false ]) ifTrue: [ 0.45 ] ifFalse: [ 1.0 ]))).
+			c drawShape: (c createPath: [:bd | bd absolute. bd moveTo: pts first. pts allButFirst do: [:q | bd lineTo: q ]. bd close ]) ] ]
+]
+
+{ #category : 'drawing' }
+MK3DSceneTemplate >> shadowBox: parts explode: exp [
+	"the footprint of the product as it stands: {min. max} in world space, over the parts' rotated bounds"
+	| lo hi |
+	lo := nil. hi := nil.
+	parts do: [:p | | b |
+		b := p worldBounds: exp.
+		lo := lo ifNil: [ b first ] ifNotNil: [ :m | MKVec3 x: (m x min: (b first) x) y: (m y min: (b first) y) z: (m z min: (b first) z) ].
+		hi := hi ifNil: [ b last ] ifNotNil: [ :m | MKVec3 x: (m x max: (b last) x) y: (m y max: (b last) y) z: (m z max: (b last) z) ] ].
+	^ { lo. hi }
 ]
 
 { #category : 'drawing' }

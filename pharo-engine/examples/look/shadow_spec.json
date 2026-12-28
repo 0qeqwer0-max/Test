@@ -1,0 +1,26 @@
+{
+  "format": "mk-video-spec",
+  "version": 1,
+  "title": "Round 26: the contact shadow on the product's own footprint",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "output": "shadow.mp4",
+  "scenes": [
+    {
+      "kind": "scene3D",
+      "seconds": 2.5,
+      "renderer": "depth",
+      "aa": 2,
+      "kit": "camera35",
+      "camera": [[0, 0.72, 0.22, 330]],
+      "explode": [[0, 0]],
+      "shading": "studio",
+      "ao": true,
+      "shadow": true,
+      "glow": true,
+      "bgTop": [0.09, 0.10, 0.13],
+      "bgBottom": [0.015, 0.015, 0.02]
+    }
+  ]
+}

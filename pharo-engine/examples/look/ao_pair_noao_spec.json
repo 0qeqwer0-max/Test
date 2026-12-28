@@ -1,0 +1,46 @@
+{
+  "format": "mk-video-spec",
+  "version": 1,
+  "title": "Round 26: baked ambient occlusion OFF: the same pair without AO",
+  "width": 1920,
+  "height": 1080,
+  "fps": 20,
+  "output": "ao_pair.mp4",
+  "scenes": [
+    {
+      "kind": "scene3D",
+      "seconds": 2.5,
+      "renderer": "depth",
+      "aa": 1,
+      "kit": "sphereTorus",
+      "camera": [
+        [
+          0,
+          0.5,
+          0.42,
+          250
+        ]
+      ],
+      "explode": [
+        [
+          0,
+          0
+        ]
+      ],
+      "shading": "studio",
+      "ao": false,
+      "shadow": false,
+      "glow": false,
+      "bgTop": [
+        0.1,
+        0.11,
+        0.14
+      ],
+      "bgBottom": [
+        0.02,
+        0.02,
+        0.03
+      ]
+    }
+  ]
+}

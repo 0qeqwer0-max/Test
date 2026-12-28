@@ -291,6 +291,37 @@ MK3DMesh class >> lathe: profile sides: n [
 ]
 
 { #category : 'building' }
+MK3DMesh class >> sphereR: r sides: n rings: k [
+	"a sphere as a lathe: a half circle profile from the south pole to the north pole, so both poles are
+	single vertices and every ring shares its neighbours' normals. A convex solid: the baked AO has to
+	come out 1.0 everywhere on it, which is what makes it the control in the AO stills."
+	^ self lathe: ((0 to: k) collect: [:i | | t |
+		t := (i / k * Float pi) - (Float pi / 2).
+		{ (t cos * r) asFloat. (t sin * r) asFloat } ]) sides: n
+]
+
+{ #category : 'building' }
+MK3DMesh class >> torusR: big r: small sides: n rings: k [
+	"a torus: a circle of radius small revolved at radius big, closed in both directions. Its hole is a
+	real crease - the inner half of the tube sees the rest of the ring across the gap - so it is the
+	shape the baked AO is supposed to darken."
+	| verts faces |
+	verts := OrderedCollection new.
+	faces := OrderedCollection new.
+	0 to: k - 1 do: [:i | | u |
+		u := i / k * 2 * Float pi.
+		0 to: n - 1 do: [:j | | v |
+			v := j / n * 2 * Float pi.
+			verts add: (MKVec3 x: ((big + (small * v cos)) * u cos) y: (small * v sin) z: ((big + (small * v cos)) * u sin)) ] ].
+	0 to: k - 1 do: [:i | | i2 |
+		i2 := (i + 1) \\ k.
+		0 to: n - 1 do: [:j | | j2 |
+			j2 := (j + 1) \\ n.
+			faces add: { (i * n) + j + 1. (i * n) + j2 + 1. (i2 * n) + j2 + 1. (i2 * n) + j + 1 } ] ].
+	^ self vertices: verts asArray faces: faces asArray
+]
+
+{ #category : 'building' }
 MK3DMesh class >> knurledRingR: r height: h teeth: n depth: d [
 	"a grip ring: the radius alternates between r and r + d around the circumference, which reads as
 	knurling once it is lit"
