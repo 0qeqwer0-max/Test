@@ -10,7 +10,11 @@ the Athens canvas in one image draw, transparent where nothing was drawn.
 Class {
 	#name : 'MK3DRasterizer',
 	#superclass : 'Object',
-	#instVars : [ 'renderer', 'width', 'height', 'samples', 'w', 'h', 'bits', 'depth', 'paints', 'drawn', 'triangles', 'curTex', 'curLod', 'tBits', 'tMr', 'tBits2', 'tW2', 'tH2', 'lodFrac', 'qTri', 'qPhong', 'qEnv', 'lc', 'vX', 'vY', 'vZ', 'hX', 'hY', 'hZ', 'triCtr', 'pK', 'pS', 'pE', 'tW', 'tH', 'sR', 'sG', 'sB', 'sMetal', 'sRough', 'q00', 'q10', 'q01', 'q11', 'w00', 'w10', 'w01', 'w11', 'gU', 'gV', 'gAmp', 'gFu', 'gFv', 'tu0', 'tu1', 'tu2', 'tv0', 'tv1', 'tv2' ],
+	#instVars : [ 'renderer', 'width', 'height', 'samples', 'w', 'h', 'bits', 'depth', 'paints', 'drawn', 'triangles', 'curTex', 'curLod', 'tBits', 'tMr', 'tBits2', 'tW2', 'tH2', 'lodFrac', 'qTri', 'qPhong', 'qEnv', 'lc', 'vX', 'vY', 'vZ', 'hX', 'hY', 'hZ', 'triCtr', 'pK', 'pS', 'pE', 'tW', 'tH', 'sR', 'sG', 'sB', 'sMetal', 'sRough', 'q00', 'q10', 'q01', 'q11', 'w00', 'w10', 'w01', 'w11', 'gU', 'gV', 'gAmp', 'gFu', 'gFv', 'tu0', 'tu1', 'tu2', 'tv0', 'tv1', 'tv2', 'pxBand', 'pxNormals', 'pxVD', 'pxBase', 'pxRough',
+		'pxN0x', 'pxN0y', 'pxN0z', 'pxN1x', 'pxN1y', 'pxN1z', 'pxN2x', 'pxN2y', 'pxN2z',
+		'pxV0x', 'pxV0y', 'pxV0z', 'pxV1x', 'pxV1y', 'pxV1z', 'pxV2x', 'pxV2y', 'pxV2z',
+		'pxB0r', 'pxB0g', 'pxB0b', 'pxB1r', 'pxB1g', 'pxB1b', 'pxB2r', 'pxB2g', 'pxB2b',
+		'bPA', 'bPB', 'bPC', 'bZA', 'bZB', 'bZC', 'bWA', 'bWB', 'bWC' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -91,6 +95,10 @@ MK3DRasterizer >> raster: part explode: amount [
 	nrm := part rotation isZero ifTrue: [ part mesh normals ] ifFalse: [ nil ].
 	curTex := (nrm notNil and: [ part mesh texture notNil and: [ part mesh uvs notNil ] ]) ifTrue: [ part mesh texture ] ifFalse: [ nil ].
 	nrm isNil ifFalse: [ vwords := self vertexWords: part normals: nrm verts: verts ].
+	"the per-pixel band needs a smooth normal to interpolate and an untextured fill to add into; a
+	 textured part keeps the per-vertex band (see bandAttributes:normals:verts:)"
+	pxBand := nrm notNil and: [ curTex isNil and: [ renderer bandPerPixel ] ].
+	pxBand ifTrue: [ self bandAttributes: part normals: nrm verts: verts ].
 	part mesh faces do: [:f | | sp dp n ctr |
 		sp := Array new: f size.
 		dp := Array new: f size.
@@ -200,6 +208,7 @@ MK3DRasterizer >> fanWords: sp depth: dp face: f words: vwords [
 	| words |
 	words := Array new: f size.
 	1 to: f size do: [:k | words at: k put: (vwords at: (f at: k)) ].
+	pxBand ifTrue: [ ^ self fanBand: sp depth: dp face: f words: words ].
 	self fan: sp depth: dp words: words
 ]
 
@@ -486,4 +495,174 @@ MK3DRasterizer >> blitOn: c [
 	paint := f asAthensPaintOn: c.
 	c setPaint: paint.
 	c drawShape: (0 @ 0 corner: width @ height)
+]
+{ #category : 'rendering' }
+MK3DRasterizer >> bandAttributes: part normals: nrm verts: verts [
+	"what the per-pixel band interpolates: the smooth normal (the mesh's own, already unit), the unit
+	view direction from the eye to each vertex, and the base colour the band is scaled by. Built once
+	per part per frame, the same way vertexWords: is. A textured part is not here: its fill has no
+	colour channel to add a band into, so it keeps the per-vertex band."
+	| eye cols pc n |
+	eye := renderer eyePosition.
+	cols := part mesh colors.
+	pc := part color.
+	n := verts size.
+	pxNormals := nrm.
+	pxVD := Array new: n.
+	pxBase := Array new: n.
+	1 to: n do: [ :i | | v |
+		v := verts at: i.
+		pxVD at: i put: ((v - eye) normalized).
+		pxBase at: i put: (cols
+			ifNil: [ { pc red. pc green. pc blue } ]
+			ifNotNil: [ :c | { (c at: i) first. (c at: i) second. (c at: i) third } ]) ].
+	pxRough := part roughness asFloat
+]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> fanBand: sp depth: dp face: f words: words [
+	"the per-pixel band's fan: every corner also carries its normal, its view direction and its base
+	colour, which fillRowsBand: interpolates and lights at the pixel. One 18 element array per triangle:
+	three points, three depths, three words, three normals, three view directions, three base colours."
+	| tri k1 k2 |
+	2 to: words size - 1 do: [ :i |
+		k1 := f at: i. k2 := f at: i + 1.
+		tri := Array new: 18.
+		tri at: 1 put: (sp at: 1). tri at: 2 put: (sp at: i). tri at: 3 put: (sp at: i + 1).
+		tri at: 4 put: (dp at: 1). tri at: 5 put: (dp at: i). tri at: 6 put: (dp at: i + 1).
+		tri at: 7 put: (words at: 1). tri at: 8 put: (words at: i). tri at: 9 put: (words at: i + 1).
+		tri at: 10 put: (pxNormals at: (f at: 1)). tri at: 11 put: (pxNormals at: k1). tri at: 12 put: (pxNormals at: k2).
+		tri at: 13 put: (pxVD at: (f at: 1)). tri at: 14 put: (pxVD at: k1). tri at: 15 put: (pxVD at: k2).
+		tri at: 16 put: (pxBase at: (f at: 1)). tri at: 17 put: (pxBase at: k1). tri at: 18 put: (pxBase at: k2).
+		gAmp > 0 ifTrue: [
+			tu0 := gU at: 1. tu1 := gU at: i. tu2 := gU at: i + 1.
+			tv0 := gV at: 1. tv1 := gV at: i. tv2 := gV at: i + 1 ].
+		self triangleBand: tri ]
+]
+
+{ #category : 'rasterising' }
+MK3DRasterizer >> triangleBand: tri [
+	"the band fill's triangle: the same winding rule and the same clipping as triangleA:, but a swap
+	has to carry the normal, the view direction and the base colour as well as the points, depths,
+	words and grain coordinates"
+	| x0 y0 x1 y1 x2 y2 area minX maxX minY maxY t |
+	x0 := (tri at: 1) x. y0 := (tri at: 1) y.
+	x1 := (tri at: 2) x. y1 := (tri at: 2) y.
+	x2 := (tri at: 3) x. y2 := (tri at: 3) y.
+	area := ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0)).
+	area abs < 1.0e-9 ifTrue: [ ^ self ].
+	area < 0 ifTrue: [
+		"swap b and c: points, depths, words, normals, view directions, base colours, grain coordinates"
+		t := tu1. tu1 := tu2. tu2 := t. t := tv1. tv1 := tv2. tv2 := t.
+		{ 2. 5. 8. 11. 14. 17 } do: [ :a | | b |
+			b := a + 1.
+			t := tri at: a. tri at: a put: (tri at: b). tri at: b put: t ].
+		^ self triangleBand: tri ].
+	triangles := triangles + 1.
+	minX := ((x0 min: (x1 min: x2)) floor max: 0).
+	maxX := ((x0 max: (x1 max: x2)) ceiling min: w - 1).
+	minY := ((y0 min: (y1 min: y2)) floor max: 0).
+	maxY := ((y0 max: (y1 max: y2)) ceiling min: h - 1).
+	(minX > maxX or: [ minY > maxY ]) ifTrue: [ ^ self ].
+	self fillRowsBand: tri rows: minY to: maxY cols: minX to: maxX area: area
+]
+
+{ #category : 'rasterising' }
+MK3DRasterizer >> fillRowsBand: tri rows: y0 to: y1 cols: x0 to: x1 area: area [
+	"the scanline fill with the reflection band evaluated per pixel. The colour channels interpolate
+	exactly as in fillRows:, and on top of each pixel the smooth normal and the unit view direction are
+	interpolated from the same edge functions, normalised, and put through the studio band term. The
+	band is added to the pixel's own channel value scaled by the interpolated base colour, so a pixel
+	outside the band keeps the classic value it would have had. Every expression is in the order the
+	native path uses, because the two have to agree word for word. The triangle's own attributes are
+	hoisted into instance variables once per triangle, the way fillRows: hoists its buffers."
+	| inv x y py px e0 e1 e2 d0 d1 d2 zinv dzinv dr dg db rF gF bF rr gg bbv idx
+	  uNow vNow du dv nx ny nz nl vx vy vz vl ndv sc rdy t band br bg bb nz2 mod |
+	bPA := tri at: 1. bPB := tri at: 2. bPC := tri at: 3.
+	bZA := tri at: 4. bZB := tri at: 5. bZC := tri at: 6.
+	bWA := tri at: 7. bWB := tri at: 8. bWC := tri at: 9.
+	pxN0x := (tri at: 10) x. pxN0y := (tri at: 10) y. pxN0z := (tri at: 10) z.
+	pxN1x := (tri at: 11) x. pxN1y := (tri at: 11) y. pxN1z := (tri at: 11) z.
+	pxN2x := (tri at: 12) x. pxN2y := (tri at: 12) y. pxN2z := (tri at: 12) z.
+	pxV0x := (tri at: 13) x. pxV0y := (tri at: 13) y. pxV0z := (tri at: 13) z.
+	pxV1x := (tri at: 14) x. pxV1y := (tri at: 14) y. pxV1z := (tri at: 14) z.
+	pxV2x := (tri at: 15) x. pxV2y := (tri at: 15) y. pxV2z := (tri at: 15) z.
+	pxB0r := ((tri at: 16) at: 1) asFloat. pxB0g := ((tri at: 16) at: 2) asFloat. pxB0b := ((tri at: 16) at: 3) asFloat.
+	pxB1r := ((tri at: 17) at: 1) asFloat. pxB1g := ((tri at: 17) at: 2) asFloat. pxB1b := ((tri at: 17) at: 3) asFloat.
+	pxB2r := ((tri at: 18) at: 1) asFloat. pxB2g := ((tri at: 18) at: 2) asFloat. pxB2b := ((tri at: 18) at: 3) asFloat.
+	inv := 1.0 / area.
+	d0 := (bPB y) - (bPC y).
+	d1 := (bPC y) - (bPA y).
+	d2 := (bPA y) - (bPB y).
+	y := y0.
+	[ y <= y1 ] whileTrue: [
+		py := y + 0.5.
+		px := x0 + 0.5.
+		e0 := (((bPC x) - (bPB x)) * (py - (bPB y))) - (((bPC y) - (bPB y)) * (px - (bPB x))).
+		e1 := (((bPA x) - (bPC x)) * (py - (bPC y))) - (((bPA y) - (bPC y)) * (px - (bPC x))).
+		e2 := (((bPB x) - (bPA x)) * (py - (bPA y))) - (((bPB y) - (bPA y)) * (px - (bPA x))).
+		zinv := ((e0 * bZA) + (e1 * bZB) + (e2 * bZC)) * inv.
+		dzinv := ((d0 * bZA) + (d1 * bZB) + (d2 * bZC)) * inv.
+		dr := (((((bWA bitShift: -16) bitAnd: 255) * d0) + (((bWB bitShift: -16) bitAnd: 255) * d1) + (((bWC bitShift: -16) bitAnd: 255) * d2)) * inv) * 65536.0.
+		dg := (((((bWA bitShift: -8) bitAnd: 255) * d0) + (((bWB bitShift: -8) bitAnd: 255) * d1) + (((bWC bitShift: -8) bitAnd: 255) * d2)) * inv) * 65536.0.
+		db := ((((bWA bitAnd: 255) * d0) + ((bWB bitAnd: 255) * d1) + ((bWC bitAnd: 255) * d2)) * inv) * 65536.0.
+		gAmp > 0 ifTrue: [
+			uNow := ((tu0 * e0) + (tu1 * e1) + (tu2 * e2)) * inv.
+			vNow := ((tv0 * e0) + (tv1 * e1) + (tv2 * e2)) * inv.
+			du := ((tu0 * d0) + (tu1 * d1) + (tu2 * d2)) * inv.
+			dv := ((tv0 * d0) + (tv1 * d1) + (tv2 * d2)) * inv ].
+		rF := (((((bWA bitShift: -16) bitAnd: 255) * e0) + (((bWB bitShift: -16) bitAnd: 255) * e1) + (((bWC bitShift: -16) bitAnd: 255) * e2)) * inv) * 65536.0.
+		gF := (((((bWA bitShift: -8) bitAnd: 255) * e0) + (((bWB bitShift: -8) bitAnd: 255) * e1) + (((bWC bitShift: -8) bitAnd: 255) * e2)) * inv) * 65536.0.
+		bF := ((((bWA bitAnd: 255) * e0) + ((bWB bitAnd: 255) * e1) + ((bWC bitAnd: 255) * e2)) * inv) * 65536.0.
+		x := x0.
+		[ x <= x1 ] whileTrue: [
+			(e0 >= 0 and: [ e1 >= 0 and: [ e2 >= 0 ] ]) ifTrue: [
+				idx := (y * w) + x + 1.
+				(depth at: idx) < zinv ifTrue: [
+					depth at: idx put: zinv.
+					rr := (rF asInteger bitShift: -16) min: 255 max: 0.
+					gg := (gF asInteger bitShift: -16) min: 255 max: 0.
+					bbv := (bF asInteger bitShift: -16) min: 255 max: 0.
+					nx := (((pxN0x * e0) + (pxN1x * e1)) + (pxN2x * e2)) * inv.
+					ny := (((pxN0y * e0) + (pxN1y * e1)) + (pxN2y * e2)) * inv.
+					nz := (((pxN0z * e0) + (pxN1z * e1)) + (pxN2z * e2)) * inv.
+					nl := (((nx * nx) + (ny * ny)) + (nz * nz)) sqrt.
+					nl > 0.0 ifTrue: [ nx := nx / nl. ny := ny / nl. nz := nz / nl ].
+					vx := (((pxV0x * e0) + (pxV1x * e1)) + (pxV2x * e2)) * inv.
+					vy := (((pxV0y * e0) + (pxV1y * e1)) + (pxV2y * e2)) * inv.
+					vz := (((pxV0z * e0) + (pxV1z * e1)) + (pxV2z * e2)) * inv.
+					vl := (((vx * vx) + (vy * vy)) + (vz * vz)) sqrt.
+					vl > 0.0 ifTrue: [ vx := vx / vl. vy := vy / vl. vz := vz / vl ].
+					ndv := ((nx * vx) + (ny * vy)) + (nz * vz).
+					sc := 2.0 * ndv.
+					rdy := vy - (ny * sc).
+					t := (rdy - 0.10) / (0.015 + (pxRough * 0.20)).
+					t abs > 1.0
+						ifTrue: [ band := 0.0 ]
+						ifFalse: [ band := (0.6 * ((1.0 - (t * t)) squared)) * (1.0 - (0.6 * pxRough)) ].
+					band > 0.0 ifTrue: [
+						"the band is added to each channel scaled by that channel's interpolated base
+						 colour. All binary operators here have the same precedence and associate to the
+						 left, so every group below is explicit: rr + ((band * br) * 255), never
+						 rr + (band * br) * 255, which would read as (rr + (band * br)) * 255."
+						br := (((pxB0r * e0) + (pxB1r * e1)) + (pxB2r * e2)) * inv.
+						bg := (((pxB0g * e0) + (pxB1g * e1)) + (pxB2g * e2)) * inv.
+						bb := (((pxB0b * e0) + (pxB1b * e1)) + (pxB2b * e2)) * inv.
+						rr := (rr + ((band * br) * 255)) rounded min: 255 max: 0.
+						gg := (gg + ((band * bg) * 255)) rounded min: 255 max: 0.
+						bbv := (bbv + ((band * bb) * 255)) rounded min: 255 max: 0 ].
+					gAmp > 0 ifTrue: [
+						nz2 := (((((uNow * gFu) floor * 73856093) bitXor: (((vNow * gFv) floor) * 19349663)) bitAnd: 1023)) / 1023.0.
+						mod := 1.0 + (gAmp * ((nz2 * 2.0) - 1.0)).
+						rr := (rr * mod) rounded min: 255 max: 0.
+						gg := (gg * mod) rounded min: 255 max: 0.
+						bbv := (bbv * mod) rounded min: 255 max: 0 ].
+					bits at: idx put: (4278190080 + (rr bitShift: 16) + (gg bitShift: 8) + bbv).
+					drawn := drawn + 1 ] ].
+			e0 := e0 + d0. e1 := e1 + d1. e2 := e2 + d2.
+			zinv := zinv + dzinv.
+			rF := rF + dr. gF := gF + dg. bF := bF + db.
+			gAmp > 0 ifTrue: [ uNow := uNow + du. vNow := vNow + dv ].
+			x := x + 1 ].
+		y := y + 1 ]
 ]

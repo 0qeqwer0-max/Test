@@ -46,10 +46,12 @@ MK3DNativeTest >> assertParity: parts width: w height: h [
 { #category : 'tests' }
 MK3DNativeTest >> testLibraryAnswersTheRound25Abi [
 	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
-	self assert: MKRasterLib expectedAbi2 size = 12.
+	self assert: MKRasterLib expectedAbi2 size = 13.
 	self assert: (MKRasterLib expectedAbi2 at: 4) = 232 description: 'round 26: the part record grew by the AO pointer'.
 	self assert: (MKRasterLib expectedAbi2 at: 11) = 224 description: 'round 26: the AO pointer sits after roughness'.
 	self assert: (MKRasterLib expectedAbi2 at: 12) = 268 description: 'round 26: the AO flag took the frame pad word'.
+	self assert: (MKRasterLib expectedAbi2 at: 13) = 272 description: 'round 27: the band switch follows the AO flag'.
+	self assert: (MKRasterLib expectedAbi2 at: 3) = 280 description: 'round 27: the frame record is 280 bytes'.
 	self assert: MKRasterLib expectedAbi2 first = MKRasterLib magic2.
 	self assert: MKRasterLib expectedAbi2 second = MKRasterLib version2.
 	self assert: (MKRasterLib uniqueInstance abi2) = MKRasterLib expectedAbi2

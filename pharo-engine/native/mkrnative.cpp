@@ -20,7 +20,8 @@
 //
 // The caller checks mkr2_abi first: a struct that moved is a load error, not a frame of noise.
 // Round 26 moved the part record (AO pointer at 224, 232 bytes) and took the frame's pad word for the
-// AO flag, so MKR2_VERSION is 3: a library built before that answers 2 and is refused at load.
+// AO flag, so MKR2_VERSION was 3: a library built before that answers 2 and is refused at load.
+// Round 27 added the band switch (272), so MKR2_VERSION is 4.
 
 #include <cstdint>
 #include <cstddef>
@@ -30,7 +31,7 @@
 #include <new>
 
 #define MKR2_MAGIC 0x4D4B5232
-#define MKR2_VERSION 3
+#define MKR2_VERSION 4
 #define MKR2_MAX_DIM 8192
 
 // flags
@@ -63,6 +64,7 @@ typedef struct {
     int32_t* stats;       // 256  [drawn, triangles, facesSkipped, partsSkipped, partsRefused, status]
     int32_t studio;       // 264  1 = the round 26 studio shading, 0 = the classic shading
     int32_t ao;           // 268  1 = multiply the ambient term by each vertex's baked AO
+    int32_t band;         // 272  1 = evaluate the studio band per pixel, 0 = per vertex
 } Mkr2Frame;
 
 typedef struct {
@@ -100,6 +102,7 @@ typedef struct {
     double* dep;
     double* uu;            // grain coordinates of the current face, cap
     double* vv;
+    double* vd;            // unit view direction per vertex (3 each), the per-pixel band's interpolant
     uint32_t* words;       // per-vertex colour words, cap
     uint8_t* ok;
     int32_t cap;
@@ -108,7 +111,7 @@ typedef struct {
 extern "C" {
 
 uint32_t mkr2_abi(int32_t* out, int32_t n) {
-    if (!out || n < 12) return 0;
+    if (!out || n < 13) return 0;
     out[0] = (int32_t)MKR2_MAGIC;
     out[1] = MKR2_VERSION;
     out[2] = (int32_t)sizeof(Mkr2Frame);
@@ -121,6 +124,7 @@ uint32_t mkr2_abi(int32_t* out, int32_t n) {
     out[9] = (int32_t)offsetof(Mkr2Part, alpha);
     out[10] = (int32_t)offsetof(Mkr2Part, ao);
     out[11] = (int32_t)offsetof(Mkr2Frame, ao);
+    out[12] = (int32_t)offsetof(Mkr2Frame, band);
     return MKR2_MAGIC;
 }
 
@@ -206,6 +210,7 @@ static inline int32_t comp255(double v) {
 // the light terms both shading paths share
 static inline void lightTerms(const Mkr2Light* L, double nx, double ny, double nz,
                               double cx, double cy, double cz, double roughness, double ao,
+                              int withBand,
                               double* k, double* spec, double* vdx, double* vdy, double* vdz) {
     const double lam = maxZero(nx * L->light[0] + ny * L->light[1] + nz * L->light[2]);
     const double lam2 = maxZero(nx * L->fill[0] + ny * L->fill[1] + nz * L->fill[2]);
@@ -216,7 +221,7 @@ static inline void lightTerms(const Mkr2Light* L, double nx, double ny, double n
     normalize3(&hx, &hy, &hz);
     *spec = raisedToInteger(maxZero(nx * hx + ny * hy + nz * hz), L->shininess);
     double kk = (L->ambient * ao) + (L->diffuse * lam) + (L->fillStrength * lam2) + (L->rimStrength * raisedToInteger(rim, 3));
-    if (L->studio) {
+    if (L->studio && withBand) {
         // MK3DRenderer>>studioTermNormal:vd:roughness:, the same four operations in the same order
         const double ndv = (nx * dx) + (ny * dy) + (nz * dz);
         const double sc = 2.0 * ndv;
@@ -235,9 +240,9 @@ static inline void lightTerms(const Mkr2Light* L, double nx, double ny, double n
 // the packed word the Gouraud path interpolates
 static uint32_t shadeWordC(const Mkr2Light* L, double nx, double ny, double nz,
                            double cx, double cy, double cz, double br, double bg, double bb,
-                           double roughness, double ao) {
+                           double roughness, double ao, int withBand) {
     double k, spec, vx, vy, vz;
-    lightTerms(L, nx, ny, nz, cx, cy, cz, roughness, ao, &k, &spec, &vx, &vy, &vz);
+    lightTerms(L, nx, ny, nz, cx, cy, cz, roughness, ao, withBand, &k, &spec, &vx, &vy, &vz);
     const double r = minOne((br * k) + (spec * L->specular));
     const double g = minOne((bg * k) + (spec * L->specular));
     const double b = minOne((bb * k) + ((spec * L->specular) * 1.1));
@@ -250,7 +255,7 @@ static uint32_t shadeFlatWordC(const Mkr2Light* L, double nx, double ny, double 
                                double cx, double cy, double cz, double br, double bg, double bb,
                                double alpha, double roughness, double ao) {
     double k, spec, vx, vy, vz;
-    lightTerms(L, nx, ny, nz, cx, cy, cz, roughness, ao, &k, &spec, &vx, &vy, &vz);
+    lightTerms(L, nx, ny, nz, cx, cy, cz, roughness, ao, 1, &k, &spec, &vx, &vy, &vz);
     const double cr = colorComponent(minOne((br * k) + (spec * L->specular)));
     const double cg = colorComponent(minOne((bg * k) + (spec * L->specular)));
     const double cb = colorComponent(minOne((bb * k) + ((spec * L->specular) * 1.1)));
@@ -422,6 +427,134 @@ static void fillTriangle(Mkr2Run* r,
     }
 }
 
+// MK3DRasterizer>>fillRowsBand:...: the per-vertex words carry the classic colour, and the reflection
+// band is evaluated at every pixel from the interpolated normal and view direction. Every expression is
+// in the order the image uses: the same edge functions, the same association, the same rounding.
+static void fillTriangleBand(Mkr2Run* r,
+                             double x0, double y0, double x1, double y1, double x2, double y2,
+                             double za, double zb, double zc,
+                             uint32_t wa, uint32_t wb, uint32_t wc,
+                             double tu0, double tu1, double tu2,
+                             double tv0, double tv1, double tv2,
+                             const double* na, const double* nb, const double* nc,
+                             const double* va, const double* vb, const double* vc,
+                             const double* ca, const double* cb, const double* cc,
+                             double roughness) {
+    double area = ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0));
+    if (std::fabs(area) < 1.0e-9) return;
+    if (area < 0) {
+        double t;
+        t = x1; x1 = x2; x2 = t;
+        t = y1; y1 = y2; y2 = t;
+        t = zb; zb = zc; zc = t;
+        uint32_t u; u = wb; wb = wc; wc = u;
+        t = tu1; tu1 = tu2; tu2 = t;
+        t = tv1; tv1 = tv2; tv2 = t;
+        const double* d;
+        d = nb; nb = nc; nc = d;
+        d = vb; vb = vc; vc = d;
+        d = cb; cb = cc; cc = d;
+        area = ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0));
+        if (std::fabs(area) < 1.0e-9) return;
+    }
+    r->stats[1] += 1;
+
+    const double xmin = x0 < (x1 < x2 ? x1 : x2) ? x0 : (x1 < x2 ? x1 : x2);
+    const double xmax = x0 > (x1 > x2 ? x1 : x2) ? x0 : (x1 > x2 ? x1 : x2);
+    const double ymin = y0 < (y1 < y2 ? y1 : y2) ? y0 : (y1 < y2 ? y1 : y2);
+    const double ymax = y0 > (y1 > y2 ? y1 : y2) ? y0 : (y1 > y2 ? y1 : y2);
+    int32_t minX = (int32_t)std::floor(xmin); if (minX < 0) minX = 0;
+    int32_t maxX = (int32_t)std::ceil(xmax);  if (maxX > r->W - 1) maxX = r->W - 1;
+    int32_t minY = (int32_t)std::floor(ymin); if (minY < 0) minY = 0;
+    int32_t maxY = (int32_t)std::ceil(ymax);  if (maxY > r->H - 1) maxY = r->H - 1;
+    if (minX > maxX || minY > maxY) return;
+
+    const double inv = 1.0 / area;
+    const double d0 = y1 - y2;
+    const double d1 = y2 - y0;
+    const double d2 = y0 - y1;
+    const int32_t r0 = (int32_t)((wa >> 16) & 255), g0 = (int32_t)((wa >> 8) & 255), b0 = (int32_t)(wa & 255);
+    const int32_t r1 = (int32_t)((wb >> 16) & 255), g1 = (int32_t)((wb >> 8) & 255), b1 = (int32_t)(wb & 255);
+    const int32_t r2 = (int32_t)((wc >> 16) & 255), g2 = (int32_t)((wc >> 8) & 255), b2 = (int32_t)(wc & 255);
+    const double amp = r->gAmp, fu = r->gFu, fv = r->gFv;
+    double* depth = r->depth;
+
+    for (int32_t y = minY; y <= maxY; ++y) {
+        const double py = (double)y + 0.5;
+        const double px = (double)minX + 0.5;
+        double e0 = ((x2 - x1) * (py - y1)) - ((y2 - y1) * (px - x1));
+        double e1 = ((x0 - x2) * (py - y2)) - ((y0 - y2) * (px - x2));
+        double e2 = ((x1 - x0) * (py - y0)) - ((y1 - y0) * (px - x0));
+        double zinv = ((e0 * za) + (e1 * zb) + (e2 * zc)) * inv;
+        const double dzinv = ((d0 * za) + (d1 * zb) + (d2 * zc)) * inv;
+        double rF = ((((double)r0 * e0) + ((double)r1 * e1) + ((double)r2 * e2)) * inv) * 65536.0;
+        double gF = ((((double)g0 * e0) + ((double)g1 * e1) + ((double)g2 * e2)) * inv) * 65536.0;
+        double bF = ((((double)b0 * e0) + ((double)b1 * e1) + ((double)b2 * e2)) * inv) * 65536.0;
+        const double dr = ((((double)r0 * d0) + ((double)r1 * d1) + ((double)r2 * d2)) * inv) * 65536.0;
+        const double dg = ((((double)g0 * d0) + ((double)g1 * d1) + ((double)g2 * d2)) * inv) * 65536.0;
+        const double db = ((((double)b0 * d0) + ((double)b1 * d1) + ((double)b2 * d2)) * inv) * 65536.0;
+        double uNow = 0.0, vNow = 0.0, du = 0.0, dv = 0.0;
+        if (amp > 0.0) {
+            uNow = ((tu0 * e0) + (tu1 * e1) + (tu2 * e2)) * inv;
+            vNow = ((tv0 * e0) + (tv1 * e1) + (tv2 * e2)) * inv;
+            du = ((tu0 * d0) + (tu1 * d1) + (tu2 * d2)) * inv;
+            dv = ((tv0 * d0) + (tv1 * d1) + (tv2 * d2)) * inv;
+        }
+        const int32_t rowAt = y * r->W;
+        for (int32_t x = minX; x <= maxX; ++x) {
+            if (e0 >= 0.0 && e1 >= 0.0 && e2 >= 0.0) {
+                const int32_t at = rowAt + x;
+                if (depth[at] < zinv) {
+                    depth[at] = zinv;
+                    int32_t rr = channel8(rF);
+                    int32_t gg = channel8(gF);
+                    int32_t bb = channel8(bF);
+                    double nx = (((na[0] * e0) + (nb[0] * e1)) + (nc[0] * e2)) * inv;
+                    double ny = (((na[1] * e0) + (nb[1] * e1)) + (nc[1] * e2)) * inv;
+                    double nz = (((na[2] * e0) + (nb[2] * e1)) + (nc[2] * e2)) * inv;
+                    const double nl = std::sqrt(((nx * nx) + (ny * ny)) + (nz * nz));
+                    if (nl > 0.0) { nx = nx / nl; ny = ny / nl; nz = nz / nl; }
+                    double vx = (((va[0] * e0) + (vb[0] * e1)) + (vc[0] * e2)) * inv;
+                    double vy = (((va[1] * e0) + (vb[1] * e1)) + (vc[1] * e2)) * inv;
+                    double vz = (((va[2] * e0) + (vb[2] * e1)) + (vc[2] * e2)) * inv;
+                    const double vl = std::sqrt(((vx * vx) + (vy * vy)) + (vz * vz));
+                    if (vl > 0.0) { vx = vx / vl; vy = vy / vl; vz = vz / vl; }
+                    const double ndv = ((nx * vx) + (ny * vy)) + (nz * vz);
+                    const double sc = 2.0 * ndv;
+                    const double rdy = vy - (ny * sc);
+                    const double t = (rdy - 0.10) / (0.015 + (roughness * 0.20));
+                    double band = 0.0;
+                    if (t <= 1.0 && t >= -1.0) {
+                        const double u = 1.0 - (t * t);
+                        band = (0.6 * (u * u)) * (1.0 - (0.6 * roughness));
+                    }
+                    if (band > 0.0) {
+                        const double br = (((ca[0] * e0) + (cb[0] * e1)) + (cc[0] * e2)) * inv;
+                        const double bg = (((ca[1] * e0) + (cb[1] * e1)) + (cc[1] * e2)) * inv;
+                        const double bbv = (((ca[2] * e0) + (cb[2] * e1)) + (cc[2] * e2)) * inv;
+                        rr = comp255((double)rr + ((band * br) * 255.0));
+                        gg = comp255((double)gg + ((band * bg) * 255.0));
+                        bb = comp255((double)bb + ((band * bbv) * 255.0));
+                    }
+                    if (amp > 0.0) {
+                        const double nzh = grainHash(uNow, vNow, fu, fv);
+                        const double mod = 1.0 + (amp * ((nzh * 2.0) - 1.0));
+                        rr = comp255((double)rr * mod);
+                        gg = comp255((double)gg * mod);
+                        bb = comp255((double)bb * mod);
+                    }
+                    putPixel(r, at, rr, gg, bb);
+                    r->stats[0] += 1;
+                }
+            }
+            e0 += d0; e1 += d1; e2 += d2;
+            zinv += dzinv;
+            rF += dr; gF += dg; bF += db;
+            if (amp > 0.0) { uNow += du; vNow += dv; }
+        }
+    }
+}
+
 // MK3DRasterizer>>uvFor:mesh: on the model space vertices of one face
 static void uvForFace(const Mkr2Part* p, const int32_t* idx, int32_t n, double* uu, double* vv) {
     const double* vs = p->verts;
@@ -457,6 +590,7 @@ static int32_t ensureCap(Mkr2Ctx* c, int32_t need) {
     p = (double*)std::realloc(c->dep, (size_t)n * sizeof(double)); if (!p) return -1; c->dep = p;
     p = (double*)std::realloc(c->uu, (size_t)n * sizeof(double)); if (!p) return -1; c->uu = p;
     p = (double*)std::realloc(c->vv, (size_t)n * sizeof(double)); if (!p) return -1; c->vv = p;
+    p = (double*)std::realloc(c->vd, (size_t)n * 3 * sizeof(double)); if (!p) return -1; c->vd = p;
     uint32_t* w = (uint32_t*)std::realloc(c->words, (size_t)n * sizeof(uint32_t)); if (!w) return -1; c->words = w;
     uint8_t* o = (uint8_t*)std::realloc(c->ok, (size_t)n); if (!o) return -1; c->ok = o;
     c->cap = n;
@@ -509,6 +643,10 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
     L.rimStrength = f->rimStrength; L.specular = f->specular; L.shininess = f->shininess;
     L.studio = f->studio;
 
+    // the per-pixel band is a studio-only term: classic never carries a band, so asking for the pixel
+    // evaluation in classic changes nothing, exactly as MK3DRenderer>>bandPerPixel says
+    const int bandPixel = (f->band != 0) && (f->studio != 0);
+
     const Mkr2Part* parts = (const Mkr2Part*)f->parts;
     for (int32_t pi = 0; pi < f->nparts; ++pi) {
         const Mkr2Part* p = &parts[pi];
@@ -547,6 +685,14 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
         }
         // the AO buffer is per vertex and in model space, so it needs no rotation with the part
         const int useAo = f->ao != 0 && p->ao != NULL;
+        // the per-pixel band interpolates the unit view direction, so it needs one per vertex
+        if (bandPixel && p->smooth != 0 && p->normals != NULL) {
+            for (int32_t i = 0; i < p->nverts; ++i) {
+                double dx = ctx->wx[i] - cam.eye[0], dy = ctx->wy[i] - cam.eye[1], dz = ctx->wz[i] - cam.eye[2];
+                normalize3(&dx, &dy, &dz);
+                ctx->vd[i * 3 + 0] = dx; ctx->vd[i * 3 + 1] = dy; ctx->vd[i * 3 + 2] = dz;
+            }
+        }
         // vertexWords: one lit colour per vertex, once per part (Gouraud), or the flat part colour
         const int smooth = p->smooth != 0 && p->normals != NULL;
         if (smooth) {
@@ -556,7 +702,8 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
                 const double bb = p->colors ? p->colors[i * 3 + 2] : p->color[2];
                 const double ao = useAo ? p->ao[i] : 1.0;
                 ctx->words[i] = shadeWordC(&L, p->normals[i * 3 + 0], p->normals[i * 3 + 1], p->normals[i * 3 + 2],
-                                           ctx->wx[i], ctx->wy[i], ctx->wz[i], br, bg, bb, p->roughness, ao);
+                                           ctx->wx[i], ctx->wy[i], ctx->wz[i], br, bg, bb, p->roughness, ao,
+                                           bandPixel ? 0 : 1);
             }
         }
         run.gAmp = p->grainAmp;
@@ -610,12 +757,27 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
                 const uint32_t w0 = smooth ? ctx->words[i0] : flatWord;
                 const uint32_t w1 = smooth ? ctx->words[i1] : flatWord;
                 const uint32_t w2 = smooth ? ctx->words[i2] : flatWord;
-                fillTriangle(&run,
+                if (bandPixel) {
+                    const double* base0 = p->colors ? p->colors + i0 * 3 : p->color;
+                    const double* base1 = p->colors ? p->colors + i1 * 3 : p->color;
+                    const double* base2 = p->colors ? p->colors + i2 * 3 : p->color;
+                    fillTriangleBand(&run,
+                             ctx->sx[i0], ctx->sy[i0], ctx->sx[i1], ctx->sy[i1], ctx->sx[i2], ctx->sy[i2],
+                             ctx->dep[i0], ctx->dep[i1], ctx->dep[i2],
+                             w0, w1, w2,
+                             ctx->uu[0], ctx->uu[k], ctx->uu[k + 1],
+                             ctx->vv[0], ctx->vv[k], ctx->vv[k + 1],
+                             p->normals + i0 * 3, p->normals + i1 * 3, p->normals + i2 * 3,
+                             ctx->vd + i0 * 3, ctx->vd + i1 * 3, ctx->vd + i2 * 3,
+                             base0, base1, base2, p->roughness);
+                } else {
+                    fillTriangle(&run,
                              ctx->sx[i0], ctx->sy[i0], ctx->sx[i1], ctx->sy[i1], ctx->sx[i2], ctx->sy[i2],
                              ctx->dep[i0], ctx->dep[i1], ctx->dep[i2],
                              w0, w1, w2,
                              ctx->uu[0], ctx->uu[k], ctx->uu[k + 1],
                              ctx->vv[0], ctx->vv[k], ctx->vv[k + 1]);
+                }
             }
         }
     }
@@ -647,7 +809,7 @@ void mkr2_close(void* p) {
     std::free(c->depth);
     std::free(c->wx); std::free(c->wy); std::free(c->wz);
     std::free(c->sx); std::free(c->sy); std::free(c->dep);
-    std::free(c->uu); std::free(c->vv); std::free(c->words); std::free(c->ok);
+    std::free(c->uu); std::free(c->vv); std::free(c->vd); std::free(c->words); std::free(c->ok);
     std::free(c);
 }
 

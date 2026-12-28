@@ -102,7 +102,7 @@ MK3DNativeRasterizer >> ensureOpen [
 	out := ByteArray new: self w * self h * 4.
 	bitmap := Bitmap new: self w * self h.
 	statsBuf := ByteArray new: 24.
-	frameBuf := ByteArray new: 272
+	frameBuf := ByteArray new: 280
 ]
 
 { #category : 'releasing' }
@@ -261,7 +261,10 @@ MK3DNativeRasterizer >> marshal: parts explode: amount [
 	b unsignedLongLongAt: 249 put: (self addrOf: out).
 	b unsignedLongLongAt: 257 put: (self addrOf: statsBuf).
 	b unsignedLongAt: 265 put: (renderer studio ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
-	b unsignedLongAt: 269 put: (renderer aoActive ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false
+	b unsignedLongAt: 269 put: (renderer aoActive ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
+	"round 27: where the band is evaluated, per vertex (0) or per pixel (1). Classic never carries a
+	 band, so the flag is only ever set for studio."
+	b unsignedLongAt: 273 put: (renderer bandPerPixel ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false
 ]
 
 { #category : 'rendering' }

@@ -8,8 +8,8 @@ when their time comes.
 Keys: model (camera), camera ([[t, yaw, pitch, distance], ...]), explode ([[t, amount], ...]),
 shell ([[t, alpha], ...]), shellParts ([names]), labels ([{text, part|point, at, from, size}]),
 fov, target ([x, y, z]), bgTop, bgBottom, shadow (true/false), shading ('studio'/'classic'),
-ao (true/false: the baked ambient occlusion, its own switch), grid (true/false: the background
-grid), floor (the shadow plane's world y, default: the product's lowest point), plus the common
+ao (true/false: the baked ambient occlusion, its own switch), band ('vertex'/'pixel': where the
+studio reflection band is evaluated), grid (true/false: the background grid), floor (the shadow plane's world y, default: the product's lowest point), plus the common
 heading/texts/caption.
 "
 Class {
@@ -123,6 +123,8 @@ MK3DSceneTemplate >> renderer [
 		renderer shading: ((scene at: 'shading' ifAbsent: [ 'studio' ]) = 'classic' ifTrue: [ #classic ] ifFalse: [ #studio ]).
 		"its own switch: a scene can ask for studio without AO, and classic never carries it"
 		renderer ao: ((scene at: 'ao' ifAbsent: [ true ]) ifTrue: [ true ] ifFalse: [ false ]).
+		"and the band's own switch: 'pixel' evaluates the studio band per pixel, 'vertex' keeps round 26"
+		renderer band: ((scene at: 'band' ifAbsent: [ 'vertex' ]) = 'pixel' ifTrue: [ #pixel ] ifFalse: [ #vertex ]).
 		renderer ]
 ]
 

@@ -8,7 +8,7 @@ depth buffer, so two faces that cut through each other can come out in the wrong
 Class {
 	#name : 'MK3DRenderer',
 	#superclass : 'Object',
-	#instVars : [ 'camera', 'width', 'height', 'light', 'fill', 'fillStrength', 'ambient', 'diffuse', 'rimStrength', 'specular', 'shininess', 'faces', 'painted', 'culled', 'behind', 'shadeCache', 'shading', 'ao' ],
+	#instVars : [ 'camera', 'width', 'height', 'light', 'fill', 'fillStrength', 'ambient', 'diffuse', 'rimStrength', 'specular', 'shininess', 'faces', 'painted', 'culled', 'behind', 'shadeCache', 'shading', 'ao', 'band' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -25,7 +25,7 @@ MK3DRenderer >> setCamera: cam width: w height: h [
 	fill := (MKVec3 x: 0.75 y: 0.15 z: 0.64) normalized.
 	fillStrength := 0.20.
 	ambient := 0.28. diffuse := 0.85. rimStrength := 0.40. specular := 0.35. shininess := 22.
-	shading := #studio. ao := true.
+	shading := #studio. ao := true. band := #vertex.
 	shadeCache := Dictionary new.
 	painted := 0. culled := 0. behind := 0
 ]
@@ -290,7 +290,7 @@ MK3DRenderer >> shadeWord: part normal: n center: ctr ao: a r: br g: bg b: bb [
 	h := (light + vd) normalized.
 	spec := ((n dot: h) max: 0) raisedTo: shininess.
 	k := (ambient * a) + (diffuse * lam) + (fillStrength * lam2) + (rimStrength * (rim raisedTo: 3)).
-	self studio ifTrue: [ k := k + (self studioTermNormal: n vd: vd roughness: part roughness) ].
+	self studio ifTrue: [ self bandPerPixel ifFalse: [ k := k + (self studioTermNormal: n vd: vd roughness: part roughness) ] ].
 	r := ((br * k) + (spec * specular)) min: 1.0.
 	g := ((bg * k) + (spec * specular)) min: 1.0.
 	b := ((bb * k) + (spec * specular * 1.1)) min: 1.0.
@@ -299,3 +299,19 @@ MK3DRenderer >> shadeWord: part normal: n center: ctr ao: a r: br g: bg b: bb [
 		+ (((g * 255) rounded min: 255 max: 0) bitShift: 8)
 		+ ((b * 255) rounded min: 255 max: 0)
 ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> band [ ^ band ifNil: [ #vertex ] ]
+
+{ #category : 'accessing' }
+MK3DRenderer >> band: aSymbol [
+	"where the studio reflection band is evaluated. #vertex is the round 26 path: one band value per
+	vertex, carried across the triangle by the Gouraud interpolation, which leaves a fine sawtooth on
+	curvature because the band is narrow and the vertices are not. #pixel interpolates the normal and
+	the unit view direction across the triangle and evaluates the band at every pixel. Its own switch:
+	classic never carries a band at all, so this only reaches studio, and #vertex stays reachable."
+	band := aSymbol
+]
+
+{ #category : 'testing' }
+MK3DRenderer >> bandPerPixel [ ^ self studio and: [ self band = #pixel ] ]
