@@ -1,0 +1,4 @@
+# built by scripts/build_native.sh; not committed
+*.so
+*.dylib
+*.dll

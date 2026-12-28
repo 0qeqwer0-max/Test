@@ -12,7 +12,7 @@ Script/gallery -> MKTimeline (animations over MKMob trees) -> MKNScene/MKNCanvas
 - **MK-Filters** (2 classes): Post filters (blur, bloom, grading, vignette) and frame effects.
 - **MK-Layout** (6 classes): Layout strategy objects (MKLayout subclasses): flex, grid, tree, rank, force. Pure maths, no drawing.
 - **MK-Mobjects** (8 classes): Mobject tree (MKMob), state, graphics helpers, light and particle effect objects.
-- **MK-Native** (7 classes): FFI bindings to Cairo, Pango and the Av native library. Needs system libraries.
+- **MK-Native** (10 classes): FFI bindings to Cairo, Pango, the Av native library, libcrypto (SHA-256 for the render manifest) and libmkraster (the native rasteriser), plus `MKNativeLibrary`, which resolves a library name over MK_NATIVE_DIR, the image directory, `native/` and the legacy `/downloads/pharo`. `MKRasterLib` checks the library's ABI before the first call. Needs system libraries.
 - **MK-Props** (19 classes): Prop classes for scenes (MKProp subclasses).
 - **MK-Render** (10 classes): Render pipeline: canvas, scene, render tool, encoder, mux and QA probes.
 - **MK-Script** (12 classes): Script, builder, text, scene classes and the Arabic video scene collection.

@@ -1,5 +1,15 @@
 # Changelog
 
+## Round 24: render manifest, native library resolution and an ABI check
+- `MKManifest` (MK-Pipeline): every spec render writes `<output>.build.json` with the sha256 of the spec, of all 274 `.st` files under `src/`, of the output video, and of every frame buffer that went into the encoder, plus a chain digest over the frame list. `MK_MANIFEST=0` turns it off.
+- `scripts/manifest_check.st`: re-hashes the spec, the sources and the output, recomputes the frame chain, prints `MANIFEST OK ...` or one line per problem, exits non-zero. Catches a changed source, a changed spec, a changed video and an edited frame list.
+- `MK_STRICT=1`: re-renders and compares each frame against the recorded digest, stopping at the first frame that is not in the manifest, by frame number.
+- `MKFrameHash` (sha256 through libcrypto, about 5 ms for a 1080p frame; the image's own SHA256 class needs 4 s, so the manifest records `none` instead of falling back to it).
+- `MKNativeLibrary` + `MKAvLib`/`MKCryptoLib`/`MKRasterLib`: library names resolve over `MK_NATIVE_DIR`, the image directory, `<engine>/native` and the legacy `/downloads/pharo`, so the hardcoded `/downloads/pharo/libmkav.so` is gone; macOS and Windows names are answered too.
+- `native/mkraster.cpp` + `scripts/build_native.sh`: the first shipped C++ (depth-buffer triangle fill, two-sided option, Form or Cairo byte order). `MKRasterLib>>checkAbi` compares magic, version, struct sizes and field offsets, and refuses a mismatched library with the fields named.
+- Tests: `MKManifestTest` (26 tests) covering the search order, the SHA-256 vectors, the manifest round trip, each check failure, the strict frame comparison, the ABI report and one real triangle rendered through the library; suite 224 tests, 0 failures on Pharo 12.
+- Not in this round: the native rasteriser is not wired into `MK3DRasterizer`. `docs/ROUND24_MANIFEST.md` section 6 records the two decisions that blocks (where the projection lives, what parity covers) and the measured headroom (547 ms -> 23.8 ms for a 60k-triangle 1080p frame).
+
 ## Round 23b: reference track for code lessons
 - `MKRefTrack` (MK-Toolkit-Code): memory boxes with a value each, one name tag per variable with an arrow into its box, a box that grows to cover every name pointing at it (a reference: two names, one box), separate boxes for a copy, in-place value changes with a pop and a green flash, and one line of note text under the boxes.
 - `codeTour` scene key `ref` (`names`, `boxes`, `values`, `size`, `refAt`, `refFrom`, `tagAt`, `note`, `noteAt`) turns the track on under the code; a step's `ref` object drives it: `tag`, `value` + `box`, `flash`, `note`.

@@ -20,13 +20,15 @@ MKSpecRenderJob >> run [
   at: 'scene' put: ((env at: 'MK_SCENE' ifAbsent: [ '0' ]) asInteger);
   at: 'preset' put: (env at: 'MK_PRESET' ifAbsent: [ 'veryfast' ]);
   at: 'memo' put: ((env at: 'MK_MEMO' ifAbsent: [ '1' ]) = '1' ifTrue: [ 1 ] ifFalse: [ 0 ]);
+  at: 'strict' put: ((env at: 'MK_STRICT' ifAbsent: [ '0' ]) = '1' ifTrue: [ 1 ] ifFalse: [ 0 ]);
+  at: 'manifest' put: ((env at: 'MK_MANIFEST' ifAbsent: [ '1' ]) = '1' ifTrue: [ 1 ] ifFalse: [ 0 ]);
   yourself.
  r := self runJob: d. Stdio stdout nextPutAll: r; lf; flush
 ]
 
 { #category : 'running' }
 MKSpecRenderJob >> runJob: job [
- | spec mode index w h fps out nc sc build draw copy pipe wait frames ba stream fifo done log cmd memo reused |
+ | spec mode index w h fps out nc sc build draw copy pipe wait frames ba stream fifo done log cmd memo reused man previous strict hashMs want manifestOn |
  spec := MKVideoSpec readFrom: (job at: 'spec').
  mode := job at: 'mode'.
  w := job at: 'w'. h := job at: 'h'. fps := job at: 'fps'.
@@ -47,6 +49,15 @@ MKSpecRenderJob >> runJob: job [
  nc := MKNCanvas width: w height: h.
  memo := MKSpecFrameMemo new scene: sc. reused := 0.
  frames := (sc seconds * fps) rounded max: 1.
+ manifestOn := job at: 'manifest' ifAbsent: [ 1 ].
+ man := MKManifest forSpec: (job at: 'spec') output: out.
+ manifestOn = 1 ifTrue: [ man hashSourcesFrom: (job at: 'engineRoot' ifAbsent: [ nil ]) ].
+ man frameCount: frames.
+ strict := job at: 'strict' ifAbsent: [ 0 ].
+ hashMs := 0.
+ (strict = 1 and: [ (out, '.build.json') asFileReference exists ])
+  ifTrue: [ previous := MKManifest readFrom: out, '.build.json' ]
+  ifFalse: [ strict := 0 ].
  ba := ByteArray new: w*h*4.
  fifo := out, '.fifo'. done := out, '.done'. log := out, '.fflog'.
  LibC uniqueInstance system: 'rm -f ', done.
@@ -58,10 +69,17 @@ MKSpecRenderJob >> runJob: job [
   ((job at: 'memo' ifAbsent: [ 1 ]) = 1 and: [ memo unchangedAt: f / frames * sc seconds ]) ifTrue: [ reused := reused + 1 ] ifFalse: [
    draw := draw + (Time millisecondsToRun: [ self draw: sc on: nc fraction: f / frames width: w height: h ]).
    copy := copy + (Time millisecondsToRun: [ LibC uniqueInstance memCopy: nc surface getDataPtr to: ba size: w*h*4 ]) ].
-  pipe := pipe + (Time millisecondsToRun: [ stream nextPutAll: ba ]) ] ] ensure: [ stream close ].
+  pipe := pipe + (Time millisecondsToRun: [ stream nextPutAll: ba ]).
+  manifestOn = 1 ifTrue: [ hashMs := hashMs + (Time millisecondsToRun: [ man addFrame: ba ]) ].
+  strict = 1 ifTrue: [
+   want := previous verifyFrame: ba index: f.
+   want ifNotNil: [ Error signal: 'MK_STRICT ', want ] ] ] ] ensure: [ stream close ].
  wait := Time millisecondsToRun: [ [ done asFileReference exists ] whileFalse: [ (Delay forMilliseconds: 20) wait ] ].
  LibC uniqueInstance system: 'rm -f ', fifo, ' ', done.
- ^ 'PROFILE scene=', index printString, ' frames=', frames printString, ' reused=', reused printString, ' build_ms=', build printString, ' draw_ms=', draw printString, ' copy_ms=', copy printString, ' pipe_ms=', pipe printString, ' encode_tail_ms=', wait printString
+ manifestOn = 1 ifTrue: [
+  man seal.
+  man writeTo: out, '.build.json' ].
+ ^ 'PROFILE scene=', index printString, ' frames=', frames printString, ' reused=', reused printString, ' build_ms=', build printString, ' draw_ms=', draw printString, ' copy_ms=', copy printString, ' pipe_ms=', pipe printString, ' encode_tail_ms=', wait printString, ' hash_ms=', hashMs printString, ' manifest=', (out, '.build.json'), ' frames_hashed=', man frames size printString, ' frame_algorithm=', man frameAlgorithm
 ]
 
 { #category : 'running' }

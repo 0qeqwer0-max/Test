@@ -29,7 +29,19 @@ MKAvLib >> rmsPath: p hop: h out: o max: m [ ^ self ffiCall: #(int mkav_rms (cha
 ]
 
 { #category : 'accessing' }
-MKAvLib >> unixLibraryName [ ^ '/downloads/pharo/libmkav.so'
+MKAvLib >> unixLibraryName [
+	"MK_NATIVE_DIR, the image directory, <engine>/native, then the legacy /downloads/pharo"
+	^ MKNativeLibrary resolve: 'libmkav.so'
+]
+
+{ #category : 'accessing' }
+MKAvLib >> macLibraryName [
+	^ MKNativeLibrary resolve: 'libmkav.dylib'
+]
+
+{ #category : 'accessing' }
+MKAvLib >> win32LibraryName [
+	^ MKNativeLibrary resolve: 'mkav.dll'
 ]
 
 { #category : 'accessing' }
