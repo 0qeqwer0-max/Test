@@ -110,10 +110,7 @@ MK3DRasterizer >> raster: part explode: amount [
 			triCtr := ctr.
 			(renderer camera seesNormal: n at: ctr) ifTrue: [
 				nrm isNil
-					ifTrue: [ self
-						fan: sp
-						depth: dp
-						words: (Array with: (self wordFor: (renderer shade: part normal: n center: ctr ao: (renderer aoOf: part face: f)) alpha: alpha)) ]
+					ifTrue: [ self fanFlat: sp depth: dp word: (self wordFor: (renderer shade: part normal: n center: ctr ao: (renderer aoOf: part face: f)) alpha: alpha) ]
 					ifFalse: [ self fanWords: sp depth: dp face: f words: vwords ] ] ] ]
 ]
 
@@ -223,7 +220,20 @@ MK3DRasterizer >> fanSmooth: sp depth: dp face: f part: part normals: nrm verts:
 ]
 
 { #category : 'rendering' }
+MK3DRasterizer >> fanFlat: sp depth: dp word: w [
+	"the flat fill: one colour for the whole face, so the fan gets that word at every corner. fan: takes
+	a word per corner, which is what the smooth, textured, grain and band routes feed it; handing it a
+	single word left it with no triangles at all and the face was never filled."
+	| words |
+	words := Array new: sp size.
+	words atAllPut: w.
+	^ self fan: sp depth: dp words: words
+]
+
+{ #category : 'rendering' }
 MK3DRasterizer >> fan: sp depth: dp words: words [
+	"the triangle fan of one face: corner 1 with every neighbouring pair, so n corners make n-2
+	triangles. words carries one colour word per corner."
 	| n |
 	n := words size.
 	2 to: n - 1 do: [:i |
