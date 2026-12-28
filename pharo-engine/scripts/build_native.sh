@@ -3,24 +3,24 @@
 # MK_CXX overrides the compiler, MK_ARCH overrides the macOS architecture.
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
-src="$here/native/mkraster.cpp"
+src="$here/native/mkraster.cpp $here/native/mkrnative.cpp"
 cxx=${MK_CXX:-}
 case "$(uname -s)" in
   Linux*)
     [ -n "$cxx" ] || cxx=g++
     out="$here/native/libmkraster.so"
-    "$cxx" -std=c++17 -O2 -fPIC -shared -ffp-contract=off -o "$out" "$src"
+    "$cxx" -std=c++17 -O2 -fPIC -shared -ffp-contract=off -o "$out" $src
     ;;
   Darwin*)
     [ -n "$cxx" ] || cxx=clang++
     arch=${MK_ARCH:-$(uname -m)}
     out="$here/native/libmkraster.dylib"
-    "$cxx" -std=c++17 -O2 -dynamiclib -ffp-contract=off -arch "$arch" -o "$out" "$src"
+    "$cxx" -std=c++17 -O2 -dynamiclib -ffp-contract=off -arch "$arch" -o "$out" $src
     ;;
   MINGW*|MSYS*|CYGWIN*)
     [ -n "$cxx" ] || cxx=g++
     out="$here/native/mkraster.dll"
-    "$cxx" -std=c++17 -O2 -shared -static-libgcc -static-libstdc++ -ffp-contract=off -o "$out" "$src"
+    "$cxx" -std=c++17 -O2 -shared -static-libgcc -static-libstdc++ -ffp-contract=off -o "$out" $src
     ;;
   *)
     echo "build_native: unsupported platform $(uname -s)" >&2

@@ -1,0 +1,184 @@
+"
+The acceptance test for the native depth path: the same scene through MK3DRasterizer and through
+MK3DNativeRasterizer, compared word for word.
+
+Parity is the whole point of round 25, so every test here renders both ways and counts differing
+words; a test that only asserted 'it drew something' would pass on a frame full of noise. The real
+scene test is the shipping one: examples/camera/camera_param_spec.json scene 3, 26,987 triangles at
+1920x1080 with the grain path on, which is what the pure path takes about 200 ms to fill.
+"
+Class {
+	#name : 'MK3DNativeTest',
+	#superclass : 'TestCase',
+	#category : 'MK-Tests',
+	#package : 'MK-Tests'
+}
+
+{ #category : 'helpers' }
+MK3DNativeTest >> renderBoth: parts width: w height: h yaw: yaw pitch: pitch distance: dist [
+	"answers {pure bits. native bitmap. pure rasteriser. native rasteriser}"
+	| cam rend nc rast nat |
+	cam := MK3DCamera target: (MKVec3 x: 0 y: 0 z: 0) yaw: yaw pitch: pitch distance: dist fov: 38.
+	rend := MK3DRenderer camera: cam width: w height: h.
+	nc := MKNCanvas width: w height: h.
+	rast := MK3DRasterizer renderer: rend width: w height: h samples: 1.
+	nat := MK3DNativeRasterizer renderer: rend width: w height: h samples: 1.
+	nat canRender: parts ifNotNil: [ :why | self fail: 'native path refused the scene: ', why ].
+	nc draw: [ :c | rast render: parts explode: 0 on: c ].
+	nc draw: [ :c | nat render: parts explode: 0 on: c ].
+	^ { (rast instVarNamed: 'bits') copy. (nat instVarNamed: 'bitmap') copy. rast. nat }
+]
+
+{ #category : 'helpers' }
+MK3DNativeTest >> assertParity: parts width: w height: h [
+	| r pure native rast nat diff |
+	r := self renderBoth: parts width: w height: h yaw: 0.6 pitch: 0.2 distance: 420.
+	pure := r at: 1. native := r at: 2. rast := r at: 3. nat := r at: 4.
+	self assert: nat drawn = rast drawn description: 'the two paths must cover the same pixels'.
+	self assert: nat triangles = rast triangles description: 'the two paths must fill the same triangles'.
+	diff := 0.
+	1 to: pure size do: [ :i | (pure at: i) = (native at: i) ifFalse: [ diff := diff + 1 ] ].
+	self assert: diff = 0 description: diff printString, ' of ', pure size printString, ' words differ'.
+	self assert: rast drawn > 0 description: 'a parity test on an empty frame proves nothing'.
+	^ rast drawn
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testLibraryAnswersTheRound25Abi [
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	self assert: MKRasterLib expectedAbi2 size = 10.
+	self assert: MKRasterLib expectedAbi2 first = MKRasterLib magic2.
+	self assert: MKRasterLib expectedAbi2 second = MKRasterLib version2.
+	self assert: (MKRasterLib uniqueInstance abi2) = MKRasterLib expectedAbi2
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testProjectionMatchesTheCamera [
+	"MK3DCamera>>project: against the library, vertex by vertex: the same screen point and the same
+	lastDepth, and the same answer for a point behind the near plane"
+	| cam rend nat verts proj same n |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	cam := MK3DCamera target: (MKVec3 x: 0 y: 0 z: 0) yaw: 0.6 pitch: 0.2 distance: 420 fov: 38.
+	rend := MK3DRenderer camera: cam width: 640 height: 400.
+	cam prepareFor: 640 height: 400.
+	verts := Array new: 200.
+	1 to: 200 do: [ :i | | a b r |
+		a := i / 200 * 2 * Float pi.
+		b := (i \\ 17) / 17 * Float pi.
+		r := 120 + (i \\ 23).
+		verts at: i put: (MKVec3 x: r * b sin * a cos y: r * b cos z: r * b sin * a sin) ].
+	nat := MK3DNativeRasterizer renderer: rend width: 640 height: 400 samples: 1.
+	proj := nat project: verts explode: 0.
+	same := 0.
+	n := 0.
+	1 to: 200 do: [ :i | | pt vis q |
+		pt := cam project: (verts at: i).
+		vis := pt isNil not.
+		q := proj at: i.
+		n := n + 1.
+		((q at: 4) = vis and: [ vis not or: [ ((q at: 1) = pt x and: [ (q at: 2) = pt y and: [ (q at: 3) = (cam instVarNamed: 'lastDepth') ] ]) ] ])
+			ifTrue: [ same := same + 1 ] ].
+	self assert: same = n description: (n - same) printString, ' of ', n printString, ' projected vertices differ'
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testBoxIsByteIdentical [
+	"the smooth path: an unrotated box, Gouraud lit from the mesh normals"
+	| mesh part |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	mesh := MK3DMesh boxW: 100 h: 60 d: 40.
+	part := MK3DPart name: 'box' mesh: mesh at: (MKVec3 x: 0 y: 0 z: 0) color: (Color r: 0.62 g: 0.55 b: 0.47).
+	self assert: (self assertParity: (Array with: part) width: 320 height: 200) > 0
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testRefusesARotatedPart [
+	"a rotated part takes the flat path, which shades through MK3DRenderer>>shade: — and that caches
+	one colour per (part, 1/48 of brightness, 1/12 of specular, 1/20 of alpha) bucket, so the colour a
+	face gets depends on which face reached the bucket first. Refused rather than approximated."
+	| mesh part nat why |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	mesh := MK3DMesh boxW: 100 h: 60 d: 40.
+	part := MK3DPart name: 'turned' mesh: mesh at: (MKVec3 x: 10 y: -5 z: 20) color: (Color r: 0.2 g: 0.7 b: 0.35).
+	part rotation: (MKVec3 x: 0.4 y: -0.7 z: 1.1).
+	nat := MK3DNativeRasterizer renderer: (MK3DRenderer camera: (MK3DCamera target: MKVec3 zero yaw: 0.6 pitch: 0.2 distance: 420 fov: 38) width: 300 height: 220) width: 300 height: 220 samples: 1.
+	why := nat canRender: (Array with: part).
+	self assert: (why includesSubstring: 'is rotated')
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testGrainPartIsByteIdentical [
+	"the grain path: a per-pixel modulation hashed from the face's own planar coordinates"
+	| mesh part |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	mesh := MK3DMesh cylinderR: 40 from: -60 to: 60 sides: 24.
+	part := MK3DPart name: 'grip' mesh: mesh at: (MKVec3 x: 0 y: 0 z: 0) color: (Color r: 0.5 g: 0.5 b: 0.55).
+	part grain: { 0.10. 2.5. 2.5 }.
+	self assert: (self assertParity: (Array with: part) width: 320 height: 240) > 0
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testSeveralPartsAndQuadsAreByteIdentical [
+	"quads fan into triangles, parts overlap in depth, and one part sits behind the camera"
+	| a b c |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	a := MK3DPart name: 'a' mesh: (MK3DMesh boxW: 120 h: 80 d: 60) at: (MKVec3 x: 0 y: 0 z: 0) color: (Color r: 0.7 g: 0.3 b: 0.3).
+	b := MK3DPart name: 'b' mesh: (MK3DMesh boxW: 60 h: 120 d: 30) at: (MKVec3 x: 20 y: 10 z: 30) color: (Color r: 0.3 g: 0.7 b: 0.3).
+	c := MK3DPart name: 'c' mesh: (MK3DMesh boxW: 40 h: 40 d: 40) at: (MKVec3 x: 0 y: 0 z: 900) color: (Color r: 0.3 g: 0.3 b: 0.7).
+	self assert: (self assertParity: (Array with: a with: b with: c) width: 400 height: 300) > 0
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testTranslucentPartDrawsNothingOnBothPaths [
+	"the depth path skips every face of a part with alpha below 1; the native path must not quietly
+	draw it, and must not report it as drawn"
+	| mesh part r rast |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	mesh := MK3DMesh boxW: 100 h: 60 d: 40.
+	part := MK3DPart name: 'glass' mesh: mesh at: (MKVec3 x: 0 y: 0 z: 0) color: (Color r: 0.4 g: 0.6 b: 0.9).
+	part alpha: 0.5.
+	r := self renderBoth: (Array with: part) width: 200 height: 160 yaw: 0.6 pitch: 0.2 distance: 300.
+	rast := r at: 3.
+	self assert: rast drawn = 0.
+	self assert: (r at: 4) drawn = 0
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testRefusesASupersampledScene [
+	| nat why |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	nat := MK3DNativeRasterizer renderer: (MK3DRenderer camera: (MK3DCamera target: MKVec3 zero yaw: 0.6 pitch: 0.2 distance: 300 fov: 38) width: 100 height: 100) width: 100 height: 100 samples: 2.
+	why := nat canRender: (Array with: (MK3DPart name: 'b' mesh: (MK3DMesh boxW: 10 h: 10 d: 10) at: MKVec3 zero color: Color red)).
+	self assert: (why includesSubstring: 'samples')
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testRealSceneIsByteIdentical [
+	"the shipping scene: examples/camera/camera_param_spec.json scene 3 (Teardown), 26,987 triangles,
+	1920x1080, aa 1, with the grain parts on"
+	| spec tmpl d parts rend nc cam exp rast nat pure native diff |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	spec := MKVideoSpec readFrom: (MKNativeLibrary engineRoot / 'examples' / 'camera' / 'camera_param_spec.json') fullName.
+	d := (spec scenes at: 3) copy.
+	d at: 'aa' put: 1.
+	tmpl := spec templateFor: d.
+	parts := tmpl model3D parts.
+	rend := tmpl renderer.
+	nc := MKNCanvas width: 1920 height: 1080.
+	cam := tmpl cameraAt: 2.5.
+	rend camera: cam.
+	exp := tmpl valueAt: 2.5 keys: (d at: 'explode' ifAbsent: [ { { 0. 0 } } ]) column: 2.
+	rast := MK3DRasterizer renderer: rend width: 1920 height: 1080 samples: 1.
+	nat := MK3DNativeRasterizer renderer: rend width: 1920 height: 1080 samples: 1.
+	nat canRender: parts ifNotNil: [ :why | self fail: 'native path refused the real scene: ', why ].
+	nc draw: [ :c | rast render: parts explode: exp on: c ].
+	nc draw: [ :c | nat render: parts explode: exp on: c ].
+	pure := (rast instVarNamed: 'bits') copy.
+	native := (nat instVarNamed: 'bitmap') copy.
+	self assert: rast drawn > 200000 description: 'the scene has to actually cover the frame'.
+	self assert: nat drawn = rast drawn.
+	self assert: nat triangles = rast triangles.
+	diff := 0.
+	1 to: pure size do: [ :i | (pure at: i) = (native at: i) ifFalse: [ diff := diff + 1 ] ].
+	self assert: diff = 0 description: diff printString, ' of ', pure size printString, ' words differ on the real scene'
+]

@@ -117,3 +117,77 @@ MKRasterLib >> macLibraryName [
 MKRasterLib >> win32LibraryName [
 	^ MKNativeLibrary resolve: 'mkraster.dll'
 ]
+
+{ #category : 'abi' }
+MKRasterLib class >> magic2 [
+	"the round 25 entry points have their own structs, so they have their own magic"
+	^ 16r4D4B5232
+]
+
+{ #category : 'abi' }
+MKRasterLib class >> version2 [
+	^ 2
+]
+
+{ #category : 'abi' }
+MKRasterLib class >> expectedAbi2 [
+	"what MK3DNativeRasterizer writes: magic, version, sizeof frame, sizeof part, offset of the
+	frame's parts/out/stats pointers, offset of the part's rotation, colour and alpha. mkr2_abi
+	answers these ten numbers so a moved field is a load error, not a frame of noise."
+	^ { self magic2. self version2. 264. 216. 240. 248. 256. 56. 160. 184 }
+]
+
+{ #category : 'abi' }
+MKRasterLib class >> abiNames2 [
+	^ #('magic' 'version' 'sizeof frame' 'sizeof part' 'offset frame.parts' 'offset frame.out' 'offset frame.stats' 'offset part.rotCos' 'offset part.color' 'offset part.alpha')
+]
+
+{ #category : 'abi' }
+MKRasterLib >> abi2Into: out n: n [
+	^ self ffiCall: #(uint32 mkr2_abi (void* out, int32 n))
+]
+
+{ #category : 'abi' }
+MKRasterLib >> abi2 [
+	| out |
+	out := ByteArray new: 40.
+	self abi2Into: out n: 10.
+	^ (1 to: 10) collect: [ :i | out longAt: (i - 1) * 4 + 1 bigEndian: false ]
+]
+
+{ #category : 'abi' }
+MKRasterLib >> mkr2CheckAbi [
+	"answers self when the round 25 structs match this image, raises with the field that moved otherwise"
+	| actual expected problems |
+	expected := self class expectedAbi2.
+	actual := [ self abi2 ] on: Error do: [ :e | nil ].
+	actual isNil ifTrue: [ Error signal: 'libmkraster did not answer mkr2_abi' ].
+	problems := OrderedCollection new.
+	expected withIndexDo: [ :e :i | | a |
+		a := actual at: i.
+		e = a ifFalse: [
+			problems add: (self class abiNames2 at: i ifAbsent: [ i printString ]), ': expected ', e printString, ' got ', a printString ] ].
+	problems isEmpty ifFalse: [
+		Error signal: 'libmkraster round 25 ABI mismatch: ', (problems inject: '' into: [ :a :b | a, b, '; ' ]) ].
+	^ self
+]
+
+{ #category : 'operations' }
+MKRasterLib >> open: w h: h [
+	^ self ffiCall: #(void* mkr2_open (int32 w, int32 h))
+]
+
+{ #category : 'operations' }
+MKRasterLib >> close: p [
+	^ self ffiCall: #(void mkr2_close (void* p))
+]
+
+{ #category : 'operations' }
+MKRasterLib >> frame: p f: f [
+	^ self ffiCall: #(int32 mkr2_frame (void* p, void* f))
+]
+
+{ #category : 'operations' }
+MKRasterLib >> project: f points: xyz n: n out: out ok: ok [
+	^ self ffiCall: #(int32 mkr2_project (void* f, void* xyz, int32 n, void* out, void* ok))
+]
