@@ -87,7 +87,7 @@ MK3DAbiTest >> testTheDefinitionSignatureIsPinned [
 	"the signature is a hash of native/mkr2_layout.json. Editing the json changes it, so the suite
 	fails until someone looks at the new layout, bumps the version and updates this literal: that is
 	the ABI discipline, in one line that cannot be satisfied by accident."
-	self assert: MKRasterLayout signature = 'd7773dddb1af169b3e6ec9de370ded7bc52b2ecb4853fc3645be279343c67484'
+	self assert: MKRasterLayout signature = '3828b6d337a59ad78c68961122cb87db1c1c4aec1289670d02ce4fdbfb9f9a06'
 ]
 
 { #category : 'layout' }
@@ -135,4 +135,34 @@ MK3DAbiTest >> testTheFlagBitsAreTheOnesTheLibraryReads [
 	self assert: MKRasterLayout outBgra = 1.
 	self assert: MKRasterLayout directFlag = 2.
 	self assert: MKRasterLayout maxDim = 8192
+]
+
+{ #category : 'tests' }
+MK3DAbiTest >> testTheRound24RecordIsGeneratedFromTheSameDefinition [
+	"round 30: the legacy eight numbers and the three round 24 structs were the last hand written
+	copies of a layout. They are generated now, and the wire format is unchanged: the same magic,
+	the same version and the same eight numbers round 24 shipped."
+	| abi |
+	abi := MKRasterLayout abi1.
+	self assert: abi size = 8.
+	self assert: abi equals: { 16r4D4B5231. 1. 144. 56. 16. 112. 16. 32 }.
+	self assert: MKRasterLib expectedAbi equals: abi.
+	self assert: MKRasterLib magic equals: 16r4D4B5231.
+	self assert: MKRasterLib version equals: 1.
+	self assert: MKRasterLayout cameraSize equals: 144.
+	self assert: MKRasterLayout meshSize equals: 56.
+	self assert: MKRasterLayout statsSize equals: 16
+]
+
+{ #category : 'tests' }
+MK3DAbiTest >> testTheLegacyAndTheCurrentRecordShareOneDefinition [
+	"one json, one generator: both records come out of native/mkr2_layout.json, so neither can be
+	edited by hand without the build refusing it"
+	| names |
+	names := MKRasterLayout abiNames1.
+	self assert: names size = 8.
+	self assert: names first equals: 'magic'.
+	self assert: names last equals: 'offset mesh.idx'.
+	self assert: MKRasterLayout meshIdx equals: 32.
+	self assert: MKRasterLayout cameraFocal equals: 112
 ]

@@ -4,6 +4,24 @@
 
 Built from CHANGELOG.md, NOTICE, DESIGN_*.md, the .cls/.st sources and the gallery file (mkt/mk_tk_gallery.st), counted by script on the final tree. Status words: DONE = works and was rendered and looked at; PARTIAL = works with stated gaps; MINIMAL = thin or unproven. Nothing here is a claim from memory that I could check in the files; where I could not check, it says so.
 
+## 0a. Round notes index (25 to 30)
+
+The rounds after the pre-refactor inventory below. Each note is the record of what shipped, what was
+measured and what was refused; this table is the index, so a note that is missing here is missing from
+the record.
+
+| Round | Note | What it settled |
+|---|---|---|
+| 25 | [`ROUND25_NATIVE_RASTERISER.md`](ROUND25_NATIVE_RASTERISER.md) | The native depth path in C++ (`libmkraster`, `mkr2_frame`), the per-vertex pipeline moved across, the Athens blit named as the next bottleneck. |
+| 26 | [`ROUND26_LOOK.md`](ROUND26_LOOK.md) | The studio look (reflection band), the baked per-vertex AO and the contact shadow; `Mkr2Part` grew the AO pointer, version 3. |
+| 27 | [`ROUND27_CANVAS_WRITE.md`](ROUND27_CANVAS_WRITE.md) | The frame written straight into the canvas surface, the band evaluated per pixel, the row stride (version 5), and the rotated part whose flat faces never filled. The note was compiled in round 30 from the three round 27 commits. |
+| 28 | [`ROUND28_PATH_SELECTION.md`](ROUND28_PATH_SELECTION.md) | One protocol for the rasteriser paths and the scene asking for a path instead of naming a class; the direct write turned off in the template. |
+| 29 | [`ROUND29_ONE_RECORD.md`](ROUND29_ONE_RECORD.md) | `native/mkr2_layout.json` as the one definition of the mkr2 record, `scripts/gen_abi.py`, the direct write where the transform is the identity, the pipeline measured. |
+| 30 | [`ROUND30_SCALED_COMPOSITE.md`](ROUND30_SCALED_COMPOSITE.md) | The round 24 record (the eight numbers `mkr_abi` answers and the three structs) generated from the same definition; the 0.5 composite measured and refused, with the rule table and the impulse response. |
+
+Round 27 shipped without a note; round 30 compiled one from its three commits, so every round from 25 on
+now has a file and every file above is reachable from this table.
+
 ## 0. Numbers
 
 | Item | Count |

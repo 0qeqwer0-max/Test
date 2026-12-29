@@ -20,7 +20,7 @@ Class {
 
 { #category : 'generated' }
 MKRasterLayout class >> signature [
-	^ 'd7773dddb1af169b3e6ec9de370ded7bc52b2ecb4853fc3645be279343c67484'
+	^ '3828b6d337a59ad78c68961122cb87db1c1c4aec1289670d02ce4fdbfb9f9a06'
 ]
 
 { #category : 'generated' }
@@ -417,4 +417,191 @@ MKRasterLayout class >> fields [
 		#( 'partRoughness' 216 8 'double' )
 		#( 'partAo' 224 8 'const double*' )
 	)
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> magic1 [
+	"the round 24 entry points: mkr_abi"
+	^ 16r4D4B5231
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> version1 [
+	^ 1
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraSize [
+	^ 144
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraWidth [
+	"offset of MkrCamera.width, 4 bytes"
+	^ 0
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraHeight [
+	"offset of MkrCamera.height, 4 bytes"
+	^ 4
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraSamples [
+	"offset of MkrCamera.samples, 4 bytes"
+	^ 8
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraFlags [
+	"offset of MkrCamera.flags, 4 bytes"
+	^ 12
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraEye [
+	"offset of MkrCamera.eye, 24 bytes"
+	^ 16
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraRight [
+	"offset of MkrCamera.right, 24 bytes"
+	^ 40
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraUp [
+	"offset of MkrCamera.up, 24 bytes"
+	^ 64
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraForward [
+	"offset of MkrCamera.forward, 24 bytes"
+	^ 88
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraFocal [
+	"offset of MkrCamera.focal, 8 bytes"
+	^ 112
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraCx [
+	"offset of MkrCamera.cx, 8 bytes"
+	^ 120
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraCy [
+	"offset of MkrCamera.cy, 8 bytes"
+	^ 128
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> cameraNearZ [
+	"offset of MkrCamera.nearZ, 8 bytes"
+	^ 136
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> meshSize [
+	^ 56
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> meshVerts [
+	"offset of MkrMesh.verts, 8 bytes"
+	^ 0
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> meshNormals [
+	"offset of MkrMesh.normals, 8 bytes"
+	^ 8
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> meshColors [
+	"offset of MkrMesh.colors, 8 bytes"
+	^ 16
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> meshNverts [
+	"offset of MkrMesh.nverts, 4 bytes"
+	^ 24
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> meshIdx [
+	"offset of MkrMesh.idx, 8 bytes"
+	^ 32
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> meshNidx [
+	"offset of MkrMesh.nidx, 4 bytes"
+	^ 40
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> meshFlatColor [
+	"offset of MkrMesh.flatColor, 4 bytes"
+	^ 44
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> meshAlpha [
+	"offset of MkrMesh.alpha, 4 bytes"
+	^ 48
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> meshPad [
+	"offset of MkrMesh.pad, 4 bytes"
+	^ 52
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> statsSize [
+	^ 16
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> statsDrawn [
+	"offset of MkrStats.drawn, 4 bytes"
+	^ 0
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> statsTriangles [
+	"offset of MkrStats.triangles, 4 bytes"
+	^ 4
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> statsCulled [
+	"offset of MkrStats.culled, 4 bytes"
+	^ 8
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> statsStatus [
+	"offset of MkrStats.status, 4 bytes"
+	^ 12
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> abi1 [
+	"the numbers mkr_abi answers, in the order the definition lists them"
+	^ { self magic1. self version1. self cameraSize. self meshSize. self statsSize. self cameraFocal. self cameraEye. self meshIdx }
+]
+
+{ #category : 'generated' }
+MKRasterLayout class >> abiNames1 [
+	^ #( 'magic' 'version' 'sizeof camera' 'sizeof mesh' 'sizeof stats' 'offset camera.focal' 'offset camera.eye' 'offset mesh.idx' )
 ]

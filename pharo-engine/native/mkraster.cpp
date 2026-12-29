@@ -20,52 +20,25 @@
 #include <cmath>
 #include <new>
 
-#define MKR_MAGIC 0x4D4B5231
-#define MKR_VERSION 1
-
-// flags
-#define MKR_TWO_SIDED 1   // draw back faces by swapping the winding, as MK3DRasterizer>>triangleA: does
-#define MKR_CAIRO_OUT 4   // output premultiplied BGRA (cairo ARGB32) instead of the Form order A,R,G,B
-
-typedef struct {
-    int32_t width, height;      // logical canvas
-    int32_t samples;            // 1 or 2 (2 renders at twice the size and filters down)
-    int32_t flags;
-    double  eye[3], right[3], up[3], forward[3];
-    double  focal, cx, cy, nearZ;
-} MkrCamera;
-
-typedef struct {
-    const float*    verts;      // n*3, world space: the image has already rotated and moved the part
-    const float*    normals;    // n*3, or NULL (reserved: per-pixel lighting)
-    const uint32_t* colors;     // n ARGB per-vertex words, or NULL for flatColor
-    int32_t         nverts;
-    const uint32_t* idx;        // triangles, three indices each
-    int32_t         nidx;
-    uint32_t        flatColor;
-    float           alpha;      // < 1 skips the mesh, the same rule as the depth path in the image
-    int32_t         pad;
-} MkrMesh;
-
-typedef struct {
-    int32_t drawn;      // pixels written
-    int32_t triangles;  // triangles filled
-    int32_t culled;     // back faces or fully off screen
-    int32_t status;     // 0, or the negative code of the last failure
-} MkrStats;
+// Round 30: the record below is no longer written here. MkrCamera, MkrMesh, MkrStats, the magic, the
+// version, the flag bits and the eight numbers mkr_abi answers are generated from
+// native/mkr2_layout.json by scripts/gen_abi.py, the same definition the round 29 record comes from,
+// and scripts/build_native.sh refuses to compile a stale header. The wire format is unchanged: the
+// same magic, version and eight numbers as round 24 shipped.
+#include "mkr2_layout.h"
 
 extern "C" {
 
 uint32_t mkr_abi(int32_t* out, int32_t n) {
-    if (!out || n < 8) return 0;
+    // the list is generated: magic, version, then MKR_ABI_FIELDS, so the order the image reads and
+    // the order this answers cannot disagree, and a field that moves is a build error in the header
+    int32_t i = 2;
+    if (!out || n < MKR_ABI_COUNT) return 0;
     out[0] = (int32_t)MKR_MAGIC;
-    out[1] = MKR_VERSION;
-    out[2] = (int32_t)sizeof(MkrCamera);
-    out[3] = (int32_t)sizeof(MkrMesh);
-    out[4] = (int32_t)sizeof(MkrStats);
-    out[5] = (int32_t)offsetof(MkrCamera, focal);
-    out[6] = (int32_t)offsetof(MkrCamera, eye);
-    out[7] = (int32_t)offsetof(MkrMesh, idx);
+    out[1] = (int32_t)MKR_VERSION;
+#define MKR_ABI_EMIT(v) out[i++] = (int32_t)(v);
+    MKR_ABI_FIELDS(MKR_ABI_EMIT)
+#undef MKR_ABI_EMIT
     return MKR_MAGIC;
 }
 

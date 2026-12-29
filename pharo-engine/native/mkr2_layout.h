@@ -143,4 +143,88 @@ static_assert(offsetof(Mkr2Part, grainFv) == 208, "Mkr2Part.grainFv moved");
 static_assert(offsetof(Mkr2Part, roughness) == 216, "Mkr2Part.roughness moved");
 static_assert(offsetof(Mkr2Part, ao) == 224, "Mkr2Part.ao moved");
 
+// The round 24 record, mkr_abi: the same definition, the same generated header. Before round 30
+// these structs and these eight numbers were written by hand in mkraster.cpp and in
+// MKRasterLib class>>expectedAbi, which was the last pair of copies left. The wire format is
+// unchanged: the same magic, the same version and the same eight numbers.
+#define MKR_MAGIC 0x4D4B5231u
+#define MKR_VERSION 1
+
+// flags
+#define MKR_TWO_SIDED 1  // draw back faces by swapping the winding, as MK3DRasterizer>>triangleA: does
+#define MKR_CAIRO_OUT 4  // output premultiplied BGRA (cairo ARGB32) instead of the Form order A,R,G,B
+
+typedef struct {
+    int32_t width;             // 0  logical canvas
+    int32_t height;            // 4
+    int32_t samples;           // 8  1 or 2 (2 renders at twice the size and filters down)
+    int32_t flags;             // 12
+    double eye[3];             // 16
+    double right[3];           // 40
+    double up[3];              // 64
+    double forward[3];         // 88
+    double focal;              // 112
+    double cx;                 // 120
+    double cy;                 // 128
+    double nearZ;              // 136
+} MkrCamera;  // 144 bytes
+
+typedef struct {
+    const float* verts;        // 0  n*3, world space: the image has already rotated and moved the part
+    const float* normals;      // 8  n*3, or NULL (reserved: per-pixel lighting)
+    const uint32_t* colors;    // 16  n ARGB per-vertex words, or NULL for flatColor
+    int32_t nverts;            // 24
+    const uint32_t* idx;       // 32  triangles, three indices each
+    int32_t nidx;              // 40
+    uint32_t flatColor;        // 44
+    float alpha;               // 48  < 1 skips the mesh, the same rule as the depth path in the image
+    int32_t pad;               // 52
+} MkrMesh;  // 56 bytes
+
+typedef struct {
+    int32_t drawn;             // 0  pixels written
+    int32_t triangles;         // 4  triangles filled
+    int32_t culled;            // 8  back faces or fully off screen
+    int32_t status;            // 12  0, or the negative code of the last failure
+} MkrStats;  // 16 bytes
+
+// the numbers mkr_abi answers, after magic and version, in this order
+#define MKR_ABI_COUNT 8
+#define MKR_ABI_FIELDS(X) \
+    X(sizeof(MkrCamera)) \
+    X(sizeof(MkrMesh)) \
+    X(sizeof(MkrStats)) \
+    X(offsetof(MkrCamera, focal)) \
+    X(offsetof(MkrCamera, eye)) \
+    X(offsetof(MkrMesh, idx))
+
+static_assert(sizeof(MkrCamera) == 144, "MkrCamera size moved");
+static_assert(offsetof(MkrCamera, width) == 0, "MkrCamera.width moved");
+static_assert(offsetof(MkrCamera, height) == 4, "MkrCamera.height moved");
+static_assert(offsetof(MkrCamera, samples) == 8, "MkrCamera.samples moved");
+static_assert(offsetof(MkrCamera, flags) == 12, "MkrCamera.flags moved");
+static_assert(offsetof(MkrCamera, eye) == 16, "MkrCamera.eye moved");
+static_assert(offsetof(MkrCamera, right) == 40, "MkrCamera.right moved");
+static_assert(offsetof(MkrCamera, up) == 64, "MkrCamera.up moved");
+static_assert(offsetof(MkrCamera, forward) == 88, "MkrCamera.forward moved");
+static_assert(offsetof(MkrCamera, focal) == 112, "MkrCamera.focal moved");
+static_assert(offsetof(MkrCamera, cx) == 120, "MkrCamera.cx moved");
+static_assert(offsetof(MkrCamera, cy) == 128, "MkrCamera.cy moved");
+static_assert(offsetof(MkrCamera, nearZ) == 136, "MkrCamera.nearZ moved");
+static_assert(sizeof(MkrMesh) == 56, "MkrMesh size moved");
+static_assert(offsetof(MkrMesh, verts) == 0, "MkrMesh.verts moved");
+static_assert(offsetof(MkrMesh, normals) == 8, "MkrMesh.normals moved");
+static_assert(offsetof(MkrMesh, colors) == 16, "MkrMesh.colors moved");
+static_assert(offsetof(MkrMesh, nverts) == 24, "MkrMesh.nverts moved");
+static_assert(offsetof(MkrMesh, idx) == 32, "MkrMesh.idx moved");
+static_assert(offsetof(MkrMesh, nidx) == 40, "MkrMesh.nidx moved");
+static_assert(offsetof(MkrMesh, flatColor) == 44, "MkrMesh.flatColor moved");
+static_assert(offsetof(MkrMesh, alpha) == 48, "MkrMesh.alpha moved");
+static_assert(offsetof(MkrMesh, pad) == 52, "MkrMesh.pad moved");
+static_assert(sizeof(MkrStats) == 16, "MkrStats size moved");
+static_assert(offsetof(MkrStats, drawn) == 0, "MkrStats.drawn moved");
+static_assert(offsetof(MkrStats, triangles) == 4, "MkrStats.triangles moved");
+static_assert(offsetof(MkrStats, culled) == 8, "MkrStats.culled moved");
+static_assert(offsetof(MkrStats, status) == 12, "MkrStats.status moved");
+
 #endif  // MKR2_LAYOUT_H

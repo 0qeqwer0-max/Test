@@ -10,25 +10,29 @@ Class {
 
 { #category : 'abi' }
 MKRasterLib class >> magic [
-	^ 16r4D4B5231
+	"the round 24 record's magic, from native/mkr2_layout.json through the generator"
+	^ MKRasterLayout magic1
 ]
 
 { #category : 'abi' }
 MKRasterLib class >> version [
-	^ 1
+	"the round 24 record's version: it has not moved since, and it comes from the one definition"
+	^ MKRasterLayout version1
 ]
 
 { #category : 'abi' }
 MKRasterLib class >> expectedAbi [
 	"what this image writes into its ByteArrays: magic, version, sizeof camera, sizeof mesh,
 	sizeof stats, offset of camera focal, offset of camera eye, offset of mesh idx.
-	Any change to a C struct that moves one of these must change this list and the writer with it."
-	^ { self magic. self version. 144. 56. 16. 112. 16. 32 }
+	The list is generated from native/mkr2_layout.json (scripts/gen_abi.py), the same definition the
+	round 29 record comes from and the same one mkraster.cpp compiles its structs from: until round 30
+	this method was a hand copy of the round 24 layout, and so were the structs on the other side.
+	Any change to a C struct that moves one of these must change the definition and the writer with it."
+	^ MKRasterLayout abi1
 ]
 
-{ #category : 'abi' }
 MKRasterLib class >> abiNames [
-	^ #('magic' 'version' 'sizeof camera' 'sizeof mesh' 'sizeof stats' 'offset camera.focal' 'offset camera.eye' 'offset mesh.idx')
+	^ MKRasterLayout abiNames1
 ]
 
 { #category : 'testing' }
