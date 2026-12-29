@@ -278,16 +278,40 @@ static inline double grainHash(double uNow, double vNow, double fu, double fv) {
     return (double)(int32_t)((uint64_t)x & 1023ULL) / 1023.0;
 }
 
+// the per-pixel band's own inputs: three unit normals, three unit view directions, three base colours
+// and the roughness, all pointing into the part's own arrays. A NULL term is the flat fill.
+typedef struct {
+    const double* na; const double* nb; const double* nc;
+    const double* va; const double* vb; const double* vc;
+    const double* ca; const double* cb; const double* cc;
+    double roughness;
+} Mkr2Band;
+
+// MK3DRasterizer>>fillRows:cols:a:b:c:za:zb:zc:ca:cb:cc:area: and fillRowsBand:rows:cols:area: are one
+// kernel: the scanline fill, the depth buffer, the two-sided winding swap, the bounding box clamp and the
+// grain branch are the same code for both, and the band is a term the caller turns on by handing over its
+// inputs instead of a second copy of the loop. Every expression is in the order the image uses and in the
+// order it was in before the merge: the flat call runs the same arithmetic it ran, and the band call adds
+// the same term it added, in the same place.
 static void fillTriangle(Mkr2Run* r,
                          double x0, double y0, double x1, double y1, double x2, double y2,
                          double za, double zb, double zc,
                          uint32_t wa, uint32_t wb, uint32_t wc,
                          double tu0, double tu1, double tu2,
-                         double tv0, double tv1, double tv2) {
+                         double tv0, double tv1, double tv2,
+                         const Mkr2Band* term) {
+    const double* na = term ? term->na : 0; const double* nb = term ? term->nb : 0;
+    const double* nc = term ? term->nc : 0;
+    const double* va = term ? term->va : 0; const double* vb = term ? term->vb : 0;
+    const double* vc = term ? term->vc : 0;
+    const double* ca = term ? term->ca : 0; const double* cb = term ? term->cb : 0;
+    const double* cc = term ? term->cc : 0;
+    const double roughness = term ? term->roughness : 0.0;
     double area = ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0));
     if (std::fabs(area) < 1.0e-9) return;
     if (area < 0) {
-        // two sided: the image swaps b and c (points, depths, words and grain coordinates) and retries
+        // two sided: the image swaps b and c (points, depths, words, grain coordinates and, with the
+        // band on, its three sets of pointers) and retries
         double t;
         t = x1; x1 = x2; x2 = t;
         t = y1; y1 = y2; y2 = t;
@@ -295,6 +319,10 @@ static void fillTriangle(Mkr2Run* r,
         uint32_t u; u = wb; wb = wc; wc = u;
         t = tu1; tu1 = tu2; tu2 = t;
         t = tv1; tv1 = tv2; tv2 = t;
+        const double* d;
+        d = nb; nb = nc; nc = d;
+        d = vb; vb = vc; vc = d;
+        d = cb; cb = cc; cc = d;
         area = ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0));
         if (std::fabs(area) < 1.0e-9) return;
     }
@@ -351,9 +379,38 @@ static void fillTriangle(Mkr2Run* r,
                     int32_t rr = channel8(rF);
                     int32_t gg = channel8(gF);
                     int32_t bb = channel8(bF);
+                    if (term != 0) {
+                        double nx = (((na[0] * e0) + (nb[0] * e1)) + (nc[0] * e2)) * inv;
+                        double ny = (((na[1] * e0) + (nb[1] * e1)) + (nc[1] * e2)) * inv;
+                        double nz = (((na[2] * e0) + (nb[2] * e1)) + (nc[2] * e2)) * inv;
+                        const double nl = std::sqrt(((nx * nx) + (ny * ny)) + (nz * nz));
+                        if (nl > 0.0) { nx = nx / nl; ny = ny / nl; nz = nz / nl; }
+                        double vx = (((va[0] * e0) + (vb[0] * e1)) + (vc[0] * e2)) * inv;
+                        double vy = (((va[1] * e0) + (vb[1] * e1)) + (vc[1] * e2)) * inv;
+                        double vz = (((va[2] * e0) + (vb[2] * e1)) + (vc[2] * e2)) * inv;
+                        const double vl = std::sqrt(((vx * vx) + (vy * vy)) + (vz * vz));
+                        if (vl > 0.0) { vx = vx / vl; vy = vy / vl; vz = vz / vl; }
+                        const double ndv = ((nx * vx) + (ny * vy)) + (nz * vz);
+                        const double sc = 2.0 * ndv;
+                        const double rdy = vy - (ny * sc);
+                        const double t = (rdy - 0.10) / (0.015 + (roughness * 0.20));
+                        double band = 0.0;
+                        if (t <= 1.0 && t >= -1.0) {
+                            const double u = 1.0 - (t * t);
+                            band = (0.6 * (u * u)) * (1.0 - (0.6 * roughness));
+                        }
+                        if (band > 0.0) {
+                            const double br = (((ca[0] * e0) + (cb[0] * e1)) + (cc[0] * e2)) * inv;
+                            const double bg = (((ca[1] * e0) + (cb[1] * e1)) + (cc[1] * e2)) * inv;
+                            const double bbv = (((ca[2] * e0) + (cb[2] * e1)) + (cc[2] * e2)) * inv;
+                            rr = comp255((double)rr + ((band * br) * 255.0));
+                            gg = comp255((double)gg + ((band * bg) * 255.0));
+                            bb = comp255((double)bb + ((band * bbv) * 255.0));
+                        }
+                    }
                     if (amp > 0.0) {
-                        const double nz = grainHash(uNow, vNow, fu, fv);
-                        const double mod = 1.0 + (amp * ((nz * 2.0) - 1.0));
+                        const double nzh = grainHash(uNow, vNow, fu, fv);
+                        const double mod = 1.0 + (amp * ((nzh * 2.0) - 1.0));
                         rr = comp255((double)rr * mod);
                         gg = comp255((double)gg * mod);
                         bb = comp255((double)bb * mod);
@@ -370,9 +427,9 @@ static void fillTriangle(Mkr2Run* r,
     }
 }
 
-// MK3DRasterizer>>fillRowsBand:...: the per-vertex words carry the classic colour, and the reflection
-// band is evaluated at every pixel from the interpolated normal and view direction. Every expression is
-// in the order the image uses: the same edge functions, the same association, the same rounding.
+// the band call: the same kernel with the term turned on. It stays a named entry point because the part
+// loop, the docs and MK3DBandTest all speak of the band fill, and the name now costs one struct and one
+// call instead of a second copy of the loop above.
 static void fillTriangleBand(Mkr2Run* r,
                              double x0, double y0, double x1, double y1, double x2, double y2,
                              double za, double zb, double zc,
@@ -383,120 +440,12 @@ static void fillTriangleBand(Mkr2Run* r,
                              const double* va, const double* vb, const double* vc,
                              const double* ca, const double* cb, const double* cc,
                              double roughness) {
-    double area = ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0));
-    if (std::fabs(area) < 1.0e-9) return;
-    if (area < 0) {
-        double t;
-        t = x1; x1 = x2; x2 = t;
-        t = y1; y1 = y2; y2 = t;
-        t = zb; zb = zc; zc = t;
-        uint32_t u; u = wb; wb = wc; wc = u;
-        t = tu1; tu1 = tu2; tu2 = t;
-        t = tv1; tv1 = tv2; tv2 = t;
-        const double* d;
-        d = nb; nb = nc; nc = d;
-        d = vb; vb = vc; vc = d;
-        d = cb; cb = cc; cc = d;
-        area = ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0));
-        if (std::fabs(area) < 1.0e-9) return;
-    }
-    r->stats[1] += 1;
-
-    const double xmin = x0 < (x1 < x2 ? x1 : x2) ? x0 : (x1 < x2 ? x1 : x2);
-    const double xmax = x0 > (x1 > x2 ? x1 : x2) ? x0 : (x1 > x2 ? x1 : x2);
-    const double ymin = y0 < (y1 < y2 ? y1 : y2) ? y0 : (y1 < y2 ? y1 : y2);
-    const double ymax = y0 > (y1 > y2 ? y1 : y2) ? y0 : (y1 > y2 ? y1 : y2);
-    int32_t minX = (int32_t)std::floor(xmin); if (minX < 0) minX = 0;
-    int32_t maxX = (int32_t)std::ceil(xmax);  if (maxX > r->W - 1) maxX = r->W - 1;
-    int32_t minY = (int32_t)std::floor(ymin); if (minY < 0) minY = 0;
-    int32_t maxY = (int32_t)std::ceil(ymax);  if (maxY > r->H - 1) maxY = r->H - 1;
-    if (minX > maxX || minY > maxY) return;
-
-    const double inv = 1.0 / area;
-    const double d0 = y1 - y2;
-    const double d1 = y2 - y0;
-    const double d2 = y0 - y1;
-    const int32_t r0 = (int32_t)((wa >> 16) & 255), g0 = (int32_t)((wa >> 8) & 255), b0 = (int32_t)(wa & 255);
-    const int32_t r1 = (int32_t)((wb >> 16) & 255), g1 = (int32_t)((wb >> 8) & 255), b1 = (int32_t)(wb & 255);
-    const int32_t r2 = (int32_t)((wc >> 16) & 255), g2 = (int32_t)((wc >> 8) & 255), b2 = (int32_t)(wc & 255);
-    const double amp = r->gAmp, fu = r->gFu, fv = r->gFv;
-    double* depth = r->depth;
-
-    for (int32_t y = minY; y <= maxY; ++y) {
-        const double py = (double)y + 0.5;
-        const double px = (double)minX + 0.5;
-        double e0 = ((x2 - x1) * (py - y1)) - ((y2 - y1) * (px - x1));
-        double e1 = ((x0 - x2) * (py - y2)) - ((y0 - y2) * (px - x2));
-        double e2 = ((x1 - x0) * (py - y0)) - ((y1 - y0) * (px - x0));
-        double zinv = ((e0 * za) + (e1 * zb) + (e2 * zc)) * inv;
-        const double dzinv = ((d0 * za) + (d1 * zb) + (d2 * zc)) * inv;
-        double rF = ((((double)r0 * e0) + ((double)r1 * e1) + ((double)r2 * e2)) * inv) * 65536.0;
-        double gF = ((((double)g0 * e0) + ((double)g1 * e1) + ((double)g2 * e2)) * inv) * 65536.0;
-        double bF = ((((double)b0 * e0) + ((double)b1 * e1) + ((double)b2 * e2)) * inv) * 65536.0;
-        const double dr = ((((double)r0 * d0) + ((double)r1 * d1) + ((double)r2 * d2)) * inv) * 65536.0;
-        const double dg = ((((double)g0 * d0) + ((double)g1 * d1) + ((double)g2 * d2)) * inv) * 65536.0;
-        const double db = ((((double)b0 * d0) + ((double)b1 * d1) + ((double)b2 * d2)) * inv) * 65536.0;
-        double uNow = 0.0, vNow = 0.0, du = 0.0, dv = 0.0;
-        if (amp > 0.0) {
-            uNow = ((tu0 * e0) + (tu1 * e1) + (tu2 * e2)) * inv;
-            vNow = ((tv0 * e0) + (tv1 * e1) + (tv2 * e2)) * inv;
-            du = ((tu0 * d0) + (tu1 * d1) + (tu2 * d2)) * inv;
-            dv = ((tv0 * d0) + (tv1 * d1) + (tv2 * d2)) * inv;
-        }
-        const int32_t rowAt = y * r->W;
-        uint8_t* row = r->out + (size_t)y * (size_t)r->stride;
-        for (int32_t x = minX; x <= maxX; ++x) {
-            if (e0 >= 0.0 && e1 >= 0.0 && e2 >= 0.0) {
-                const int32_t at = rowAt + x;
-                if (depth[at] < zinv) {
-                    depth[at] = zinv;
-                    int32_t rr = channel8(rF);
-                    int32_t gg = channel8(gF);
-                    int32_t bb = channel8(bF);
-                    double nx = (((na[0] * e0) + (nb[0] * e1)) + (nc[0] * e2)) * inv;
-                    double ny = (((na[1] * e0) + (nb[1] * e1)) + (nc[1] * e2)) * inv;
-                    double nz = (((na[2] * e0) + (nb[2] * e1)) + (nc[2] * e2)) * inv;
-                    const double nl = std::sqrt(((nx * nx) + (ny * ny)) + (nz * nz));
-                    if (nl > 0.0) { nx = nx / nl; ny = ny / nl; nz = nz / nl; }
-                    double vx = (((va[0] * e0) + (vb[0] * e1)) + (vc[0] * e2)) * inv;
-                    double vy = (((va[1] * e0) + (vb[1] * e1)) + (vc[1] * e2)) * inv;
-                    double vz = (((va[2] * e0) + (vb[2] * e1)) + (vc[2] * e2)) * inv;
-                    const double vl = std::sqrt(((vx * vx) + (vy * vy)) + (vz * vz));
-                    if (vl > 0.0) { vx = vx / vl; vy = vy / vl; vz = vz / vl; }
-                    const double ndv = ((nx * vx) + (ny * vy)) + (nz * vz);
-                    const double sc = 2.0 * ndv;
-                    const double rdy = vy - (ny * sc);
-                    const double t = (rdy - 0.10) / (0.015 + (roughness * 0.20));
-                    double band = 0.0;
-                    if (t <= 1.0 && t >= -1.0) {
-                        const double u = 1.0 - (t * t);
-                        band = (0.6 * (u * u)) * (1.0 - (0.6 * roughness));
-                    }
-                    if (band > 0.0) {
-                        const double br = (((ca[0] * e0) + (cb[0] * e1)) + (cc[0] * e2)) * inv;
-                        const double bg = (((ca[1] * e0) + (cb[1] * e1)) + (cc[1] * e2)) * inv;
-                        const double bbv = (((ca[2] * e0) + (cb[2] * e1)) + (cc[2] * e2)) * inv;
-                        rr = comp255((double)rr + ((band * br) * 255.0));
-                        gg = comp255((double)gg + ((band * bg) * 255.0));
-                        bb = comp255((double)bb + ((band * bbv) * 255.0));
-                    }
-                    if (amp > 0.0) {
-                        const double nzh = grainHash(uNow, vNow, fu, fv);
-                        const double mod = 1.0 + (amp * ((nzh * 2.0) - 1.0));
-                        rr = comp255((double)rr * mod);
-                        gg = comp255((double)gg * mod);
-                        bb = comp255((double)bb * mod);
-                    }
-                    putPixel(r, row + (size_t)x * 4, rr, gg, bb);
-                    r->stats[0] += 1;
-                }
-            }
-            e0 += d0; e1 += d1; e2 += d2;
-            zinv += dzinv;
-            rF += dr; gF += dg; bF += db;
-            if (amp > 0.0) { uNow += du; vNow += dv; }
-        }
-    }
+    Mkr2Band term;
+    term.na = na; term.nb = nb; term.nc = nc;
+    term.va = va; term.vb = vb; term.vc = vc;
+    term.ca = ca; term.cb = cb; term.cc = cc;
+    term.roughness = roughness;
+    fillTriangle(r, x0, y0, x1, y1, x2, y2, za, zb, zc, wa, wb, wc, tu0, tu1, tu2, tv0, tv1, tv2, &term);
 }
 
 // MK3DRasterizer>>uvFor:mesh: on the model space vertices of one face
@@ -718,7 +667,8 @@ static int32_t renderParts(Mkr2Ctx* ctx, const Mkr2Frame* f, double* depth, uint
                              ctx->dep[i0], ctx->dep[i1], ctx->dep[i2],
                              w0, w1, w2,
                              ctx->uu[0], ctx->uu[k], ctx->uu[k + 1],
-                             ctx->vv[0], ctx->vv[k], ctx->vv[k + 1]);
+                             ctx->vv[0], ctx->vv[k], ctx->vv[k + 1],
+                             0);   // no band: the flat fill is the same kernel with the term off
                 }
             }
         }

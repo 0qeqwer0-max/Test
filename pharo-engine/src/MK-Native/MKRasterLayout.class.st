@@ -9,7 +9,8 @@ first) when either is stale. The layout here is the one definition of the mkr2 r
 structs are generated from it, the byte writers in MK3DNativeRasterizer read their offsets from
 the accessors below instead of carrying literals, and MKRasterLib class>>expectedAbi2 is the
 same list. The signature is a hash of the definition: a test pins it, so a field that moves
-fails the suite until someone bumps the version and updates the pin on purpose.
+fails the suite until someone bumps the version and updates the pin on purpose. Every accessor
+below is one line: the record is a table, and this is its Pharo reading.
 "
 Class {
 	#name : 'MKRasterLayout',
@@ -19,589 +20,145 @@ Class {
 }
 
 { #category : 'generated' }
-MKRasterLayout class >> signature [
-	^ '1ba5b3f290a722dc007b5aff259aae81b0f4d0d35feaff1569e5836390525a51'
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> magic [
-	^ 16r4D4B5232
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> version [
-	^ 6
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> maxDim [
-	^ 8192
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> outBgra [
-	^ 1
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> directFlag [
-	^ 2
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameSize [
-	^ 280
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameEye [
-	"offset of Mkr2Frame.eye, 24 bytes"
-	^ 0
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameRight [
-	"offset of Mkr2Frame.right, 24 bytes"
-	^ 24
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameUp [
-	"offset of Mkr2Frame.up, 24 bytes"
-	^ 48
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameForward [
-	"offset of Mkr2Frame.forward, 24 bytes"
-	^ 72
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameFocal [
-	"offset of Mkr2Frame.focal, 8 bytes"
-	^ 96
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameCx [
-	"offset of Mkr2Frame.cx, 8 bytes"
-	^ 104
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameCy [
-	"offset of Mkr2Frame.cy, 8 bytes"
-	^ 112
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameNearZ [
-	"offset of Mkr2Frame.nearZ, 8 bytes"
-	^ 120
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameLight [
-	"offset of Mkr2Frame.light, 24 bytes"
-	^ 128
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameFill [
-	"offset of Mkr2Frame.fill, 24 bytes"
-	^ 152
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameAmbient [
-	"offset of Mkr2Frame.ambient, 8 bytes"
-	^ 176
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameDiffuse [
-	"offset of Mkr2Frame.diffuse, 8 bytes"
-	^ 184
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameFillStrength [
-	"offset of Mkr2Frame.fillStrength, 8 bytes"
-	^ 192
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameRimStrength [
-	"offset of Mkr2Frame.rimStrength, 8 bytes"
-	^ 200
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameSpecular [
-	"offset of Mkr2Frame.specular, 8 bytes"
-	^ 208
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameShininess [
-	"offset of Mkr2Frame.shininess, 4 bytes"
-	^ 216
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameWidth [
-	"offset of Mkr2Frame.width, 4 bytes"
-	^ 220
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameHeight [
-	"offset of Mkr2Frame.height, 4 bytes"
-	^ 224
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameSamples [
-	"offset of Mkr2Frame.samples, 4 bytes"
-	^ 228
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameFlags [
-	"offset of Mkr2Frame.flags, 4 bytes"
-	^ 232
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameNparts [
-	"offset of Mkr2Frame.nparts, 4 bytes"
-	^ 236
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameParts [
-	"offset of Mkr2Frame.parts, 8 bytes"
-	^ 240
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameOut [
-	"offset of Mkr2Frame.out, 8 bytes"
-	^ 248
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameStats [
-	"offset of Mkr2Frame.stats, 8 bytes"
-	^ 256
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameStudio [
-	"offset of Mkr2Frame.studio, 4 bytes"
-	^ 264
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameAo [
-	"offset of Mkr2Frame.ao, 4 bytes"
-	^ 268
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameBand [
-	"offset of Mkr2Frame.band, 4 bytes"
-	^ 272
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> frameStride [
-	"offset of Mkr2Frame.stride, 4 bytes"
-	^ 276
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partSize [
-	^ 232
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partVerts [
-	"offset of Mkr2Part.verts, 8 bytes"
-	^ 0
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partNormals [
-	"offset of Mkr2Part.normals, 8 bytes"
-	^ 8
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partColors [
-	"offset of Mkr2Part.colors, 8 bytes"
-	^ 16
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partFaceStart [
-	"offset of Mkr2Part.faceStart, 8 bytes"
-	^ 24
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partFaceIdx [
-	"offset of Mkr2Part.faceIdx, 8 bytes"
-	^ 32
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partNverts [
-	"offset of Mkr2Part.nverts, 4 bytes"
-	^ 40
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partNfaces [
-	"offset of Mkr2Part.nfaces, 4 bytes"
-	^ 44
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partSmooth [
-	"offset of Mkr2Part.smooth, 4 bytes"
-	^ 48
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partPad0 [
-	"offset of Mkr2Part.pad0, 4 bytes"
-	^ 52
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partRotCos [
-	"offset of Mkr2Part.rotCos, 24 bytes"
-	^ 56
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partRotSin [
-	"offset of Mkr2Part.rotSin, 24 bytes"
-	^ 80
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partPos [
-	"offset of Mkr2Part.pos, 24 bytes"
-	^ 104
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partExplodeDir [
-	"offset of Mkr2Part.explodeDir, 24 bytes"
-	^ 128
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partExplodeAmount [
-	"offset of Mkr2Part.explodeAmount, 8 bytes"
-	^ 152
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partColor [
-	"offset of Mkr2Part.color, 24 bytes"
-	^ 160
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partAlpha [
-	"offset of Mkr2Part.alpha, 8 bytes"
-	^ 184
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partGrainAmp [
-	"offset of Mkr2Part.grainAmp, 8 bytes"
-	^ 192
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partGrainFu [
-	"offset of Mkr2Part.grainFu, 8 bytes"
-	^ 200
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partGrainFv [
-	"offset of Mkr2Part.grainFv, 8 bytes"
-	^ 208
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partRoughness [
-	"offset of Mkr2Part.roughness, 8 bytes"
-	^ 216
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> partAo [
-	"offset of Mkr2Part.ao, 8 bytes"
-	^ 224
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> abi2 [
-	"the numbers mkr2_abi answers, in the order the definition lists them"
-	^ { self magic. self version. self frameSize. self partSize. self frameParts. self frameOut. self frameStats. self partRotCos. self partColor. self partAlpha. self partAo. self frameAo. self frameBand. self frameStride }
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> abiNames2 [
-	^ #( 'magic' 'version' 'sizeof frame' 'sizeof part' 'frame.parts' 'frame.out' 'frame.stats' 'part.rotCos' 'part.color' 'part.alpha' 'part.ao' 'frame.ao' 'frame.band' 'frame.stride' )
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> fields [
-	"the record as the definition lists it: name, offset, size and C type per field"
-	^ #(
-		#( 'frameEye' 0 24 'double' )
-		#( 'frameRight' 24 24 'double' )
-		#( 'frameUp' 48 24 'double' )
-		#( 'frameForward' 72 24 'double' )
-		#( 'frameFocal' 96 8 'double' )
-		#( 'frameCx' 104 8 'double' )
-		#( 'frameCy' 112 8 'double' )
-		#( 'frameNearZ' 120 8 'double' )
-		#( 'frameLight' 128 24 'double' )
-		#( 'frameFill' 152 24 'double' )
-		#( 'frameAmbient' 176 8 'double' )
-		#( 'frameDiffuse' 184 8 'double' )
-		#( 'frameFillStrength' 192 8 'double' )
-		#( 'frameRimStrength' 200 8 'double' )
-		#( 'frameSpecular' 208 8 'double' )
-		#( 'frameShininess' 216 4 'int32_t' )
-		#( 'frameWidth' 220 4 'int32_t' )
-		#( 'frameHeight' 224 4 'int32_t' )
-		#( 'frameSamples' 228 4 'int32_t' )
-		#( 'frameFlags' 232 4 'int32_t' )
-		#( 'frameNparts' 236 4 'int32_t' )
-		#( 'frameParts' 240 8 'const void*' )
-		#( 'frameOut' 248 8 'uint8_t*' )
-		#( 'frameStats' 256 8 'int32_t*' )
-		#( 'frameStudio' 264 4 'int32_t' )
-		#( 'frameAo' 268 4 'int32_t' )
-		#( 'frameBand' 272 4 'int32_t' )
-		#( 'frameStride' 276 4 'int32_t' )
-		#( 'partVerts' 0 8 'const double*' )
-		#( 'partNormals' 8 8 'const double*' )
-		#( 'partColors' 16 8 'const double*' )
-		#( 'partFaceStart' 24 8 'const int32_t*' )
-		#( 'partFaceIdx' 32 8 'const int32_t*' )
-		#( 'partNverts' 40 4 'int32_t' )
-		#( 'partNfaces' 44 4 'int32_t' )
-		#( 'partSmooth' 48 4 'int32_t' )
-		#( 'partPad0' 52 4 'int32_t' )
-		#( 'partRotCos' 56 24 'double' )
-		#( 'partRotSin' 80 24 'double' )
-		#( 'partPos' 104 24 'double' )
-		#( 'partExplodeDir' 128 24 'double' )
-		#( 'partExplodeAmount' 152 8 'double' )
-		#( 'partColor' 160 24 'double' )
-		#( 'partAlpha' 184 8 'double' )
-		#( 'partGrainAmp' 192 8 'double' )
-		#( 'partGrainFu' 200 8 'double' )
-		#( 'partGrainFv' 208 8 'double' )
-		#( 'partRoughness' 216 8 'double' )
-		#( 'partAo' 224 8 'const double*' )
-	)
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> magic1 [
-	"the round 24 entry points: mkr_abi"
-	^ 16r4D4B5231
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> version1 [
-	^ 1
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraSize [
-	^ 144
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraWidth [
-	"offset of MkrCamera.width, 4 bytes"
-	^ 0
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraHeight [
-	"offset of MkrCamera.height, 4 bytes"
-	^ 4
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraSamples [
-	"offset of MkrCamera.samples, 4 bytes"
-	^ 8
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraFlags [
-	"offset of MkrCamera.flags, 4 bytes"
-	^ 12
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraEye [
-	"offset of MkrCamera.eye, 24 bytes"
-	^ 16
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraRight [
-	"offset of MkrCamera.right, 24 bytes"
-	^ 40
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraUp [
-	"offset of MkrCamera.up, 24 bytes"
-	^ 64
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraForward [
-	"offset of MkrCamera.forward, 24 bytes"
-	^ 88
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraFocal [
-	"offset of MkrCamera.focal, 8 bytes"
-	^ 112
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraCx [
-	"offset of MkrCamera.cx, 8 bytes"
-	^ 120
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraCy [
-	"offset of MkrCamera.cy, 8 bytes"
-	^ 128
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> cameraNearZ [
-	"offset of MkrCamera.nearZ, 8 bytes"
-	^ 136
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> meshSize [
-	^ 56
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> meshVerts [
-	"offset of MkrMesh.verts, 8 bytes"
-	^ 0
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> meshNormals [
-	"offset of MkrMesh.normals, 8 bytes"
-	^ 8
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> meshColors [
-	"offset of MkrMesh.colors, 8 bytes"
-	^ 16
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> meshNverts [
-	"offset of MkrMesh.nverts, 4 bytes"
-	^ 24
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> meshIdx [
-	"offset of MkrMesh.idx, 8 bytes"
-	^ 32
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> meshNidx [
-	"offset of MkrMesh.nidx, 4 bytes"
-	^ 40
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> meshFlatColor [
-	"offset of MkrMesh.flatColor, 4 bytes"
-	^ 44
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> meshAlpha [
-	"offset of MkrMesh.alpha, 4 bytes"
-	^ 48
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> meshPad [
-	"offset of MkrMesh.pad, 4 bytes"
-	^ 52
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> statsSize [
-	^ 16
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> statsDrawn [
-	"offset of MkrStats.drawn, 4 bytes"
-	^ 0
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> statsTriangles [
-	"offset of MkrStats.triangles, 4 bytes"
-	^ 4
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> statsCulled [
-	"offset of MkrStats.culled, 4 bytes"
-	^ 8
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> statsStatus [
-	"offset of MkrStats.status, 4 bytes"
-	^ 12
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> abi1 [
-	"the numbers mkr_abi answers, in the order the definition lists them"
-	^ { self magic1. self version1. self cameraSize. self meshSize. self statsSize. self cameraFocal. self cameraEye. self meshIdx }
-]
-
-{ #category : 'generated' }
-MKRasterLayout class >> abiNames1 [
-	^ #( 'magic' 'version' 'sizeof camera' 'sizeof mesh' 'sizeof stats' 'offset camera.focal' 'offset camera.eye' 'offset mesh.idx' )
-]
+MKRasterLayout class >> signature [ ^ '1ba5b3f290a722dc007b5aff259aae81b0f4d0d35feaff1569e5836390525a51' ]
+MKRasterLayout class >> magic [ ^ 16r4D4B5232 ]
+MKRasterLayout class >> version [ ^ 6 ]
+MKRasterLayout class >> maxDim [ ^ 8192 ]
+MKRasterLayout class >> outBgra [ ^ 1 ]
+MKRasterLayout class >> directFlag [ ^ 2 ]
+MKRasterLayout class >> frameSize [ ^ 280 ]
+MKRasterLayout class >> frameEye [ ^ 0 ]
+MKRasterLayout class >> frameRight [ ^ 24 ]
+MKRasterLayout class >> frameUp [ ^ 48 ]
+MKRasterLayout class >> frameForward [ ^ 72 ]
+MKRasterLayout class >> frameFocal [ ^ 96 ]
+MKRasterLayout class >> frameCx [ ^ 104 ]
+MKRasterLayout class >> frameCy [ ^ 112 ]
+MKRasterLayout class >> frameNearZ [ ^ 120 ]
+MKRasterLayout class >> frameLight [ ^ 128 ]
+MKRasterLayout class >> frameFill [ ^ 152 ]
+MKRasterLayout class >> frameAmbient [ ^ 176 ]
+MKRasterLayout class >> frameDiffuse [ ^ 184 ]
+MKRasterLayout class >> frameFillStrength [ ^ 192 ]
+MKRasterLayout class >> frameRimStrength [ ^ 200 ]
+MKRasterLayout class >> frameSpecular [ ^ 208 ]
+MKRasterLayout class >> frameShininess [ ^ 216 ]
+MKRasterLayout class >> frameWidth [ ^ 220 ]
+MKRasterLayout class >> frameHeight [ ^ 224 ]
+MKRasterLayout class >> frameSamples [ ^ 228 ]
+MKRasterLayout class >> frameFlags [ ^ 232 ]
+MKRasterLayout class >> frameNparts [ ^ 236 ]
+MKRasterLayout class >> frameParts [ ^ 240 ]
+MKRasterLayout class >> frameOut [ ^ 248 ]
+MKRasterLayout class >> frameStats [ ^ 256 ]
+MKRasterLayout class >> frameStudio [ ^ 264 ]
+MKRasterLayout class >> frameAo [ ^ 268 ]
+MKRasterLayout class >> frameBand [ ^ 272 ]
+MKRasterLayout class >> frameStride [ ^ 276 ]
+MKRasterLayout class >> partSize [ ^ 232 ]
+MKRasterLayout class >> partVerts [ ^ 0 ]
+MKRasterLayout class >> partNormals [ ^ 8 ]
+MKRasterLayout class >> partColors [ ^ 16 ]
+MKRasterLayout class >> partFaceStart [ ^ 24 ]
+MKRasterLayout class >> partFaceIdx [ ^ 32 ]
+MKRasterLayout class >> partNverts [ ^ 40 ]
+MKRasterLayout class >> partNfaces [ ^ 44 ]
+MKRasterLayout class >> partSmooth [ ^ 48 ]
+MKRasterLayout class >> partPad0 [ ^ 52 ]
+MKRasterLayout class >> partRotCos [ ^ 56 ]
+MKRasterLayout class >> partRotSin [ ^ 80 ]
+MKRasterLayout class >> partPos [ ^ 104 ]
+MKRasterLayout class >> partExplodeDir [ ^ 128 ]
+MKRasterLayout class >> partExplodeAmount [ ^ 152 ]
+MKRasterLayout class >> partColor [ ^ 160 ]
+MKRasterLayout class >> partAlpha [ ^ 184 ]
+MKRasterLayout class >> partGrainAmp [ ^ 192 ]
+MKRasterLayout class >> partGrainFu [ ^ 200 ]
+MKRasterLayout class >> partGrainFv [ ^ 208 ]
+MKRasterLayout class >> partRoughness [ ^ 216 ]
+MKRasterLayout class >> partAo [ ^ 224 ]
+MKRasterLayout class >> abi2 [ ^ { self magic. self version. self frameSize. self partSize. self frameParts. self frameOut. self frameStats. self partRotCos. self partColor. self partAlpha. self partAo. self frameAo. self frameBand. self frameStride } ]
+MKRasterLayout class >> abiNames2 [ ^ #( 'magic' 'version' 'sizeof frame' 'sizeof part' 'frame.parts' 'frame.out' 'frame.stats' 'part.rotCos' 'part.color' 'part.alpha' 'part.ao' 'frame.ao' 'frame.band' 'frame.stride' ) ]
+MKRasterLayout class >> fields [ ^ #(
+	#( 'frameEye' 0 24 'double' )
+	#( 'frameRight' 24 24 'double' )
+	#( 'frameUp' 48 24 'double' )
+	#( 'frameForward' 72 24 'double' )
+	#( 'frameFocal' 96 8 'double' )
+	#( 'frameCx' 104 8 'double' )
+	#( 'frameCy' 112 8 'double' )
+	#( 'frameNearZ' 120 8 'double' )
+	#( 'frameLight' 128 24 'double' )
+	#( 'frameFill' 152 24 'double' )
+	#( 'frameAmbient' 176 8 'double' )
+	#( 'frameDiffuse' 184 8 'double' )
+	#( 'frameFillStrength' 192 8 'double' )
+	#( 'frameRimStrength' 200 8 'double' )
+	#( 'frameSpecular' 208 8 'double' )
+	#( 'frameShininess' 216 4 'int32_t' )
+	#( 'frameWidth' 220 4 'int32_t' )
+	#( 'frameHeight' 224 4 'int32_t' )
+	#( 'frameSamples' 228 4 'int32_t' )
+	#( 'frameFlags' 232 4 'int32_t' )
+	#( 'frameNparts' 236 4 'int32_t' )
+	#( 'frameParts' 240 8 'const void*' )
+	#( 'frameOut' 248 8 'uint8_t*' )
+	#( 'frameStats' 256 8 'int32_t*' )
+	#( 'frameStudio' 264 4 'int32_t' )
+	#( 'frameAo' 268 4 'int32_t' )
+	#( 'frameBand' 272 4 'int32_t' )
+	#( 'frameStride' 276 4 'int32_t' )
+	#( 'partVerts' 0 8 'const double*' )
+	#( 'partNormals' 8 8 'const double*' )
+	#( 'partColors' 16 8 'const double*' )
+	#( 'partFaceStart' 24 8 'const int32_t*' )
+	#( 'partFaceIdx' 32 8 'const int32_t*' )
+	#( 'partNverts' 40 4 'int32_t' )
+	#( 'partNfaces' 44 4 'int32_t' )
+	#( 'partSmooth' 48 4 'int32_t' )
+	#( 'partPad0' 52 4 'int32_t' )
+	#( 'partRotCos' 56 24 'double' )
+	#( 'partRotSin' 80 24 'double' )
+	#( 'partPos' 104 24 'double' )
+	#( 'partExplodeDir' 128 24 'double' )
+	#( 'partExplodeAmount' 152 8 'double' )
+	#( 'partColor' 160 24 'double' )
+	#( 'partAlpha' 184 8 'double' )
+	#( 'partGrainAmp' 192 8 'double' )
+	#( 'partGrainFu' 200 8 'double' )
+	#( 'partGrainFv' 208 8 'double' )
+	#( 'partRoughness' 216 8 'double' )
+	#( 'partAo' 224 8 'const double*' )
+) ]
+MKRasterLayout class >> magic1 [ ^ 16r4D4B5231 ]
+MKRasterLayout class >> version1 [ ^ 1 ]
+MKRasterLayout class >> cameraSize [ ^ 144 ]
+MKRasterLayout class >> cameraWidth [ ^ 0 ]
+MKRasterLayout class >> cameraHeight [ ^ 4 ]
+MKRasterLayout class >> cameraSamples [ ^ 8 ]
+MKRasterLayout class >> cameraFlags [ ^ 12 ]
+MKRasterLayout class >> cameraEye [ ^ 16 ]
+MKRasterLayout class >> cameraRight [ ^ 40 ]
+MKRasterLayout class >> cameraUp [ ^ 64 ]
+MKRasterLayout class >> cameraForward [ ^ 88 ]
+MKRasterLayout class >> cameraFocal [ ^ 112 ]
+MKRasterLayout class >> cameraCx [ ^ 120 ]
+MKRasterLayout class >> cameraCy [ ^ 128 ]
+MKRasterLayout class >> cameraNearZ [ ^ 136 ]
+MKRasterLayout class >> meshSize [ ^ 56 ]
+MKRasterLayout class >> meshVerts [ ^ 0 ]
+MKRasterLayout class >> meshNormals [ ^ 8 ]
+MKRasterLayout class >> meshColors [ ^ 16 ]
+MKRasterLayout class >> meshNverts [ ^ 24 ]
+MKRasterLayout class >> meshIdx [ ^ 32 ]
+MKRasterLayout class >> meshNidx [ ^ 40 ]
+MKRasterLayout class >> meshFlatColor [ ^ 44 ]
+MKRasterLayout class >> meshAlpha [ ^ 48 ]
+MKRasterLayout class >> meshPad [ ^ 52 ]
+MKRasterLayout class >> statsSize [ ^ 16 ]
+MKRasterLayout class >> statsDrawn [ ^ 0 ]
+MKRasterLayout class >> statsTriangles [ ^ 4 ]
+MKRasterLayout class >> statsCulled [ ^ 8 ]
+MKRasterLayout class >> statsStatus [ ^ 12 ]
+MKRasterLayout class >> abi1 [ ^ { self magic1. self version1. self cameraSize. self meshSize. self statsSize. self cameraFocal. self cameraEye. self meshIdx } ]
+MKRasterLayout class >> abiNames1 [ ^ #( 'magic' 'version' 'sizeof camera' 'sizeof mesh' 'sizeof stats' 'offset camera.focal' 'offset camera.eye' 'offset mesh.idx' ) ]

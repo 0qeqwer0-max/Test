@@ -3,10 +3,7 @@
   "magic": "0x4D4B5232",
   "version": 6,
   "maxDim": 8192,
-  "flags": {
-    "outBgra": 1,
-    "direct": 2
-  },
+  "flags": { "outBgra": 1, "direct": 2 },
   "abi": [
     "magic",
     "version",
@@ -26,250 +23,67 @@
   "frame": {
     "name": "Mkr2Frame",
     "fields": [
-      {
-        "name": "eye",
-        "type": "double",
-        "count": 3,
-        "comment": "MK3DCamera>>prepareFor:height: answers these twelve doubles"
-      },
-      {
-        "name": "right",
-        "type": "double",
-        "count": 3
-      },
-      {
-        "name": "up",
-        "type": "double",
-        "count": 3
-      },
-      {
-        "name": "forward",
-        "type": "double",
-        "count": 3
-      },
-      {
-        "name": "focal",
-        "type": "double"
-      },
-      {
-        "name": "cx",
-        "type": "double"
-      },
-      {
-        "name": "cy",
-        "type": "double"
-      },
-      {
-        "name": "nearZ",
-        "type": "double"
-      },
-      {
-        "name": "light",
-        "type": "double",
-        "count": 3,
-        "comment": "MK3DRenderer>>light, already normalized"
-      },
-      {
-        "name": "fill",
-        "type": "double",
-        "count": 3,
-        "comment": "MK3DRenderer>>fill, already normalized"
-      },
-      {
-        "name": "ambient",
-        "type": "double"
-      },
-      {
-        "name": "diffuse",
-        "type": "double"
-      },
-      {
-        "name": "fillStrength",
-        "type": "double"
-      },
-      {
-        "name": "rimStrength",
-        "type": "double"
-      },
-      {
-        "name": "specular",
-        "type": "double"
-      },
-      {
-        "name": "shininess",
-        "type": "int32_t"
-      },
-      {
-        "name": "width",
-        "type": "int32_t"
-      },
-      {
-        "name": "height",
-        "type": "int32_t"
-      },
-      {
-        "name": "samples",
-        "type": "int32_t"
-      },
-      {
-        "name": "flags",
-        "type": "int32_t"
-      },
-      {
-        "name": "nparts",
-        "type": "int32_t"
-      },
-      {
-        "name": "parts",
-        "type": "const void*",
-        "comment": "Mkr2Part[]"
-      },
-      {
-        "name": "out",
-        "type": "uint8_t*",
-        "comment": "width*height*4 bytes"
-      },
-      {
-        "name": "stats",
-        "type": "int32_t*",
-        "comment": "[drawn, triangles, facesSkipped, partsSkipped, partsRefused, status]"
-      },
-      {
-        "name": "studio",
-        "type": "int32_t",
-        "comment": "1 = the round 26 studio shading, 0 = the classic shading"
-      },
-      {
-        "name": "ao",
-        "type": "int32_t",
-        "comment": "1 = multiply the ambient term by each vertex's baked AO"
-      },
-      {
-        "name": "band",
-        "type": "int32_t",
-        "comment": "1 = evaluate the studio band per pixel, 0 = per vertex"
-      },
-      {
-        "name": "stride",
-        "type": "int32_t",
-        "comment": "bytes per row of out; 0 means width * 4"
-      }
+      { "name": "eye", "type": "double", "count": 3, "comment": "MK3DCamera>>prepareFor:height: answers these twelve doubles" },
+      { "name": "right", "type": "double", "count": 3 },
+      { "name": "up", "type": "double", "count": 3 },
+      { "name": "forward", "type": "double", "count": 3 },
+      { "name": "focal", "type": "double" },
+      { "name": "cx", "type": "double" },
+      { "name": "cy", "type": "double" },
+      { "name": "nearZ", "type": "double" },
+      { "name": "light", "type": "double", "count": 3, "comment": "MK3DRenderer>>light, already normalized" },
+      { "name": "fill", "type": "double", "count": 3, "comment": "MK3DRenderer>>fill, already normalized" },
+      { "name": "ambient", "type": "double" },
+      { "name": "diffuse", "type": "double" },
+      { "name": "fillStrength", "type": "double" },
+      { "name": "rimStrength", "type": "double" },
+      { "name": "specular", "type": "double" },
+      { "name": "shininess", "type": "int32_t" },
+      { "name": "width", "type": "int32_t" },
+      { "name": "height", "type": "int32_t" },
+      { "name": "samples", "type": "int32_t" },
+      { "name": "flags", "type": "int32_t" },
+      { "name": "nparts", "type": "int32_t" },
+      { "name": "parts", "type": "const void*", "comment": "Mkr2Part[]" },
+      { "name": "out", "type": "uint8_t*", "comment": "width*height*4 bytes" },
+      { "name": "stats", "type": "int32_t*", "comment": "[drawn, triangles, facesSkipped, partsSkipped, partsRefused, status]" },
+      { "name": "studio", "type": "int32_t", "comment": "1 = the round 26 studio shading, 0 = the classic shading" },
+      { "name": "ao", "type": "int32_t", "comment": "1 = multiply the ambient term by each vertex's baked AO" },
+      { "name": "band", "type": "int32_t", "comment": "1 = evaluate the studio band per pixel, 0 = per vertex" },
+      { "name": "stride", "type": "int32_t", "comment": "bytes per row of out; 0 means width * 4" }
     ]
   },
   "part": {
     "name": "Mkr2Part",
     "fields": [
-      {
-        "name": "verts",
-        "type": "const double*",
-        "comment": "nverts*3, model space"
-      },
-      {
-        "name": "normals",
-        "type": "const double*",
-        "comment": "nverts*3, or NULL when the part is rotated"
-      },
-      {
-        "name": "colors",
-        "type": "const double*",
-        "comment": "nverts*3, or NULL"
-      },
-      {
-        "name": "faceStart",
-        "type": "const int32_t*",
-        "comment": "nfaces+1 offsets into faceIdx"
-      },
-      {
-        "name": "faceIdx",
-        "type": "const int32_t*",
-        "comment": "0-based vertex indices"
-      },
-      {
-        "name": "nverts",
-        "type": "int32_t"
-      },
-      {
-        "name": "nfaces",
-        "type": "int32_t"
-      },
-      {
-        "name": "smooth",
-        "type": "int32_t",
-        "comment": "1 = light the mesh normals, 0 = flat shade the face"
-      },
-      {
-        "name": "pad0",
-        "type": "int32_t"
-      },
-      {
-        "name": "rotCos",
-        "type": "double",
-        "count": 3,
-        "comment": "MK3DPart>>rotation cos, from the image"
-      },
-      {
-        "name": "rotSin",
-        "type": "double",
-        "count": 3,
-        "comment": "MK3DPart>>rotation sin, from the image"
-      },
-      {
-        "name": "pos",
-        "type": "double",
-        "count": 3
-      },
-      {
-        "name": "explodeDir",
-        "type": "double",
-        "count": 3
-      },
-      {
-        "name": "explodeAmount",
-        "type": "double"
-      },
-      {
-        "name": "color",
-        "type": "double",
-        "count": 3,
-        "comment": "part colour as Color>>red/green/blue report it"
-      },
-      {
-        "name": "alpha",
-        "type": "double"
-      },
-      {
-        "name": "grainAmp",
-        "type": "double",
-        "comment": "MK3DPart>>grain first, 0 when the part has no grain"
-      },
-      {
-        "name": "grainFu",
-        "type": "double"
-      },
-      {
-        "name": "grainFv",
-        "type": "double"
-      },
-      {
-        "name": "roughness",
-        "type": "double",
-        "comment": "MK3DPart>>roughness, the studio band's width and strength"
-      },
-      {
-        "name": "ao",
-        "type": "const double*",
-        "comment": "per vertex ambient occlusion 0..1, or NULL for 1.0 everywhere"
-      }
+      { "name": "verts", "type": "const double*", "comment": "nverts*3, model space" },
+      { "name": "normals", "type": "const double*", "comment": "nverts*3, or NULL when the part is rotated" },
+      { "name": "colors", "type": "const double*", "comment": "nverts*3, or NULL" },
+      { "name": "faceStart", "type": "const int32_t*", "comment": "nfaces+1 offsets into faceIdx" },
+      { "name": "faceIdx", "type": "const int32_t*", "comment": "0-based vertex indices" },
+      { "name": "nverts", "type": "int32_t" },
+      { "name": "nfaces", "type": "int32_t" },
+      { "name": "smooth", "type": "int32_t", "comment": "1 = light the mesh normals, 0 = flat shade the face" },
+      { "name": "pad0", "type": "int32_t" },
+      { "name": "rotCos", "type": "double", "count": 3, "comment": "MK3DPart>>rotation cos, from the image" },
+      { "name": "rotSin", "type": "double", "count": 3, "comment": "MK3DPart>>rotation sin, from the image" },
+      { "name": "pos", "type": "double", "count": 3 },
+      { "name": "explodeDir", "type": "double", "count": 3 },
+      { "name": "explodeAmount", "type": "double" },
+      { "name": "color", "type": "double", "count": 3, "comment": "part colour as Color>>red/green/blue report it" },
+      { "name": "alpha", "type": "double" },
+      { "name": "grainAmp", "type": "double", "comment": "MK3DPart>>grain first, 0 when the part has no grain" },
+      { "name": "grainFu", "type": "double" },
+      { "name": "grainFv", "type": "double" },
+      { "name": "roughness", "type": "double", "comment": "MK3DPart>>roughness, the studio band's width and strength" },
+      { "name": "ao", "type": "const double*", "comment": "per vertex ambient occlusion 0..1, or NULL for 1.0 everywhere" }
     ]
   },
   "legacy": {
     "about": "The round 24 record, mkr_abi's numbers, generated from this file too since round 30: the C structs in mkraster.cpp and MKRasterLib class>>expectedAbi were the last two hand written copies of a layout. Wire format unchanged - the same magic, version and eight numbers.",
     "magic": "0x4D4B5231",
     "version": 1,
-    "flags": {
-      "twoSided": 1,
-      "cairoOut": 4
-    },
+    "flags": { "twoSided": 1, "cairoOut": 4 },
     "abi": [
       "magic",
       "version",
@@ -283,131 +97,41 @@
     "camera": {
       "name": "MkrCamera",
       "fields": [
-        {
-          "name": "width",
-          "type": "int32_t",
-          "comment": "logical canvas"
-        },
-        {
-          "name": "height",
-          "type": "int32_t"
-        },
-        {
-          "name": "samples",
-          "type": "int32_t",
-          "comment": "1 or 2 (2 renders at twice the size and filters down)"
-        },
-        {
-          "name": "flags",
-          "type": "int32_t"
-        },
-        {
-          "name": "eye",
-          "type": "double",
-          "count": 3
-        },
-        {
-          "name": "right",
-          "type": "double",
-          "count": 3
-        },
-        {
-          "name": "up",
-          "type": "double",
-          "count": 3
-        },
-        {
-          "name": "forward",
-          "type": "double",
-          "count": 3
-        },
-        {
-          "name": "focal",
-          "type": "double"
-        },
-        {
-          "name": "cx",
-          "type": "double"
-        },
-        {
-          "name": "cy",
-          "type": "double"
-        },
-        {
-          "name": "nearZ",
-          "type": "double"
-        }
+        { "name": "width", "type": "int32_t", "comment": "logical canvas" },
+        { "name": "height", "type": "int32_t" },
+        { "name": "samples", "type": "int32_t", "comment": "1 or 2 (2 renders at twice the size and filters down)" },
+        { "name": "flags", "type": "int32_t" },
+        { "name": "eye", "type": "double", "count": 3 },
+        { "name": "right", "type": "double", "count": 3 },
+        { "name": "up", "type": "double", "count": 3 },
+        { "name": "forward", "type": "double", "count": 3 },
+        { "name": "focal", "type": "double" },
+        { "name": "cx", "type": "double" },
+        { "name": "cy", "type": "double" },
+        { "name": "nearZ", "type": "double" }
       ]
     },
     "mesh": {
       "name": "MkrMesh",
       "fields": [
-        {
-          "name": "verts",
-          "type": "const float*",
-          "comment": "n*3, world space: the image has already rotated and moved the part"
-        },
-        {
-          "name": "normals",
-          "type": "const float*",
-          "comment": "n*3, or NULL (reserved: per-pixel lighting)"
-        },
-        {
-          "name": "colors",
-          "type": "const uint32_t*",
-          "comment": "n ARGB per-vertex words, or NULL for flatColor"
-        },
-        {
-          "name": "nverts",
-          "type": "int32_t"
-        },
-        {
-          "name": "idx",
-          "type": "const uint32_t*",
-          "comment": "triangles, three indices each"
-        },
-        {
-          "name": "nidx",
-          "type": "int32_t"
-        },
-        {
-          "name": "flatColor",
-          "type": "uint32_t"
-        },
-        {
-          "name": "alpha",
-          "type": "float",
-          "comment": "< 1 skips the mesh, the same rule as the depth path in the image"
-        },
-        {
-          "name": "pad",
-          "type": "int32_t"
-        }
+        { "name": "verts", "type": "const float*", "comment": "n*3, world space: the image has already rotated and moved the part" },
+        { "name": "normals", "type": "const float*", "comment": "n*3, or NULL (reserved: per-pixel lighting)" },
+        { "name": "colors", "type": "const uint32_t*", "comment": "n ARGB per-vertex words, or NULL for flatColor" },
+        { "name": "nverts", "type": "int32_t" },
+        { "name": "idx", "type": "const uint32_t*", "comment": "triangles, three indices each" },
+        { "name": "nidx", "type": "int32_t" },
+        { "name": "flatColor", "type": "uint32_t" },
+        { "name": "alpha", "type": "float", "comment": "< 1 skips the mesh, the same rule as the depth path in the image" },
+        { "name": "pad", "type": "int32_t" }
       ]
     },
     "stats": {
       "name": "MkrStats",
       "fields": [
-        {
-          "name": "drawn",
-          "type": "int32_t",
-          "comment": "pixels written"
-        },
-        {
-          "name": "triangles",
-          "type": "int32_t",
-          "comment": "triangles filled"
-        },
-        {
-          "name": "culled",
-          "type": "int32_t",
-          "comment": "back faces or fully off screen"
-        },
-        {
-          "name": "status",
-          "type": "int32_t",
-          "comment": "0, or the negative code of the last failure"
-        }
+        { "name": "drawn", "type": "int32_t", "comment": "pixels written" },
+        { "name": "triangles", "type": "int32_t", "comment": "triangles filled" },
+        { "name": "culled", "type": "int32_t", "comment": "back faces or fully off screen" },
+        { "name": "status", "type": "int32_t", "comment": "0, or the negative code of the last failure" }
       ]
     }
   }
