@@ -22,7 +22,7 @@ Three scenes, all `renderer: depth`, all `aa: 2`, at 1920x1080 and 20 fps:
 
 Each scene was rendered twice from the same spec file: once as shipped (reference path, `aa: 2`, the
 native path refusing the sample count and falling back) and once with `nativeSupersample: 2` added to
-that scene. The path each pass actually took was read from `MK3DScreenTemplate>>pathReport` after the
+that scene. The path each pass actually took was read from `MK3DSceneTemplate>>pathReport` after the
 last frame: the reference pass reports *"native refused: samples 2 is not in the native path;
 nativeSupersample is how a scene asks for it - drew with pure"*, the supersampled pass reports
 *"native"*. `MK_NATIVE_DIR` was set for every run; without it the job silently draws the reference path
@@ -108,7 +108,9 @@ step of 65 on the pixels where an edge falls between two sample positions, mean 
 0.05 to 0.07 of a channel step. It moves with the picture; it does not flicker.
 
 The clip that shows this is `round32_sidebyside.mp4`: 230 frames at 3840x1080, reference `aa: 2` on the
-left and `nativeSupersample: 2` on the right of every frame, the three scenes in the order above.
+left and `nativeSupersample: 2` on the right of every frame, the three scenes in the order above. The
+clip was delivered with the round and is not in this repository, which is why nothing here depends on
+it: the numbers in section 2 are the record.
 
 ## 4. The 1920x1080 half of the 900-frame record
 

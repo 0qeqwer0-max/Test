@@ -1,5 +1,11 @@
 # Changelog
 
+## Round 33: the record audited against the tree
+- No code, no default, no behaviour. `docs/ROUND33_RECORD_AUDIT.md` checks the record rounds 25 to 32 left behind against the tree: the eight notes and the index, every commit hash a note names, every test count re-run at its own commit, three millisecond figures re-measured, and every file, class, selector, scene key, offset and ABI number a note claims.
+- Result: eight notes present, indexed and linked; every hash resolves; every claimed test count matches the suite at its own round (233, 248, 258, 261, 274, 284, 286, 286, 287 at the head, 0 failures, 0 errors); two of three millisecond spot-checks reproduce and round 30's `camera_param` figure does not; every code claim holds except a class name that does not exist.
+- Record fixes only: the section 0a heading and this round's row, round 26's two class-level test counts (10 not 12, five not four), the round 27 section that was missing here, and round 32's class name plus a note that its clip is not in the tree.
+- Suite at the new head: 287 tests, 0 failures, 0 errors, unchanged, because nothing executable changed.
+
 ## Round 32 - the filter in motion, and a project-level default
 
 - `nativeSupersample: 2` measured against reference `aa: 2` in motion at 1920x1080, three scenes (the two round 31 used plus `camera_real` scene 2, a 66 degree camera orbit), 230 frame pairs. Differing pixels 4.23-6.48% of the frame, mean absolute difference 0.049-0.062 of a channel step, max channel step 65, and **sign-flip rate 0.000**: the difference never changes direction between frames. Differing-pixel count lag-1 autocorrelation 0.62 (camera scenes) and 0.89 (orbit), largest frame-to-frame jump 13.7% and 3.9% of the mean. It does not shimmer; it is a stable bias that moves with the geometry.
@@ -46,6 +52,13 @@
 - Measured, 68,010 triangles at 1920x1080, five frames each through the template: reference 446 ms, automatic choice (native, composite) 183 ms, native direct write 9 ms. The composite is the cost now.
 - `MK3DPathTest` (13 tests). Suite 274 tests, 0 failures, 0 errors. `docs/ROUND28_PATH_SELECTION.md` records the protocol, the order, the refusal list, the pixel proof and the numbers.
 
+## Round 27: the frame into the canvas, the band per pixel, the flat face that fills
+- Compiled in round 30 from the three commits (`a7dd2ed`, `0541866`, `e5ae9de`) and added here in round 33, which is where this file had a hole: it went from round 26 to round 28. No number below is new; each is the note's, and `docs/ROUND27_CANVAS_WRITE.md` is the record.
+- The studio band is evaluated per pixel instead of once per vertex, so it no longer sawtooths on curvature; the frame record grew the band flag at 272 and the row stride at 276.
+- `mkr2_frame` writes the drawn pixels straight into the canvas surface: the surface's stride, a flush before and a mark-dirty after, `MKR2_DIRECT` meaning the buffer is a live surface to write drawn pixels into rather than clear, and `origin:` so a split-screen panel is a frame. A canvas with no surface falls back to the blit. 1920x1080, min of five: headphone 178 to 9 ms, reference 182 to 14 ms, byte identical either way.
+- `MK3DRasterizer>>fanFlat:depth:word:`: the flat route for a rotated part handed `fan:` a one element colour array, so `fan:`'s `2 to: words size - 1` loop never ran and every rotated part drew nothing in the pure path. Broken since round 14. `examples/camera/camera_spec.json` scene 2 gains 144 triangles and 996 covered pixels at 1920x1080 aa 1; `MK3DRotatedTest` (3 tests).
+- Suites at the three commits, re-run in round 33: 258 after `0541866`, 261 after `e5ae9de`, 0 failures, 0 errors.
+
 ## Round 26: the studio look, the baked AO, the contact shadow
 - `MK3DPart>>roughness` (default 0.45, per-part scene key `roughness`): 0 polished, 1 fully rough.
 - `MK3DRenderer>>shading:` with `#studio` (default) and `#classic`. Studio adds a narrow, roughness-driven reflection band around the horizon to the diffuse term, in `shadeWord:...` and `shade:normal:center:`; classic is the shading of rounds 1-25 and is kept so an older render can be reproduced exactly. Scene key `shading` (`"classic"` or `"studio"`). The band has a hard window (`|t| > 1` answers exactly 0), so a face outside it keeps its classic pixels.
@@ -55,8 +68,8 @@
 - `MK3DSceneTemplate>>shadow:`: the contact shadow is the product's own footprint (union of `MK3DPart>>worldBounds:`), on the ground plane at the product's lowest point (scene key `floor`), three projected passes, on the canvas before either renderer, so the depth path and the painter path both get it. Scene key `shadow`. 1 ms per 1080p frame. The fixed 300 x 62 ellipse at 960 @ 790 is gone.
 - Scene key `grid`: one pixel lines on a 60 px pitch over the gradient (`gridStep` 60, `gridAlpha` 0.05), off unless asked for, one path and one fill.
 - `MK3DMesh>>sphereR:sides:rings:` and `>>torusR:r:sides:rings:`, `MK3DKit>>sphereTorus`, `examples/look/` specs and `scripts/look_still.st` for the stills.
-- `MK3DLookTest` (12 tests): the bake's safety properties (flat and convex stay at 1.0, a crease does not, the bake is deterministic), AO's frame behaviour (a sphere is word for word unchanged, a torus only darkens), the switches, the footprint, the shadow on both paths, the grid.
-- `MK3DNativeTest` grows four: studio+AO parity on a sphere/torus pair and on the reference scene (0 differing words of 2,073,600), the pre-AO studio digest with `ao: false`, and the ABI check for the two new fields.
+- `MK3DLookTest` (10 tests): the bake's safety properties (flat and convex stay at 1.0, a crease does not, the bake is deterministic), AO's frame behaviour (a sphere is word for word unchanged, a torus only darkens), the switches, the footprint, the shadow on both paths, the grid.
+- `MK3DNativeTest` grows five: studio+AO parity on a sphere/torus pair and on the reference scene (0 differing words of 2,073,600), the pre-AO studio digest with `ao: false`, and the ABI check for the two new fields.
 - Measured, 1920x1080, the reference scene: pure path classic 328 ms, studio+AO off 397 ms, studio+AO on 399 ms, so the band costs 69 ms and the AO 2 ms per frame; native path 114-176 ms with 0 differing words. Suite 248 tests, 0 failures, 0 errors.
 - `docs/ROUND26_LOOK.md` records what each term is, which constant to turn, the terms that live in both the image and the C file, and the measured cost per frame and per mesh bake.
 
