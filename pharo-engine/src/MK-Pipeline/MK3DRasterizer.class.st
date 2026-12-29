@@ -221,16 +221,6 @@ MK3DRasterizer >> fanWords: sp depth: dp face: f words: vwords [
 ]
 
 { #category : 'rendering' }
-MK3DRasterizer >> fanSmooth: sp depth: dp face: f part: part normals: nrm verts: verts [
-	"one shade per vertex with the smooth normal, then Gouraud across each triangle"
-	| words |
-	words := Array new: f size.
-	1 to: f size do: [:k |
-		words at: k put: (renderer shadeWord: part normal: (nrm at: (f at: k)) center: (verts at: (f at: k)) ao: (renderer aoOf: part at: (f at: k))) ].
-	self fan: sp depth: dp words: words
-]
-
-{ #category : 'rendering' }
 MK3DRasterizer >> fanFlat: sp depth: dp word: w [
 	"the flat fill: one colour for the whole face, so the fan gets that word at every corner. fan: takes
 	a word per corner, which is what the smooth, textured, grain and band routes feed it; handing it a
@@ -256,7 +246,8 @@ MK3DRasterizer >> fan: sp depth: dp words: words [
 		self
 			triangleA: (sp at: 1) b: (sp at: i) c: (sp at: i + 1)
 			za: (dp at: 1) zb: (dp at: i) zc: (dp at: i + 1)
-			ca: (words at: 1) cb: (words at: i) cc: (words at: i + 1) ]
+			ca: (words at: 1) cb: (words at: i) cc: (words at: i + 1)
+			band: nil ]
 ]
 
 { #category : 'rendering' }
@@ -269,12 +260,26 @@ MK3DRasterizer >> wordFor: aColor alpha: a [
 ]
 
 { #category : 'rasterising' }
-MK3DRasterizer >> triangleA: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb cc: wc [
-	| x0 y0 x1 y1 x2 y2 area minX maxX minY maxY |
+MK3DRasterizer >> triangleA: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb cc: wc band: tri [
+	"one triangle: the winding rule, the bounding box and the dispatch to the fill. tri is nil for the
+	 flat and the textured fills, and the 18 element array fanBand: builds for the per-pixel band, whose
+	 winding swap has to carry the normal, the view direction and the base colour as well as the points,
+	 the depths, the words and the grain coordinates. The swap for the flat and textured fills is the
+	 one this method always did: the recursive call passes the three corners in the other order, which
+	 is why the words and depths change places in the argument list rather than in a temporary."
+	| x0 y0 x1 y1 x2 y2 area minX maxX minY maxY t |
 	x0 := pa x. y0 := pa y. x1 := pb x. y1 := pb y. x2 := pc x. y2 := pc y.
 	area := ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0)).
 	area abs < 1.0e-9 ifTrue: [ ^ self ].
-	area < 0 ifTrue: [ | t | t := tu1. tu1 := tu2. tu2 := t. t := tv1. tv1 := tv2. tv2 := t. ^ self triangleA: pa b: pc c: pb za: za zb: zc zc: zb ca: wa cb: wc cc: wb ].
+	area < 0 ifTrue: [
+		t := tu1. tu1 := tu2. tu2 := t. t := tv1. tv1 := tv2. tv2 := t.
+		tri ifNotNil: [ :a | { 2. 5. 8. 11. 14. 17 } do: [ :i | | j |
+			j := i + 1. t := a at: i. a at: i put: (a at: j). a at: j put: t ] ].
+		^ self
+			triangleA: pa b: pc c: pb
+			za: za zb: zc zc: zb
+			ca: wa cb: wc cc: wb
+			band: tri ].
 	triangles := triangles + 1.
 	minX := ((x0 min: (x1 min: x2)) floor max: 0).
 	maxX := ((x0 max: (x1 max: x2)) ceiling min: w - 1).
@@ -287,6 +292,7 @@ MK3DRasterizer >> triangleA: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb c
 		za: za zb: zb zc: zc
 		ca: wa cb: wb cc: wc
 		area: area ].
+	tri ifNotNil: [ ^ self fillRowsBand: tri rows: minY to: maxY cols: minX to: maxX area: area ].
 	self
 		fillRows: minY to: maxY cols: minX to: maxX
 		a: pa b: pb c: pc
@@ -558,34 +564,11 @@ MK3DRasterizer >> fanBand: sp depth: dp face: f words: words [
 		gAmp > 0 ifTrue: [
 			tu0 := gU at: 1. tu1 := gU at: i. tu2 := gU at: i + 1.
 			tv0 := gV at: 1. tv1 := gV at: i. tv2 := gV at: i + 1 ].
-		self triangleBand: tri ]
-]
-
-{ #category : 'rasterising' }
-MK3DRasterizer >> triangleBand: tri [
-	"the band fill's triangle: the same winding rule and the same clipping as triangleA:, but a swap
-	has to carry the normal, the view direction and the base colour as well as the points, depths,
-	words and grain coordinates"
-	| x0 y0 x1 y1 x2 y2 area minX maxX minY maxY t |
-	x0 := (tri at: 1) x. y0 := (tri at: 1) y.
-	x1 := (tri at: 2) x. y1 := (tri at: 2) y.
-	x2 := (tri at: 3) x. y2 := (tri at: 3) y.
-	area := ((x1 - x0) * (y2 - y0)) - ((x2 - x0) * (y1 - y0)).
-	area abs < 1.0e-9 ifTrue: [ ^ self ].
-	area < 0 ifTrue: [
-		"swap b and c: points, depths, words, normals, view directions, base colours, grain coordinates"
-		t := tu1. tu1 := tu2. tu2 := t. t := tv1. tv1 := tv2. tv2 := t.
-		{ 2. 5. 8. 11. 14. 17 } do: [ :a | | b |
-			b := a + 1.
-			t := tri at: a. tri at: a put: (tri at: b). tri at: b put: t ].
-		^ self triangleBand: tri ].
-	triangles := triangles + 1.
-	minX := ((x0 min: (x1 min: x2)) floor max: 0).
-	maxX := ((x0 max: (x1 max: x2)) ceiling min: w - 1).
-	minY := ((y0 min: (y1 min: y2)) floor max: 0).
-	maxY := ((y0 max: (y1 max: y2)) ceiling min: h - 1).
-	(minX > maxX or: [ minY > maxY ]) ifTrue: [ ^ self ].
-	self fillRowsBand: tri rows: minY to: maxY cols: minX to: maxX area: area
+		self
+			triangleA: (tri at: 1) b: (tri at: 2) c: (tri at: 3)
+			za: (tri at: 4) zb: (tri at: 5) zc: (tri at: 6)
+			ca: (tri at: 7) cb: (tri at: 8) cc: (tri at: 9)
+			band: tri ]
 ]
 
 { #category : 'rasterising' }
