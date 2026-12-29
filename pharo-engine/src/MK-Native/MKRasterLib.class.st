@@ -201,6 +201,15 @@ MKRasterLib >> frame: p f: f [
 ]
 
 { #category : 'operations' }
+MKRasterLib >> frameInto: p f: f depth: depth out: out stride: stride first: first count: count [
+	"round 35: the part loop of mkr2_frame into a frame this library does not own. depth is the caller's
+	w*h doubles of 1/z, out the caller's four byte pixels, stride their row stride in bytes; neither is
+	allocated or cleared here. first and count select the run of parts to draw, so a caller that
+	interleaves two paths calls this once per run and every part keeps its place in the frame"
+	^ self ffiCall: #(int32 mkr2_frame_into (void* p, void* f, void* depth, void* out, int32 stride, int32 first, int32 count))
+]
+
+{ #category : 'operations' }
 MKRasterLib >> resolve: src sw: sw sh: sh dst: dst dw: dw dh: dh n: n [
 	"round 31: the downscale of a supersampled frame, one pass: every n x n block of src averaged into
 	dst, per byte, rounding at half. src is dw*n by dh*n"

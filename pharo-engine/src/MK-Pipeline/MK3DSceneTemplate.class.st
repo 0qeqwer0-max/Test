@@ -138,9 +138,10 @@ MK3DSceneTemplate >> rasterizer [
 
 { #category : 'paths' }
 MK3DSceneTemplate >> pathClasses [
-	"the order the paths are tried in: the accelerated path first, the reference last, because the
-	reference accepts every scene. A new path is added here and nowhere else."
-	^ { MK3DNativeRasterizer. MK3DRasterizer }
+	"the order the paths are tried in: the accelerated path first, then the per part route that mixes it
+	with the reference for the parts it refuses, then the reference last, because the reference accepts
+	every scene. A new path is added here and nowhere else."
+	^ { MK3DNativeRasterizer. MK3DMixedRasterizer. MK3DRasterizer }
 ]
 
 { #category : 'paths' }

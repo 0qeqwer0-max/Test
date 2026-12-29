@@ -46,6 +46,19 @@ MK3DRasterizer >> quality: aDictionary [
 { #category : 'rendering' }
 MK3DRasterizer >> render: parts explode: amount on: c [
 	"draws the parts into the depth buffer and blits the result on the canvas"
+	self beginFrame.
+	parts do: [:p | self raster: p explode: amount ].
+	self blitOn: c.
+	self endFrame.
+	^ drawn
+]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> beginFrame [
+	"everything a frame needs before its first part: the camera at the frame's own size, the light, the
+	two buffers - allocated once and cleared - and the counters at zero. Round 35 splits the frame here
+	so the mixed route can fill it part by part: this path draws the parts the native path refuses and
+	the native path draws the rest, into these same two buffers"
 	| cam |
 	cam := renderer camera.
 	cam prepareFor: w height: h.
@@ -53,13 +66,26 @@ MK3DRasterizer >> render: parts explode: amount on: c [
 	bits isNil ifTrue: [ bits := WordArray new: w * h. depth := Float64Array new: w * h ].
 	bits atAllPut: 0.
 	depth atAllPut: 0.0.
-	drawn := 0. triangles := 0.
-	parts do: [:p | self raster: p explode: amount ].
-	self blitOn: c.
-	"callouts project with this camera after the blit: put it back on the logical size, or every
-	label lands at samples times its coordinates when aa is on"
-	cam prepareFor: width height: height.
-	^ drawn
+	drawn := 0. triangles := 0
+]
+
+{ #category : 'rendering' }
+MK3DRasterizer >> endFrame [
+	"callouts project with this camera after the blit: put it back on the logical size, or every label
+	lands at samples times its coordinates when aa is on"
+	renderer camera prepareFor: width height: height
+]
+
+{ #category : 'accessing' }
+MK3DRasterizer >> bits [
+	"the frame's pixels, one ARGB word each, in the order the depth 32 Form in blitOn: reads them"
+	^ bits
+]
+
+{ #category : 'accessing' }
+MK3DRasterizer >> depth [
+	"the frame's depth buffer, one double of 1/z per pixel"
+	^ depth
 ]
 
 { #category : 'rendering' }

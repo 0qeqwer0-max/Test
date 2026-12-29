@@ -557,28 +557,21 @@ static void projectAll(const Mkr2Frame* f, const double* xyz, int32_t n, double*
     }
 }
 
-static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
-    if (!ctx || !f || !f->out || !f->stats) return -1;
-    if (f->samples != 1) return -11;                    // aa lives in the image's own downscale
+// the part loop: every part of f is projected, shaded and filled into a depth buffer and pixel memory.
+// Since round 35 those two buffers are arguments rather than the context's own, because the mixed
+// route hands this loop the reference path's frame: the parts the native path accepts and the parts
+// it refuses then land in one depth buffer, in scene order, and the frame is the one the reference
+// path alone would have drawn. first and count pick the run of parts to draw, so a caller that
+// interleaves the two paths calls this once per run. Nothing here allocates or clears a buffer: the
+// caller owns them and the clearing is renderFrame2's or the image's.
+static int32_t renderParts(Mkr2Ctx* ctx, const Mkr2Frame* f, double* depth, uint8_t* out,
+                           int32_t stride, int32_t first, int32_t count) {
     const int32_t W = f->width, H = f->height;
-    if (W <= 0 || H <= 0 || W > MKR2_MAX_DIM || H > MKR2_MAX_DIM) return -2;
-    if (ctx->w != W || ctx->h != H) {
-        double* d = (double*)std::realloc(ctx->depth, (size_t)W * (size_t)H * sizeof(double));
-        if (!d) return -3;
-        ctx->depth = d; ctx->w = W; ctx->h = H;
-    }
-    std::memset(ctx->depth, 0, (size_t)W * (size_t)H * sizeof(double));
-    // a direct frame writes into a live surface: clearing it would erase what is already there, and
-    // every pixel the fill does not draw has to keep the surface's own content, exactly as the blit
-    // path's transparent pixels leave the canvas alone
-    const int direct = (f->flags & MKR2_DIRECT) != 0;
-    if (!direct) std::memset(f->out, 0, (size_t)W * (size_t)H * 4);
-
     Mkr2Run run;
     run.ctx = ctx; run.W = W; run.H = H;
     run.bgra = (f->flags & MKR2_OUT_BGRA) != 0;
-    run.out = f->out; run.depth = ctx->depth; run.stats = f->stats;
-    run.stride = f->stride > 0 ? f->stride : W * 4;
+    run.out = out; run.depth = depth; run.stats = f->stats;
+    run.stride = stride > 0 ? stride : W * 4;
     run.gAmp = 0.0; run.gFu = 0.0; run.gFv = 0.0;
 
     Mkr2Cam cam;
@@ -597,7 +590,7 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
     const int bandPixel = (f->band != 0) && (f->studio != 0);
 
     const Mkr2Part* parts = (const Mkr2Part*)f->parts;
-    for (int32_t pi = 0; pi < f->nparts; ++pi) {
+    for (int32_t pi = first; pi < first + count; ++pi) {
         const Mkr2Part* p = &parts[pi];
         if (!p->verts || !p->faceStart || !p->faceIdx) { f->stats[4] += 1; continue; }
         if (p->alpha <= 0.02) { f->stats[3] += 1; continue; }
@@ -732,8 +725,27 @@ static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
     }
     return 0;
 }
+static int32_t renderFrame2(Mkr2Ctx* ctx, const Mkr2Frame* f) {
+    if (!ctx || !f || !f->out || !f->stats) return -1;
+    if (f->samples != 1) return -11;                    // aa lives in the image's own downscale
+    const int32_t W = f->width, H = f->height;
+    if (W <= 0 || H <= 0 || W > MKR2_MAX_DIM || H > MKR2_MAX_DIM) return -2;
+    if (ctx->w != W || ctx->h != H) {
+        double* d = (double*)std::realloc(ctx->depth, (size_t)W * (size_t)H * sizeof(double));
+        if (!d) return -3;
+        ctx->depth = d; ctx->w = W; ctx->h = H;
+    }
+    std::memset(ctx->depth, 0, (size_t)W * (size_t)H * sizeof(double));
+    // a direct frame writes into a live surface: clearing it would erase what is already there, and
+    // every pixel the fill does not draw has to keep the surface's own content, exactly as the blit
+    // path's transparent pixels leave the canvas alone
+    const int direct = (f->flags & MKR2_DIRECT) != 0;
+    if (!direct) std::memset(f->out, 0, (size_t)W * (size_t)H * 4);
+    return renderParts(ctx, f, ctx->depth, f->out, f->stride, 0, f->nparts);
+}
 
 extern "C" {
+
 
 int32_t mkr2_project(const Mkr2Frame* f, const double* xyz, int32_t n, double* out, uint8_t* ok) {
     if (!f || !xyz || !out || !ok || n < 0) return -1;
@@ -760,6 +772,31 @@ void mkr2_close(void* p) {
     std::free(c->sx); std::free(c->sy); std::free(c->dep);
     std::free(c->uu); std::free(c->vv); std::free(c->vd); std::free(c->words); std::free(c->ok);
     std::free(c);
+}
+
+// Round 35: the same part loop into a frame this library does not own. The mixed route draws the parts
+// the native path accepts with this call and the parts it refuses with the image's reference path,
+// into one depth buffer (double, 1/z, w*h) and one pixel buffer (4 bytes each, the caller's order),
+// so occlusion between the two sets of parts is decided once, by the same comparisons. Neither buffer
+// is allocated or cleared here; the caller clears them once per frame and the run's parts are drawn in
+// the order the frame record lists them.
+int32_t mkr2_frame_into(void* p, const Mkr2Frame* f, void* depth, void* out, int32_t stride,
+                        int32_t first, int32_t count) {
+    int32_t r = -9;
+    try {
+        if (!p || !f || !depth || !out) return -1;
+        if (f->samples != 1) return -11;
+        const int32_t W = f->width, H = f->height;
+        if (W <= 0 || H <= 0 || W > MKR2_MAX_DIM || H > MKR2_MAX_DIM) return -2;
+        if (first < 0 || count < 0 || first + count > f->nparts) return -5;
+        r = renderParts((Mkr2Ctx*)p, f, (double*)depth, (uint8_t*)out, stride, first, count);
+    } catch (const std::bad_alloc&) {
+        r = -3;
+    } catch (...) {
+        r = -9;
+    }
+    if (f && f->stats) f->stats[5] = r;
+    return r;
 }
 
 int32_t mkr2_frame(void* p, const Mkr2Frame* f) {

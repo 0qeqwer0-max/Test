@@ -20,7 +20,7 @@ Class {
 
 { #category : 'generated' }
 MKRasterLayout class >> signature [
-	^ '3828b6d337a59ad78c68961122cb87db1c1c4aec1289670d02ce4fdbfb9f9a06'
+	^ '1ba5b3f290a722dc007b5aff259aae81b0f4d0d35feaff1569e5836390525a51'
 ]
 
 { #category : 'generated' }
@@ -30,7 +30,7 @@ MKRasterLayout class >> magic [
 
 { #category : 'generated' }
 MKRasterLayout class >> version [
-	^ 5
+	^ 6
 ]
 
 { #category : 'generated' }

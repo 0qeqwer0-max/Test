@@ -1,7 +1,7 @@
 {
   "about": "The mkr2 record, once. native/mkr2_layout.h and src/MK-Native/MKRasterLayout.class.st are generated from this file by scripts/gen_abi.py; nothing else may declare these fields, their offsets, the ABI list or the version. Change this file, run the generator, and bump version when a field moves: a library built before the move answers the old numbers and MK3DNativeRasterizer refuses it at load.",
   "magic": "0x4D4B5232",
-  "version": 5,
+  "version": 6,
   "maxDim": 8192,
   "flags": {
     "outBgra": 1,

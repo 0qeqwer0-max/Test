@@ -381,6 +381,53 @@ MK3DNativeRasterizer >> render: parts explode: amount on: c [
 	^ drawn
 ]
 
+{ #category : 'rendering' }
+MK3DNativeRasterizer >> beginSharedFrame [
+	"round 35: the shared route draws a scene in runs of the parts this path accepts, so the counters
+	start at zero once per frame rather than once per library call, and the context exists before the
+	first run"
+	self ensureOpen.
+	statsBuf atAllPut: 0
+]
+
+{ #category : 'rendering' }
+MK3DNativeRasterizer >> drawParts: parts explode: amount from: first count: n depth: aFloat64Array pixels: aWordArray [
+	"round 35: draw parts first .. first+n-1 of the scene into a frame this path does not own. The depth
+	buffer is the caller's Float64Array of 1/z and the pixels are the caller's WordArray of ARGB words -
+	the reference path's own two buffers - and neither is cleared here, so what is already drawn stays
+	and the depth test decides between it and these parts. The words are written as the four bytes a
+	depth 32 Form reads, alpha first, which is what MKR2_OUT_BGRA off means; no direct write, because
+	the canvas is not this frame's target. Answers the pixels drawn so far in the frame."
+	| cam r |
+	cam := renderer camera.
+	cam prepareFor: self w height: self h.
+	renderer aoActive = aoMode ifFalse: [ meshes := IdentityDictionary new. aoMode := renderer aoActive ].
+	self ensureOpen.
+	outPtr := aWordArray tfPointerAddress asInteger.
+	stride := self w * 4.
+	flags := MKRasterLayout outBgra.
+	surface := nil.
+	self marshal: parts explode: amount.
+	r := self lib
+		frameInto: ctx f: (self addrOf: frameBuf)
+		depth: (self addrOfDoubles: aFloat64Array) out: outPtr
+		stride: stride first: first count: n.
+	r = 0 ifFalse: [ Error signal: 'mkr2_frame_into status ', r printString ].
+	drawn := statsBuf unsignedLongAt: 1 bigEndian: false.
+	triangles := statsBuf unsignedLongAt: 5 bigEndian: false.
+	cam prepareFor: width height: height.
+	^ drawn
+]
+
+{ #category : 'private' }
+MK3DNativeRasterizer >> addrOfDoubles: aFloat64Array [
+	"the address of the first double of a Float64Array. ByteArray and WordArray answer tfPointerAddress,
+	Float64Array does not, so the same two steps are taken here instead of adding a method to a base
+	class: pin the object, then ask for its oop, which for an inline array is its first element"
+	aFloat64Array pinInMemory.
+	^ PointerUtils oopForObject: aFloat64Array
+]
+
 { #category : 'private' }
 MK3DNativeRasterizer >> canRender: parts ifNotNil: aBlock [
 	| why |

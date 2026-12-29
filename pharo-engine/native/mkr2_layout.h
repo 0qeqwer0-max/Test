@@ -11,7 +11,7 @@
 #include <cstddef>
 
 #define MKR2_MAGIC 0x4D4B5232u
-#define MKR2_VERSION 5
+#define MKR2_VERSION 6
 #define MKR2_MAX_DIM 8192
 
 // flags

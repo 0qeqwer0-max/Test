@@ -85,7 +85,7 @@ MK3DPathTest >> testBothPathsAnswerOneProtocol [
 	selectors := #(render:explode:on: canRender: refusalFor: quality: directWrite: supersample: pathName available
 		width height samples drawn triangles renderer).
 	rend := MK3DRenderer camera: (MK3DCamera target: MKVec3 zero yaw: 0.6 pitch: 0.2 distance: 400 fov: 38) width: 40 height: 30.
-	{ MK3DRasterizer. MK3DNativeRasterizer } do: [ :cls |
+	{ MK3DRasterizer. MK3DNativeRasterizer. MK3DMixedRasterizer } do: [ :cls |
 		self assert: (cls includesBehavior: MK3DRasterPath) description: cls name, ' is not a rasteriser path'.
 		selectors do: [ :s |
 			self assert: (cls canUnderstand: s) description: cls name, ' does not answer ', s ].
@@ -201,7 +201,7 @@ MK3DPathTest >> testTheReportNamesThePartThatCausedTheFallback [
 	self requireNative.
 	tmpl := self scene3D: Dictionary new.
 	sel := tmpl pathSelectionFor: tmpl model3D parts.
-	self assert: sel pathName = #pure.
+	self assert: sel pathName = #mixed description: 'round 35: the refused parts are mixed, not the whole scene'.
 	self assert: sel fallback.
 	self assert: sel part isNotNil description: 'the report named no part'.
 	self assert: ((tmpl model3D partNamed: sel part) rotation isZero) not

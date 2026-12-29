@@ -30,7 +30,7 @@ MK3DAbiTest >> testTheFourteenNumbersAreTheRound27Ones [
 	abi := MKRasterLayout abi2.
 	self assert: abi size = 14.
 	self assert: (abi at: 1) = 16r4D4B5232 description: 'the magic of the round 25 entry points'.
-	self assert: (abi at: 2) = 5 description: 'the version: 3 added the AO pointer, 4 the band, 5 the stride'.
+	self assert: (abi at: 2) = 6 description: 'the version: 3 added the AO pointer, 4 the band, 5 the stride, 6 mkr2_frame_into'.
 	self assert: (abi at: 3) = 280 description: 'sizeof Mkr2Frame'.
 	self assert: (abi at: 4) = 232 description: 'sizeof Mkr2Part'.
 	self assert: (abi at: 5) = 240 description: 'offset of frame.parts'.
@@ -87,7 +87,7 @@ MK3DAbiTest >> testTheDefinitionSignatureIsPinned [
 	"the signature is a hash of native/mkr2_layout.json. Editing the json changes it, so the suite
 	fails until someone looks at the new layout, bumps the version and updates this literal: that is
 	the ABI discipline, in one line that cannot be satisfied by accident."
-	self assert: MKRasterLayout signature = '3828b6d337a59ad78c68961122cb87db1c1c4aec1289670d02ce4fdbfb9f9a06'
+	self assert: MKRasterLayout signature = '1ba5b3f290a722dc007b5aff259aae81b0f4d0d35feaff1569e5836390525a51'
 ]
 
 { #category : 'layout' }
