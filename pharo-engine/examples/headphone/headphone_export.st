@@ -29,7 +29,7 @@ parts do: [:p | | mesh vlist nlist alist vbase ibase |
 	partsOut add: { p name. p color. p roughness. vbase. vlist size. ibase. idxs size - ibase } ].
 
 out := WriteStream on: String new.
-out nextPutAll: '{"name":"headphone-rebuilt","bounds":['.
+out nextPutAll: '{"name":"headphone","bounds":['.
 out nextPutAll: ((verts inject: 999999 into: [:a :v | a min: v x ]) * 1000) rounded printString; nextPut: $,.
 out nextPutAll: ((verts inject: 999999 into: [:a :v | a min: v y ]) * 1000) rounded printString; nextPut: $,.
 out nextPutAll: ((verts inject: 999999 into: [:a :v | a min: v z ]) * 1000) rounded printString; nextPut: $,.

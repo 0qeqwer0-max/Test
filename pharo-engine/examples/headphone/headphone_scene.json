@@ -1,7 +1,7 @@
 {
   "format": "mk-headphone-scene",
   "version": 1,
-  "title": "The headphone the round-27 clips showed, rebuilt from parametric parts, and its interactive viewer",
+  "title": "The headphone the round-27 clips were rendered from, and its interactive viewer",
   "engine": {
     "repo": "github.com/0qeqwer0-max/Test",
     "folder": "pharo-engine",
@@ -12,53 +12,232 @@
   },
   "model": {
     "builder": "examples/headphone/headphone_model.st (class MKHP, class method build)",
+    "what": "the clip's own model, recovered from the source that wrote it; not a rebuild",
     "parts": 10,
-    "vertices": 4782,
-    "triangles": 9352,
+    "vertices": 4990,
+    "triangles": 9756,
     "units": "millimetres",
-    "layout": "x is ear to ear, y is up, z is front to back; the model sits on the origin with the cups at y = -42",
+    "layout": "x is ear to ear, y is up, z is front to back; the cups face along x and the head would sit between them at the origin",
     "part_list": [
-      { "name": "headband", "built_from": "a rounded-rect section swept along a 190 degree arc, radius 87, section 13 by 32", "color": [0.1554, 0.1603, 0.1701], "roughness": 0.5, "triangles": 2048 },
-      { "name": "cupL", "built_from": "MK3DMesh lathe, 11 point lens profile, 96 sides, turned -90 degrees about y", "color": [0.6999, 0.7097, 0.7302], "roughness": 0.3, "triangles": 1728 },
-      { "name": "cupR", "built_from": "the same lathe, turned +90 degrees about y", "color": [0.6999, 0.7097, 0.7302], "roughness": 0.3, "triangles": 1728 },
-      { "name": "cushionL", "built_from": "MK3DMesh torusR: 38 r: 12.5 sides: 40 rings: 16, axis along x", "color": [0.055, 0.055, 0.06], "roughness": 0.55, "triangles": 1280 },
-      { "name": "cushionR", "built_from": "the same torus", "color": [0.055, 0.055, 0.06], "roughness": 0.55, "triangles": 1280 },
-      { "name": "armL", "built_from": "MK3DMesh roundedBoxW: 19 h: 30 d: 14 radius: 6 segments: 4, tilted -0.10 rad about z", "color": [0.62, 0.63, 0.65], "roughness": 0.35, "triangles": 80 },
-      { "name": "armR", "built_from": "the same box, tilted +0.10 rad", "color": [0.62, 0.63, 0.65], "roughness": 0.35, "triangles": 80 },
-      { "name": "pivotL", "built_from": "MK3DMesh cylinderR: 9 from: -8 to: 8 sides: 24, axis along x", "color": [0.72, 0.73, 0.75], "roughness": 0.3, "triangles": 96 },
-      { "name": "pivotR", "built_from": "the same cylinder", "color": [0.72, 0.73, 0.75], "roughness": 0.3, "triangles": 96 },
-      { "name": "cable", "built_from": "a quadratic Bezier tube, 40 steps, 12 sides, radius 3.6, from the bottom of the left cup out of frame", "color": [0.11, 0.11, 0.12], "roughness": 0.6, "triangles": 936 }
+      {
+        "name": "band",
+        "built_from": "a rounded-rect section swept along a 190 degree arc, radius 118, section 26 by 16, 72 steps",
+        "color": [
+          0.2405,
+          0.2502,
+          0.2796
+        ],
+        "roughness": 0.26,
+        "triangles": 3500
+      },
+      {
+        "name": "cupR",
+        "built_from": "MK3DMesh lathe, 10 point lens profile, 64 sides, turned +90 degrees about y",
+        "color": [
+          0.6999,
+          0.7204,
+          0.7595
+        ],
+        "roughness": 0.2,
+        "triangles": 1024
+      },
+      {
+        "name": "cupL",
+        "built_from": "the same lathe, turned -90 degrees about y",
+        "color": [
+          0.6999,
+          0.7204,
+          0.7595
+        ],
+        "roughness": 0.2,
+        "triangles": 1024
+      },
+      {
+        "name": "padR",
+        "built_from": "MK3DMesh torus R 34 r 10, 48 by 16, axis along x",
+        "color": [
+          0.13,
+          0.13,
+          0.1496
+        ],
+        "roughness": 0.85,
+        "triangles": 1504
+      },
+      {
+        "name": "padL",
+        "built_from": "the same torus",
+        "color": [
+          0.13,
+          0.13,
+          0.1496
+        ],
+        "roughness": 0.85,
+        "triangles": 1504
+      },
+      {
+        "name": "armR",
+        "built_from": "MK3DMesh roundedBox 14 by 56 by 24, radius 5, 3 segments",
+        "color": [
+          0.5503,
+          0.5601,
+          0.6002
+        ],
+        "roughness": 0.35,
+        "triangles": 64
+      },
+      {
+        "name": "armL",
+        "built_from": "the same box",
+        "color": [
+          0.5503,
+          0.5601,
+          0.6002
+        ],
+        "roughness": 0.35,
+        "triangles": 64
+      },
+      {
+        "name": "pivotR",
+        "built_from": "MK3DMesh cylinder r 8, -8 to 8, 32 sides, axis along x",
+        "color": [
+          0.4203,
+          0.4301,
+          0.4604
+        ],
+        "roughness": 0.4,
+        "triangles": 128
+      },
+      {
+        "name": "pivotL",
+        "built_from": "the same cylinder",
+        "color": [
+          0.4203,
+          0.4301,
+          0.4604
+        ],
+        "roughness": 0.4,
+        "triangles": 128
+      },
+      {
+        "name": "cable",
+        "built_from": "a quadratic Bezier tube, 41 path points, 10 sides, radius 2.6, from the bottom of the left cup out of frame",
+        "color": [
+          0.1799,
+          0.1799,
+          0.2004
+        ],
+        "roughness": 0.7,
+        "triangles": 816
+      }
     ],
-    "note": "This is a rebuild, not the geometry of the round-27 clips: that model lived in an agent workspace and is gone. Proportions were matched to the clip still r27_still_pixel.png by measuring it: the clip body is 588 px tall by 737 wide (ratio 0.80), this rebuild renders 459 by 558 (0.82) at the same camera."
+    "note": "Every turn is baked into the vertices (MKHP>>rotMesh:by:) rather than carried as a part rotation: the export needs smooth per-vertex normals and per-vertex baked AO, and a rotated part renders through the flat path."
   },
   "camera": {
     "class": "MK3DCamera target:yaw:pitch:distance:fov:",
-    "target": [0.0, -26.0, 0.0],
+    "target": [
+      0.0,
+      -30.0,
+      0.0
+    ],
     "yaw_rad": -0.75,
-    "pitch_rad": 0.1,
-    "distance_mm": 876.0,
-    "fov_deg": 30.0,
-    "note": "the viewer opens at yaw -0.75, pitch 0.10, distance 695 (its own framing) and clamps distance to 249 .. 1667"
+    "pitch_rad": 0.12,
+    "distance_mm": 534.25,
+    "fov_deg": 38.0,
+    "note": "the clip's camera, from MKHP>>cameraAt:distance:; the viewer opens at yaw -0.75, pitch 0.10, distance 695, fov 30 (its own framing) and clamps distance to 249 .. 1667"
   },
   "render": {
     "shading": "studio",
     "ao": true,
     "band": "pixel",
-    "aa": 2,
-    "background": { "top": [28, 30, 38], "bottom": [4, 5, 8], "note": "8 bit, top to bottom, linear" },
-    "still_command": "PHARO_DIR=/path/to/pharo scripts/fresh.sh scripts/load_repo.st examples/headphone/headphone_model.st examples/headphone/headphone_export.st",
-    "still_output": "out/headphone_yaw-075.png, out/headphone_yaw000.png at 1920x1080"
+    "aa": 1,
+    "path": "native (the clip's), or pure at any sample count above 1: MK3DNativeRasterizer>>canRender: refuses samples other than 1",
+    "background": {
+      "top": [
+        28,
+        30,
+        38
+      ],
+      "bottom": [
+        4,
+        5,
+        8
+      ],
+      "note": "8 bit, top to bottom, linear"
+    },
+    "clip_still_command": "PHARO_DIR=/path/to/pharo HP_RAW=/tmp/still.raw HP_YAW=-0.75 HP_DIST=534.25 HP_PATH=native HP_AA=1 scripts/fresh.sh scripts/load_repo.st examples/headphone/headphone_model.st examples/headphone/headphone_render.st",
+    "export_command": "PHARO_DIR=/path/to/pharo scripts/fresh.sh scripts/load_repo.st examples/headphone/headphone_model.st examples/headphone/headphone_export.st",
+    "quality_ladder": [
+      {
+        "path": "native",
+        "samples": 1,
+        "ms_per_frame": 28,
+        "pixels_diff_vs_clip": 0,
+        "mean_abs_vs_clip": 0.0,
+        "off_by_8": 0,
+        "mean_abs_vs_4x": 0.0674
+      },
+      {
+        "path": "pure",
+        "samples": 1,
+        "ms_per_frame": 287,
+        "pixels_diff_vs_clip": 0,
+        "mean_abs_vs_clip": 0.0,
+        "off_by_8": 0,
+        "mean_abs_vs_4x": 0.0674
+      },
+      {
+        "path": "pure",
+        "samples": 2,
+        "ms_per_frame": 877,
+        "pixels_diff_vs_clip": 73916,
+        "mean_abs_vs_clip": 0.062,
+        "off_by_8": 2465,
+        "mean_abs_vs_4x": 0.0342
+      },
+      {
+        "path": "pure",
+        "samples": 3,
+        "ms_per_frame": 1397,
+        "pixels_diff_vs_clip": 56632,
+        "mean_abs_vs_clip": 0.056,
+        "off_by_8": 1987,
+        "mean_abs_vs_4x": 0.025
+      },
+      {
+        "path": "pure",
+        "samples": 4,
+        "ms_per_frame": 2210,
+        "pixels_diff_vs_clip": 56632,
+        "mean_abs_vs_clip": 0.067,
+        "off_by_8": 2565,
+        "mean_abs_vs_4x": 0.0
+      }
+    ],
+    "ceiling": "4x4 samples at 1920x1080 is the pure path's ceiling here: it draws into a 7680x4320 buffer and filters it down, and more needs more memory than this box has"
   },
   "export": {
     "file": "examples/headphone/mesh.json",
     "written_by": "examples/headphone/headphone_export.st",
     "encoding": "positions in thousandths of a millimetre, normals in ten-thousandths, AO in thousandths, indices 1-based (Pharo face order)",
-    "fields": ["bounds", "parts[].name", "parts[].color", "parts[].rough", "parts[].v", "parts[].vn", "parts[].i", "parts[].in", "pos", "nrm", "ao", "idx"]
+    "fields": [
+      "bounds",
+      "parts[].name",
+      "parts[].color",
+      "parts[].rough",
+      "parts[].v",
+      "parts[].vn",
+      "parts[].i",
+      "parts[].in",
+      "pos",
+      "nrm",
+      "ao",
+      "idx"
+    ]
   },
   "viewer": {
     "template": "examples/headphone/viewer_template.html",
     "build": "python3 examples/headphone/build_viewer.py  ->  examples/headphone/viewer.html",
-    "size_bytes": 341263,
+    "size_bytes": 354395,
     "webgl2": true,
     "network_calls": 0,
     "controls": "drag to yaw and pitch, wheel or pinch to zoom, Reset button, one line of text",
@@ -66,8 +245,18 @@
   },
   "measured": {
     "same_camera_engine_vs_webgl_1920x1080": {
-      "silhouette_bbox_engine": [661, 262, 1224, 1079],
-      "silhouette_bbox_webgl": [661, 262, 1224, 1079],
+      "silhouette_bbox_engine": [
+        661,
+        262,
+        1224,
+        1079
+      ],
+      "silhouette_bbox_webgl": [
+        661,
+        262,
+        1224,
+        1079
+      ],
       "silhouette_iou": 0.901,
       "mean_abs_diff_per_channel_over_the_object": 1.48,
       "pixels_over_8_of_255": "2.2%",
@@ -76,7 +265,10 @@
     },
     "frame_rate": {
       "environment": "headless Chrome 159, software rasterisation (SwiftShader), no GPU, this box",
-      "viewport": [1280, 720],
+      "viewport": [
+        1280,
+        720
+      ],
       "fps": 25,
       "ms_per_frame": 40,
       "blank_page_ms_per_frame": 16.4,
@@ -84,8 +276,19 @@
     },
     "clip_reference": {
       "file": "r27_still_pixel.png",
-      "what": "the round-27 per-pixel still the rebuild was proportioned against",
-      "body_px": [737, 588]
+      "what": "the round-27 per-pixel still, rendered from this model at yaw -0.75, distance 534.25, native path, one sample",
+      "silhouette_bbox": [
+        550,
+        192,
+        1289,
+        1079
+      ],
+      "body_px": [
+        737,
+        588
+      ],
+      "widest_row": "737 px at y = 570",
+      "reproduction": "0 differing pixels of 2,073,600, max channel step 0: the frame is identical to the byte"
     }
   },
   "engine_findings": {
