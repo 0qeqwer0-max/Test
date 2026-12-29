@@ -1,0 +1,1193 @@
+{
+ "format": "mk-video-spec",
+ "version": 1,
+ "title": "Round 34: the rig gauntlet, new scenes for the depth paths",
+ "width": 1920,
+ "height": 1080,
+ "fps": 20,
+ "output": "rig_gauntlet.mp4",
+ "scenes": [
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "renderer": "depth",
+   "aa": 1,
+   "kit": "rig",
+   "camera": [
+    [
+     0,
+     0.35,
+     0.16,
+     1000
+    ],
+    [
+     4,
+     2.45,
+     0.3,
+     1000
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shading": "studio",
+   "ao": true,
+   "band": "vertex",
+   "shadow": true,
+   "grid": true,
+   "gridStep": 80,
+   "gridAlpha": 0.035,
+   "glow": false,
+   "bgTop": [
+    0.085,
+    0.095,
+    0.135
+   ],
+   "bgBottom": [
+    0.01,
+    0.011,
+    0.02
+   ],
+   "parts": [
+    {
+     "name": "frame",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.72
+    },
+    {
+     "name": "rail",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.3
+    },
+    {
+     "name": "barrel",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.22
+    },
+    {
+     "name": "ringA",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "ringB",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.55
+    },
+    {
+     "name": "ringC",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "hub",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.48
+    },
+    {
+     "name": "lens",
+     "color": [
+      0.18,
+      0.3,
+      0.44
+     ],
+     "roughness": 0.12
+    },
+    {
+     "name": "gauge",
+     "color": [
+      0.72,
+      0.73,
+      0.75
+     ],
+     "roughness": 0.4
+    },
+    {
+     "name": "probe",
+     "color": [
+      0.66,
+      0.67,
+      0.7
+     ],
+     "roughness": 0.28
+    }
+   ],
+   "heading": "Orbit, heavy: 120k triangles, one sample"
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "renderer": "depth",
+   "aa": 2,
+   "kit": "rig",
+   "camera": [
+    [
+     0,
+     0.35,
+     0.16,
+     1000
+    ],
+    [
+     4,
+     2.45,
+     0.3,
+     1000
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shading": "studio",
+   "ao": true,
+   "band": "vertex",
+   "shadow": true,
+   "grid": true,
+   "gridStep": 80,
+   "gridAlpha": 0.035,
+   "glow": false,
+   "bgTop": [
+    0.085,
+    0.095,
+    0.135
+   ],
+   "bgBottom": [
+    0.01,
+    0.011,
+    0.02
+   ],
+   "parts": [
+    {
+     "name": "frame",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.72
+    },
+    {
+     "name": "rail",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.3
+    },
+    {
+     "name": "barrel",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.22
+    },
+    {
+     "name": "ringA",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "ringB",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.55
+    },
+    {
+     "name": "ringC",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "hub",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.48
+    },
+    {
+     "name": "lens",
+     "color": [
+      0.18,
+      0.3,
+      0.44
+     ],
+     "roughness": 0.12
+    },
+    {
+     "name": "gauge",
+     "color": [
+      0.72,
+      0.73,
+      0.75
+     ],
+     "roughness": 0.4
+    },
+    {
+     "name": "probe",
+     "color": [
+      0.66,
+      0.67,
+      0.7
+     ],
+     "roughness": 0.28
+    }
+   ],
+   "heading": "Orbit, heavy, two samples"
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "renderer": "depth",
+   "aa": 1,
+   "kit": "rig",
+   "camera": [
+    [
+     0,
+     0.95,
+     0.2,
+     1250
+    ],
+    [
+     4,
+     0.95,
+     0.2,
+     470
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shading": "studio",
+   "ao": true,
+   "band": "pixel",
+   "shadow": false,
+   "grid": true,
+   "gridStep": 80,
+   "gridAlpha": 0.035,
+   "glow": false,
+   "bgTop": [
+    0.085,
+    0.095,
+    0.135
+   ],
+   "bgBottom": [
+    0.01,
+    0.011,
+    0.02
+   ],
+   "parts": [
+    {
+     "name": "frame",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.72
+    },
+    {
+     "name": "rail",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.3
+    },
+    {
+     "name": "barrel",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.22
+    },
+    {
+     "name": "ringA",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "ringB",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.55
+    },
+    {
+     "name": "ringC",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "hub",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.48
+    },
+    {
+     "name": "lens",
+     "color": [
+      0.18,
+      0.3,
+      0.44
+     ],
+     "roughness": 0.12
+    },
+    {
+     "name": "gauge",
+     "color": [
+      0.72,
+      0.73,
+      0.75
+     ],
+     "roughness": 0.4
+    },
+    {
+     "name": "probe",
+     "color": [
+      0.66,
+      0.67,
+      0.7
+     ],
+     "roughness": 0.28
+    }
+   ],
+   "heading": "Dolly in, per-pixel band"
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "renderer": "depth",
+   "aa": 1,
+   "kit": "rig",
+   "camera": [
+    [
+     0,
+     0.35,
+     0.16,
+     1000
+    ],
+    [
+     4,
+     2.45,
+     0.3,
+     1000
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shading": "classic",
+   "ao": false,
+   "band": "vertex",
+   "shadow": false,
+   "grid": true,
+   "gridStep": 80,
+   "gridAlpha": 0.035,
+   "glow": false,
+   "bgTop": [
+    0.085,
+    0.095,
+    0.135
+   ],
+   "bgBottom": [
+    0.01,
+    0.011,
+    0.02
+   ],
+   "parts": [
+    {
+     "name": "frame",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.72
+    },
+    {
+     "name": "rail",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.3
+    },
+    {
+     "name": "barrel",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.22
+    },
+    {
+     "name": "ringA",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "ringB",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.55,
+     "rotation": [
+      0.55,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "ringC",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34,
+     "rotation": [
+      0,
+      0.4,
+      0.25
+     ]
+    },
+    {
+     "name": "hub",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.48
+    },
+    {
+     "name": "lens",
+     "color": [
+      0.18,
+      0.3,
+      0.44
+     ],
+     "roughness": 0.12
+    },
+    {
+     "name": "gauge",
+     "color": [
+      0.72,
+      0.73,
+      0.75
+     ],
+     "roughness": 0.4,
+     "rotation": [
+      0.15,
+      0,
+      0
+     ]
+    },
+    {
+     "name": "probe",
+     "color": [
+      0.66,
+      0.67,
+      0.7
+     ],
+     "roughness": 0.28
+    }
+   ],
+   "heading": "Rotated parts: two rings and the gauge turned out of their axes"
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "renderer": "depth",
+   "aa": 1,
+   "kit": "rig",
+   "camera": [
+    [
+     0,
+     0.35,
+     0.16,
+     1000
+    ],
+    [
+     4,
+     2.45,
+     0.3,
+     1000
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shading": "studio",
+   "ao": true,
+   "band": "vertex",
+   "shadow": false,
+   "grid": true,
+   "gridStep": 80,
+   "gridAlpha": 0.035,
+   "glow": false,
+   "bgTop": [
+    0.085,
+    0.095,
+    0.135
+   ],
+   "bgBottom": [
+    0.01,
+    0.011,
+    0.02
+   ],
+   "parts": [
+    {
+     "name": "frame",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.72
+    },
+    {
+     "name": "rail",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.3
+    },
+    {
+     "name": "barrel",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.22
+    },
+    {
+     "name": "ringA",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "ringB",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.55
+    },
+    {
+     "name": "ringC",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "hub",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.48
+    },
+    {
+     "name": "lens",
+     "color": [
+      0.18,
+      0.3,
+      0.44
+     ],
+     "roughness": 0.12
+    },
+    {
+     "name": "gauge",
+     "color": [
+      0.72,
+      0.73,
+      0.75
+     ],
+     "roughness": 0.4,
+     "texture": "tex/gauge"
+    },
+    {
+     "name": "probe",
+     "color": [
+      0.66,
+      0.67,
+      0.7
+     ],
+     "roughness": 0.28
+    }
+   ],
+   "heading": "Textured gauge: one part with texture coordinates and a map"
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "renderer": "depth",
+   "aa": 1,
+   "kit": "rig",
+   "camera": [
+    [
+     0,
+     0.35,
+     0.16,
+     1000
+    ],
+    [
+     4,
+     2.45,
+     0.3,
+     1000
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shading": "studio",
+   "ao": true,
+   "band": "vertex",
+   "shadow": false,
+   "grid": true,
+   "gridStep": 80,
+   "gridAlpha": 0.035,
+   "glow": false,
+   "bgTop": [
+    0.085,
+    0.095,
+    0.135
+   ],
+   "bgBottom": [
+    0.01,
+    0.011,
+    0.02
+   ],
+   "parts": [
+    {
+     "name": "frame",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.72
+    },
+    {
+     "name": "rail",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.3
+    },
+    {
+     "name": "barrel",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.22
+    },
+    {
+     "name": "ringA",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "ringB",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.55
+    },
+    {
+     "name": "ringC",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "hub",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.48
+    },
+    {
+     "name": "lens",
+     "color": [
+      0.18,
+      0.3,
+      0.44
+     ],
+     "roughness": 0.12,
+     "alpha": 0.32
+    },
+    {
+     "name": "gauge",
+     "color": [
+      0.72,
+      0.73,
+      0.75
+     ],
+     "roughness": 0.4
+    },
+    {
+     "name": "probe",
+     "color": [
+      0.66,
+      0.67,
+      0.7
+     ],
+     "roughness": 0.28
+    }
+   ],
+   "heading": "Translucent front element and baffle"
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "renderer": "depth",
+   "aa": 1,
+   "kit": "rig",
+   "camera": [
+    [
+     0,
+     0.35,
+     0.16,
+     1000
+    ],
+    [
+     4,
+     2.45,
+     0.3,
+     1000
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shading": "studio",
+   "ao": true,
+   "band": "vertex",
+   "shadow": false,
+   "grid": false,
+   "gridStep": 80,
+   "gridAlpha": 0.035,
+   "glow": false,
+   "bgTop": [
+    0.085,
+    0.095,
+    0.135
+   ],
+   "bgBottom": [
+    0.01,
+    0.011,
+    0.02
+   ],
+   "parts": [
+    {
+     "name": "frame",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.72
+    },
+    {
+     "name": "rail",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.3
+    },
+    {
+     "name": "barrel",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.22
+    },
+    {
+     "name": "ringA",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "ringB",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.55
+    },
+    {
+     "name": "ringC",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "hub",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.48
+    },
+    {
+     "name": "lens",
+     "color": [
+      0.18,
+      0.3,
+      0.44
+     ],
+     "roughness": 0.12
+    },
+    {
+     "name": "gauge",
+     "color": [
+      0.72,
+      0.73,
+      0.75
+     ],
+     "roughness": 0.4
+    },
+    {
+     "name": "probe",
+     "color": [
+      0.66,
+      0.67,
+      0.7
+     ],
+     "roughness": 0.28
+    }
+   ],
+   "heading": "Culled: a part outside the viewport and a disc facing away",
+   "extras": [
+    {
+     "name": "stray",
+     "shape": "cylinder",
+     "size": [
+      18,
+      0,
+      140
+     ],
+     "sides": 32,
+     "at": [
+      1500,
+      -600,
+      0
+     ],
+     "color": [
+      0.45,
+      0.3,
+      0.28
+     ]
+    },
+    {
+     "name": "edge",
+     "shape": "box",
+     "size": [
+      200,
+      260,
+      60
+     ],
+     "at": [
+      560,
+      -40,
+      0
+     ],
+     "color": [
+      0.36,
+      0.4,
+      0.46
+     ]
+    },
+    {
+     "name": "facingAway",
+     "shape": "disc",
+     "size": [
+      90,
+      -60
+     ],
+     "sides": 64,
+     "at": [
+      0,
+      0,
+      0
+     ],
+     "color": [
+      0.3,
+      0.55,
+      0.35
+     ]
+    }
+   ]
+  },
+  {
+   "kind": "scene3D",
+   "seconds": 4,
+   "renderer": "painter",
+   "aa": 1,
+   "kit": "rig",
+   "camera": [
+    [
+     0,
+     0.35,
+     0.16,
+     1000
+    ],
+    [
+     4,
+     2.45,
+     0.3,
+     1000
+    ]
+   ],
+   "explode": [
+    [
+     0,
+     0
+    ]
+   ],
+   "shading": "classic",
+   "ao": false,
+   "band": "vertex",
+   "shadow": false,
+   "grid": true,
+   "gridStep": 80,
+   "gridAlpha": 0.035,
+   "glow": false,
+   "bgTop": [
+    0.085,
+    0.095,
+    0.135
+   ],
+   "bgBottom": [
+    0.01,
+    0.011,
+    0.02
+   ],
+   "parts": [
+    {
+     "name": "frame",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.72
+    },
+    {
+     "name": "rail",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.3
+    },
+    {
+     "name": "barrel",
+     "color": [
+      0.58,
+      0.6,
+      0.64
+     ],
+     "roughness": 0.22
+    },
+    {
+     "name": "ringA",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "ringB",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.55
+    },
+    {
+     "name": "ringC",
+     "color": [
+      0.62,
+      0.5,
+      0.26
+     ],
+     "roughness": 0.34
+    },
+    {
+     "name": "hub",
+     "color": [
+      0.22,
+      0.23,
+      0.26
+     ],
+     "roughness": 0.48
+    },
+    {
+     "name": "lens",
+     "color": [
+      0.18,
+      0.3,
+      0.44
+     ],
+     "roughness": 0.12,
+     "alpha": 0.32
+    },
+    {
+     "name": "gauge",
+     "color": [
+      0.72,
+      0.73,
+      0.75
+     ],
+     "roughness": 0.4
+    },
+    {
+     "name": "probe",
+     "color": [
+      0.66,
+      0.67,
+      0.7
+     ],
+     "roughness": 0.28
+    }
+   ],
+   "heading": "The same translucency on the painter path"
+  }
+ ]
+}

@@ -15,7 +15,9 @@ Class {
 { #category : 'building' }
 MK3DKit class >> build: aName [
 	^ aName = 'camera35' ifTrue: [ self camera35 ]
-		ifFalse: [ aName = 'sphereTorus' ifTrue: [ self sphereTorus ] ifFalse: [ self error: 'no kit named ', aName printString ] ]
+		ifFalse: [ aName = 'sphereTorus'
+			ifTrue: [ self sphereTorus ]
+			ifFalse: [ aName = 'rig' ifTrue: [ self rig ] ifFalse: [ self error: 'no kit named ', aName printString ] ] ]
 ]
 
 { #category : 'building' }
@@ -152,4 +154,85 @@ MK3DKit class >> addMaterials: m [
 		(m partNamed: n) ifNotNil: [:p | p grain: { 0.07. 0.15. 3.5 } ] ].
 	#( 'barrel' 'focusRing' 'apertureRing' ) do: [:n |
 		(m partNamed: n) ifNotNil: [:p | p grain: { 0.05. 3.0. 3.0 } ] ]
+]
+
+{ #category : 'building' }
+MK3DKit class >> rig [
+	"the round 34 gauntlet rig: a sensor pod on a back plate, built from the engine's own primitives and
+	carrying the cases the two depth paths do not agree about - three heavy rings, a high side sphere, a
+	stepped barrel with a front element, a flat gauge that carries texture coordinates, and a probe that
+	reaches out to the side. Every part is axis aligned in its own frame, so a scene that wants a rotated
+	part asks for one in the spec and the refusal belongs to the scene, not to the kit."
+	| m |
+	m := MK3DModel new.
+	self addRigFrame: m.
+	self addRigPod: m.
+	self addRigGauge: m.
+	self addRigProbe: m.
+	^ m
+]
+
+{ #category : 'building' }
+MK3DKit class >> addRigFrame: m [
+	"the plate the pod hangs on, a rail under it and two feet"
+	| graphite steel |
+	graphite := Color r: 0.19 g: 0.20 b: 0.23.
+	steel := Color r: 0.52 g: 0.54 b: 0.58.
+	m add: 'frame' mesh: (MK3DMesh roundedBoxW: 430 h: 310 d: 54 radius: 12 segments: 4)
+		at: (MKVec3 x: 0 y: 0 z: 0) color: graphite explode: (MKVec3 x: 0 y: 0 z: -150).
+	m add: 'rail' mesh: (MK3DMesh roundedBoxW: 430 h: 26 d: 26 radius: 8 segments: 3)
+		at: (MKVec3 x: 0 y: -168 z: 40) color: steel explode: (MKVec3 x: 0 y: -170 z: 0).
+	m add: 'footLeft' mesh: (MK3DMesh boxW: 64 h: 30 d: 160)
+		at: (MKVec3 x: -150 y: -196 z: 40) color: graphite explode: (MKVec3 x: -90 y: -230 z: 0).
+	m add: 'footRight' mesh: (MK3DMesh boxW: 64 h: 30 d: 160)
+		at: (MKVec3 x: 150 y: -196 z: 40) color: graphite explode: (MKVec3 x: 90 y: -230 z: 0)
+]
+
+{ #category : 'building' }
+MK3DKit class >> addRigPod: m [
+	"a heavy sphere hub, a stepped barrel out of it, three rings around the barrel, the front element and
+	the baffle behind it"
+	| dark steel brass glass |
+	dark := Color r: 0.22 g: 0.23 b: 0.26.
+	steel := Color r: 0.58 g: 0.60 b: 0.64.
+	brass := Color r: 0.62 g: 0.50 b: 0.26.
+	glass := Color r: 0.18 g: 0.30 b: 0.44.
+	m add: 'hub' mesh: (MK3DMesh sphereR: 74 sides: 192 rings: 96)
+		at: (MKVec3 x: 0 y: 0 z: -34) color: dark explode: (MKVec3 x: 0 y: 0 z: -260).
+	m add: 'barrel' mesh: (MK3DMesh lathe: { { 0. 20 }. { 120. 20 }. { 120. 62 }. { 104. 68 }.
+			{ 104. 150 }. { 118. 156 }. { 118. 198 }. { 96. 204 }. { 96. 212 }. { 0. 212 } } sides: 96)
+		at: (MKVec3 x: 0 y: 0 z: 0) color: steel explode: (MKVec3 x: 0 y: 0 z: 120).
+	m add: 'ringA' mesh: (MK3DMesh torusR: 140 r: 13 sides: 192 rings: 96)
+		at: (MKVec3 x: 0 y: 0 z: 66) color: brass explode: (MKVec3 x: 0 y: 0 z: 200).
+	m add: 'ringB' mesh: (MK3DMesh torusR: 132 r: 11 sides: 160 rings: 80)
+		at: (MKVec3 x: 0 y: 0 z: 128) color: dark explode: (MKVec3 x: 0 y: 0 z: 240).
+	m add: 'ringC' mesh: (MK3DMesh torusR: 120 r: 10 sides: 128 rings: 64)
+		at: (MKVec3 x: 0 y: 0 z: 188) color: brass explode: (MKVec3 x: 0 y: 0 z: 280).
+	m add: 'lens' mesh: (MK3DMesh sphereCapR: 102 height: 34 sides: 96)
+		at: (MKVec3 x: 0 y: 0 z: 206) color: glass explode: (MKVec3 x: 0 y: 0 z: 330).
+	m add: 'baffle' mesh: (MK3DMesh discR: 94 at: 0 sides: 96)
+		at: (MKVec3 x: 0 y: 0 z: 208) color: (Color r: 0.07 g: 0.07 b: 0.08) explode: (MKVec3 x: 0 y: 0 z: 380)
+]
+
+{ #category : 'building' }
+MK3DKit class >> addRigGauge: m [
+	"a flat gauge on the back plate with texture coordinates across it: the one part in the kit a scene
+	can hand a texture to, and the part that shows a textured part cannot be drawn natively"
+	| g r |
+	r := 74.
+	g := MK3DMesh discR: r at: 0 sides: 128.
+	g uvs: ((g vertices collect: [ :v | { ((v x / r) + 1) / 2. ((v y / r) + 1) / 2 } ]) asArray).
+	m add: 'gauge' mesh: g at: (MKVec3 x: 0 y: 0 z: 29) color: (Color r: 0.72 g: 0.73 b: 0.75)
+		explode: (MKVec3 x: 0 y: 0 z: 60)
+]
+
+{ #category : 'building' }
+MK3DKit class >> addRigProbe: m [
+	"an arm and a rod out to the right, so a scene can put faces past the edge of the viewport"
+	m add: 'arm' mesh: (MK3DMesh boxW: 120 h: 20 d: 20)
+		at: (MKVec3 x: 190 y: -60 z: 30) color: (Color r: 0.30 g: 0.31 b: 0.34) explode: (MKVec3 x: 150 y: 0 z: 0).
+	m add: 'probe' mesh: (MK3DMesh cylinderR: 8 from: 0 to: 250 sides: 32)
+		at: (MKVec3 x: 250 y: -60 z: 30) color: (Color r: 0.66 g: 0.67 b: 0.70) explode: (MKVec3 x: 260 y: 0 z: 0).
+	m add: 'probeTip' mesh: (MK3DMesh sphereCapR: 16 height: 12 sides: 32)
+		at: (MKVec3 x: 250 y: -60 z: 280) color: (Color r: 0.75 g: 0.62 b: 0.30) explode: (MKVec3 x: 260 y: 0 z: 0)
 ]

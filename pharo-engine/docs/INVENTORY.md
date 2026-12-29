@@ -4,7 +4,7 @@
 
 Built from CHANGELOG.md, NOTICE, DESIGN_*.md, the .cls/.st sources and the gallery file (mkt/mk_tk_gallery.st), counted by script on the final tree. Status words: DONE = works and was rendered and looked at; PARTIAL = works with stated gaps; MINIMAL = thin or unproven. Nothing here is a claim from memory that I could check in the files; where I could not check, it says so.
 
-## 0a. Round notes index (25 to 33)
+## 0a. Round notes index (25 to 34)
 
 The rounds after the pre-refactor inventory below. Each note is the record of what shipped, what was
 measured and what was refused; this table is the index, so a note that is missing here is missing from
@@ -21,6 +21,7 @@ the record.
 | 31 | [`ROUND31_CAIRO_SURFACE.md`](ROUND31_CAIRO_SURFACE.md) | The frame buffer wrapped as a cairo surface, so the composite's copy and Form are gone and cairo keeps the 0.5 scale (450 frames, 0 differing digests); native supersampling as an opt-in scene key, measured against pure `aa: 2`. |
 | 32 | [`ROUND32_FILTER_IN_MOTION.md`](ROUND32_FILTER_IN_MOTION.md) | The same filter question in motion at 1920x1080: 230 frame pairs, sign-flip rate 0.000, differing-pixel count autocorrelated 0.62-0.89, so the difference is stable and does not shimmer; the 1920x1080 half of the 900-frame record re-run at one head (450 frames, 0 differing digests); the project-level `path` and `aa` defaults a scene inherits. |
 | 33 | [`ROUND33_RECORD_AUDIT.md`](ROUND33_RECORD_AUDIT.md) | The record audited against the tree: the eight notes and this index, every commit hash a note names, every test count re-run at its own commit (287 at the head), three millisecond figures re-measured, and every file, class, selector, offset and ABI number checked. No code changed; the record defects it found are fixed. |
+| 34 | [`ROUND34_NEW_SCENES.md`](ROUND34_NEW_SCENES.md) | Eight new scenes on a new kit (`MK3DKit class>>rig`, 119,828 triangles in 15 parts), the whole measurement set re-run on them alone: native against pure at one sample (48 frames, 0 differing pixels, byte identical at both canvas sizes), the path and refusal each scene takes, ms per frame for both routes at 1920x1080 and 960x540, and the two filters at two samples on the heavy scene (2.9-7.7% of pixels, MAD 0.029-0.065, max step 65, zero sign flips, largest frame jump 26.1% of the mean). Three of the eight scenes never reach the native path, translucent parts are dropped by both depth paths, and 960x540 is not cheaper than 1920x1080 on either. |
 
 Round 27 shipped without a note; round 30 compiled one from its three commits, so every round from 25 on
 now has a file and every file above is reachable from this table.
