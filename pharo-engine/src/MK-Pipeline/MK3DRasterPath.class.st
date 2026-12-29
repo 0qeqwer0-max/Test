@@ -75,6 +75,14 @@ MK3DRasterPath >> quality: aDictionary [
 ]
 
 { #category : 'accessing' }
+MK3DRasterPath >> supersample: n [
+	"round 31: how many frame pixels per canvas pixel, when the scene asks for it by name. A path that
+	can supersample overrides this; the reference path already renders at its sample count and scales
+	down, so the default ignores the request rather than pretending to honour it"
+	^ self
+]
+
+{ #category : 'accessing' }
 MK3DRasterPath >> directWrite: aBoolean [
 	"may this path write into the canvas surface's own memory instead of compositing a frame through
 	the canvas? Only a path that has both ways of writing overrides this."

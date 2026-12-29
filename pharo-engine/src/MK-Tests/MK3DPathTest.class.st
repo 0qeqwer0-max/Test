@@ -82,7 +82,7 @@ MK3DPathTest >> testBothPathsAnswerOneProtocol [
 	"a scene asks a path for the render, the refusal, the quality keys and the report, and reads what it
 	did; both paths have to answer all of it, and be built the same way"
 	| selectors rend |
-	selectors := #(render:explode:on: canRender: refusalFor: quality: directWrite: pathName available
+	selectors := #(render:explode:on: canRender: refusalFor: quality: directWrite: supersample: pathName available
 		width height samples drawn triangles renderer).
 	rend := MK3DRenderer camera: (MK3DCamera target: MKVec3 zero yaw: 0.6 pitch: 0.2 distance: 400 fov: 38) width: 40 height: 30.
 	{ MK3DRasterizer. MK3DNativeRasterizer } do: [ :cls |

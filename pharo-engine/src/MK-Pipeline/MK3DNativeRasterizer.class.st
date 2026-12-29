@@ -4,9 +4,10 @@ The native half of the depth path: the same frame as MK3DRasterizer, filled in C
 MK3DRasterizer is the reference. This class builds the scene record mkr2_frame expects and lets the
 library do the per-vertex work — MK3DPart>>worldVertices:explode:, MK3DCamera>>project:,
 MK3DRenderer>>shadeWord: and shade:, and the scanline fill with the depth buffer — in double
-precision, then blits the result exactly the way MK3DRasterizer>>blitOn: does. The frame is a Form
-built from the bytes the library wrote, so `aa: 2` still goes through the image's own downscale and a
-translucent part is still skipped, as on the pure path.
+precision, then blits the result exactly the way MK3DRasterizer>>blitOn: does. The frame is drawn into
+its own buffer and handed to the canvas as a cairo image surface over those very bytes, so the canvas
+still does the scale, and `aa: 2` still goes through the image's own downscale on the reference path
+while a translucent part is still skipped, as on the pure path.
 
 Two things cross the boundary as numbers rather than being computed in C: the camera basis from
 MK3DCamera>>prepareFor:height: and the cosine and sine of each part's rotation. The VM's cos differs
@@ -25,7 +26,7 @@ that hold it; the per-frame work is the scene record itself, a few kilobytes.
 Class {
 	#name : 'MK3DNativeRasterizer',
 	#superclass : 'MK3DRasterPath',
-	#instVars : [ 'ctx', 'out', 'frameBuf', 'partBuf', 'statsBuf', 'meshes', 'bitmap', 'aoMode', 'quality', 'direct', 'origin', 'stride', 'flags', 'outPtr', 'surface' ],
+	#instVars : [ 'ctx', 'out', 'frameBuf', 'partBuf', 'statsBuf', 'meshes', 'resolved', 'supersample', 'aoMode', 'quality', 'direct', 'origin', 'stride', 'flags', 'outPtr', 'surface' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -35,7 +36,7 @@ MK3DNativeRasterizer >> setUp [
 	"the native path's own state: the mesh upload cache, the AO mode the upload was made for, and the
 	target of the last frame"
 	meshes := IdentityDictionary new. aoMode := nil. quality := nil.
-	direct := true. origin := 0 @ 0. surface := nil
+	direct := true. origin := 0 @ 0. surface := nil. supersample := 1. resolved := nil
 ]
 
 { #category : 'testing' }
@@ -94,10 +95,40 @@ MK3DNativeRasterizer >> origin: aPoint [
 MK3DNativeRasterizer >> stride [ ^ stride ]
 
 { #category : 'accessing' }
-MK3DNativeRasterizer >> w [ ^ width * samples ]
+MK3DNativeRasterizer >> w [
+	"the frame's pixel width: the canvas width times the supersample factor, so a supersampled frame
+	is drawn larger and resolved down, exactly the shape the reference path's sample count has"
+	^ width * self factor
+]
 
 { #category : 'accessing' }
-MK3DNativeRasterizer >> h [ ^ height * samples ]
+MK3DNativeRasterizer >> h [ ^ height * self factor ]
+
+{ #category : 'accessing' }
+MK3DNativeRasterizer >> supersample [
+	"round 31: frame pixels per canvas pixel. 1 unless the scene asked for more, so every scene that
+	does not name the option draws the frame it drew before"
+	^ supersample ifNil: [ 1 ]
+]
+
+{ #category : 'accessing' }
+MK3DNativeRasterizer >> supersample: n [
+	"the scene's request, by name (nativeSupersample). Under 2 is off: one sample is the plain frame"
+	supersample := (n isNil or: [ n < 2 ]) ifTrue: [ 1 ] ifFalse: [ n asInteger ]
+]
+
+{ #category : 'accessing' }
+MK3DNativeRasterizer >> factor [
+	"how many frame pixels per canvas pixel"
+	^ self supersample max: 1
+]
+
+{ #category : 'accessing' }
+MK3DNativeRasterizer >> presentExtent [
+	"the pixel size of the buffer the canvas is handed: the frame's own size, or the canvas size once a
+	supersampled frame has been resolved down to it"
+	^ self factor > 1 ifTrue: [ width @ height ] ifFalse: [ self w @ self h ]
+]
 
 { #category : 'testing' }
 MK3DNativeRasterizer >> available [
@@ -108,7 +139,9 @@ MK3DNativeRasterizer >> available [
 MK3DNativeRasterizer >> refusalFor: parts [
 	"nil when this scene is inside the scope of the native path, else {part or nil. reason}: which part
 	refused it and why. canRender: answers the reason alone, from the superclass."
-	samples = 1 ifFalse: [ ^ { nil. 'samples ', samples printString, ' is not in the native path' } ].
+	(samples = 1 or: [ self factor > 1 ]) ifFalse: [
+		^ { nil. 'samples ', samples printString, ' is not in the native path; nativeSupersample is how a',
+		  ' scene asks for it' } ].
 	self available ifFalse: [ ^ { nil. 'libmkraster is not built or does not answer the round 25 ABI' } ].
 	quality ifNotNil: [ :q |
 		#('trilinear' 'phong' 'env') do: [ :k |
@@ -138,8 +171,7 @@ MK3DNativeRasterizer >> ensureOpen [
 	c isNil ifTrue: [ Error signal: 'mkr2_open failed' ].
 	ctx := c.
 	self direct ifFalse: [
-		out := ByteArray new: self w * self h * 4.
-		bitmap := Bitmap new: self w * self h ].
+		out := ByteArray new: self w * self h * 4 ].
 	statsBuf := ByteArray new: 24.
 	frameBuf := ByteArray new: MKRasterLayout frameSize
 ]
@@ -149,6 +181,21 @@ MK3DNativeRasterizer >> release [
 	ctx ifNil: [ ^ self ].
 	self lib close: ctx.
 	ctx := nil
+]
+
+{ #category : 'private' }
+MK3DNativeRasterizer >> frameWords [
+	"the last frame's pixels as the words the reference path's Form holds, for the parity harness. The
+	composite buffer is in cairo's byte order since round 31 (B, G, R, A) and a depth 32 Form's word
+	reads those bytes the other way round, so the word is assembled here. A harness accessor, not a
+	render path: the canvas is what blitOn: hands cairo"
+	| bm b |
+	bm := Bitmap new: self w * self h.
+	b := out.
+	1 to: bm size do: [ :i | | o |
+		o := (i - 1) * 4.
+		bm at: i put: ((((b at: o + 4) << 24) bitOr: ((b at: o + 3) << 16)) bitOr: (((b at: o + 2) << 8) bitOr: (b at: o + 1))) ].
+	^ bm
 ]
 
 { #category : 'private' }
@@ -324,6 +371,7 @@ MK3DNativeRasterizer >> render: parts explode: amount on: c [
 	self marshal: parts explode: amount.
 	r := self lib frame: ctx f: (self addrOf: frameBuf).
 	r = 0 ifFalse: [ Error signal: 'mkr2_frame status ', r printString ].
+	self factor > 1 ifTrue: [ self resolveFrame ].
 	drawn := statsBuf unsignedLongAt: 1 bigEndian: false.
 	triangles := statsBuf unsignedLongAt: 5 bigEndian: false.
 	surface
@@ -368,13 +416,39 @@ MK3DNativeRasterizer >> project: points explode: amount [
 
 { #category : 'blitting' }
 MK3DNativeRasterizer >> blitOn: c [
-	| f paint |
-	bitmap copyFromByteArray: out.
-	f := Form extent: self w @ self h depth: 32 bits: bitmap.
-	samples > 1 ifTrue: [ f := f scaledToSize: width @ height ].
-	paint := f asAthensPaintOn: c.
+	"the frame buffer as a cairo image surface, painted through the canvas. The bytes the library wrote
+	are the surface's own memory: no Bitmap copy, no Form, and no Form to surface conversion, so the
+	only work left is the draw the canvas asked for, which is still cairo doing the scale. The pixels
+	are the same by construction - the surface holds the frame's bytes, the paint is the same Athens
+	pattern the Form's paint was, and the same rectangle is drawn through the same transform"
+	| src e srf paint |
+	src := resolved ifNil: [ out ].
+	e := self presentExtent.
+	srf := MKCairoLib uniqueInstance
+		imageSurfaceFor: (self addrOf: src)
+		w: e x
+		h: e y
+		pitch: e x * 4
+		format: 0.
+	srf initialize.
+	srf markDirty.
+	paint := srf asAthensPaintOn: c.
 	c setPaint: paint.
 	c drawShape: (0 @ 0 corner: width @ height)
+]
+
+{ #category : 'private' }
+MK3DNativeRasterizer >> resolveFrame [
+	"round 31: a frame drawn at the supersample factor is averaged back down to the canvas size, one
+	pass in the library, and that image is what the canvas is handed"
+	| e r |
+	e := self presentExtent.
+	resolved ifNil: [ resolved := ByteArray new: e x * e y * 4 ].
+	r := self lib
+		resolve: (self addrOf: out) sw: self w sh: self h
+		dst: (self addrOf: resolved) dw: e x dh: e y
+		n: self factor.
+	r = 0 ifFalse: [ Error signal: 'mkr2_resolve status ', r printString ]
 ]
 
 { #category : 'private' }
@@ -404,7 +478,11 @@ MK3DNativeRasterizer >> prepareTarget: c [
 					flags := MKRasterLayout outBgra bitOr: MKRasterLayout directFlag.
 					^ self ] ] ].
 	"no usable surface, or a transform or size the direct write cannot honour: composite instead"
-	out ifNil: [ out := ByteArray new: self w * self h * 4. bitmap := Bitmap new: self w * self h ].
+	"round 31: the buffer is written in cairo's order too, so blitOn: can hand cairo these very bytes.
+	 The direct write already writes that order into the surface, and MK3DDirectTest holds the two to
+	 the same canvas, so the composite buffer's order is the one the surface would have had"
+	flags := MKRasterLayout outBgra.
+	out ifNil: [ out := ByteArray new: self w * self h * 4 ].
 	outPtr := self addrOf: out
 ]
 
@@ -414,7 +492,7 @@ MK3DNativeRasterizer >> canWriteDirectOn: c surface: s [
 	composite would put it: a 1:1 transform, and a frame whose box fits the surface at the origin.
 	One sample, because the composite path is what scales an aa frame down."
 	| t |
-	samples = 1 ifFalse: [ ^ false ].
+	self factor = 1 ifFalse: [ ^ false ].
 	t := c pathTransform.
 	t isIdentity ifFalse: [ ^ false ].
 	^ (origin x + self w) <= s width and: [ (origin y + self h) <= s height ]

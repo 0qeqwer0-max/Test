@@ -102,7 +102,7 @@ MK3DBandTest >> testBandPerPixelKeepsTheTwoPathsIdentical [
 	nc draw: [ :c | rast render: parts explode: 0 on: c ].
 	pure := (rast instVarNamed: 'bits') copy.
 	nc draw: [ :c | nat render: parts explode: 0 on: c ].
-	native := (nat instVarNamed: 'bitmap') copy.
+	native := nat frameWords.
 	self assert: nat drawn = rast drawn description: 'the two paths must cover the same pixels'.
 	self assert: nat triangles = rast triangles description: 'the two paths must fill the same triangles'.
 	diff := self differing: pure with: native.
@@ -133,7 +133,7 @@ MK3DBandTest >> testRealSceneWithThePerPixelBandIsByteIdentical [
 	nc draw: [ :c | rast render: parts explode: exp on: c ].
 	pure := (rast instVarNamed: 'bits') copy.
 	nc draw: [ :c | nat render: parts explode: exp on: c ].
-	native := (nat instVarNamed: 'bitmap') copy.
+	native := nat frameWords.
 	self assert: rast drawn > 200000.
 	self assert: nat drawn = rast drawn.
 	diff := self differing: pure with: native.

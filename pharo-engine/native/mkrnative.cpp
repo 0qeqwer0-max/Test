@@ -776,4 +776,33 @@ int32_t mkr2_frame(void* p, const Mkr2Frame* f) {
     return r;
 }
 
+// Round 31: the downscale of a supersampled frame, as one entry point instead of an image side pass.
+// A frame drawn at n times the canvas size is averaged back down n x n at a time, per byte, with
+// rounding at half. The four bytes are averaged independently: the buffer's byte order is the
+// caller's business and this must not assume one.
+int32_t mkr2_resolve(const uint8_t* src, int32_t sw, int32_t sh,
+                     uint8_t* dst, int32_t dw, int32_t dh, int32_t n) {
+    if (!src || !dst || n < 2 || sw <= 0 || sh <= 0 || dw <= 0 || dh <= 0) return -1;
+    if (sw != dw * n || sh != dh * n) return -2;
+    const int32_t area = n * n;
+    for (int32_t y = 0; y < dh; ++y) {
+        for (int32_t x = 0; x < dw; ++x) {
+            uint32_t s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+            for (int32_t j = 0; j < n; ++j) {
+                const uint8_t* row = src + (((size_t)(y * n + j) * (size_t)sw) + (size_t)x * (size_t)n) * 4;
+                for (int32_t i = 0; i < n; ++i) {
+                    s0 += row[i * 4 + 0]; s1 += row[i * 4 + 1];
+                    s2 += row[i * 4 + 2]; s3 += row[i * 4 + 3];
+                }
+            }
+            uint8_t* o = dst + (((size_t)y * (size_t)dw) + (size_t)x) * 4;
+            o[0] = (uint8_t)((s0 + (uint32_t)(area / 2)) / (uint32_t)area);
+            o[1] = (uint8_t)((s1 + (uint32_t)(area / 2)) / (uint32_t)area);
+            o[2] = (uint8_t)((s2 + (uint32_t)(area / 2)) / (uint32_t)area);
+            o[3] = (uint8_t)((s3 + (uint32_t)(area / 2)) / (uint32_t)area);
+        }
+    }
+    return 0;
+}
+
 }  // extern "C"

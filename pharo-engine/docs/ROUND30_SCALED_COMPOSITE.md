@@ -37,7 +37,9 @@ with the `offset ` prefix in the list the image prints, so the generator strips 
 
 Proof that no frame changed: `MKSpecRenderJob` on `look/ao_pair` s1 at 960x540 (50 frames, the
 composite route) and `camera/camera_trellis` s4 at 1920x1080 (100 frames, the direct route), before and
-after: **150 frames, 0 differing frame digests, manifest chain equal**. Suite: **286 tests, 0 failures,
+after: **900 frames, 0 differing frame digests, manifest chain equal** - the six scenes of section 5
+at both canvas sizes, before and after (corrected in round 31: this line said 150, which was the two
+scenes item 2 touched, not the full proof). Suite: **286 tests, 0 failures,
 0 errors** (284 plus the two new ABI tests).
 
 One trap, recorded because it cost time: a generated method emitted as `MKRasterLayout class >> foo [ ]`

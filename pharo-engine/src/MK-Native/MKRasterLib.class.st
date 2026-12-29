@@ -201,6 +201,13 @@ MKRasterLib >> frame: p f: f [
 ]
 
 { #category : 'operations' }
+MKRasterLib >> resolve: src sw: sw sh: sh dst: dst dw: dw dh: dh n: n [
+	"round 31: the downscale of a supersampled frame, one pass: every n x n block of src averaged into
+	dst, per byte, rounding at half. src is dw*n by dh*n"
+	^ self ffiCall: #(int32 mkr2_resolve (void* src, int32 sw, int32 sh, void* dst, int32 dw, int32 dh, int32 n))
+]
+
+{ #category : 'operations' }
 MKRasterLib >> project: f points: xyz n: n out: out ok: ok [
 	^ self ffiCall: #(int32 mkr2_project (void* f, void* xyz, int32 n, void* out, void* ok))
 ]

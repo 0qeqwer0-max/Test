@@ -196,6 +196,9 @@ MK3DSceneTemplate >> choosePathFor: parts [
 			because MKSpecRenderJob draws at 960x540 through a 0.5 scale; round 29 asks for it and lets
 			the path composite whenever the transform would move the pixels"
 			p directWrite: true.
+			"round 31: supersampling is opt-in per scene and off unless the scene names it, because it is a
+			look change and a cost, not a fix: `nativeSupersample` in the scene dictionary"
+			p supersample: (scene at: 'nativeSupersample' ifAbsent: [ 1 ]).
 			p ])
 		strict: self strictPath) choose: parts
 ]

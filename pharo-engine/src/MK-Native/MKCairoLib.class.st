@@ -41,6 +41,15 @@ MKCairoLib >> strideOf: s [ ^ self ffiCall: #(int cairo_image_surface_get_stride
 ]
 
 { #category : 'operations' }
+MKCairoLib >> imageSurfaceFor: data w: w h: h pitch: pitch format: fmt [
+	"round 31: a cairo image surface over memory the caller owns - nothing is copied, and the surface
+	never frees the bytes. Written here rather than reusing Athens' primImageFromData:width:height:pitch:
+	because that method passes a bare 0 for the format, and this image's FFI refuses an untyped literal
+	in an ffiCall (FFIUnsupportedUntypedLiteral), so it cannot be called as written"
+	^ self ffiCall: #(AthensCairoSurface cairo_image_surface_create_for_data (void* data, int fmt, int w, int h, int pitch))
+]
+
+{ #category : 'operations' }
 MKCairoLib >> surfaceFmt: f w: w h: h [ ^ self ffiCall: #(void* cairo_image_surface_create (int f, int w, int h))
 ]
 

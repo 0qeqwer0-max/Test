@@ -29,7 +29,7 @@ MK3DNativeTest >> renderBoth: parts width: w height: h yaw: yaw pitch: pitch dis
 	nat direct: false.
 	nc draw: [ :c | rast render: parts explode: 0 on: c ].
 	nc draw: [ :c | nat render: parts explode: 0 on: c ].
-	^ { (rast instVarNamed: 'bits') copy. (nat instVarNamed: 'bitmap') copy. rast. nat }
+	^ { (rast instVarNamed: 'bits') copy. nat frameWords. rast. nat }
 ]
 
 { #category : 'helpers' }
@@ -184,7 +184,7 @@ MK3DNativeTest >> testRealSceneIsByteIdentical [
 	nc draw: [ :c | rast render: parts explode: exp on: c ].
 	nc draw: [ :c | nat render: parts explode: exp on: c ].
 	pure := (rast instVarNamed: 'bits') copy.
-	native := (nat instVarNamed: 'bitmap') copy.
+	native := nat frameWords.
 	self assert: rast drawn > 200000 description: 'the scene has to actually cover the frame'.
 	self assert: nat drawn = rast drawn.
 	self assert: nat triangles = rast triangles.
@@ -307,7 +307,7 @@ MK3DNativeTest >> testRealSceneWithAoIsByteIdentical [
 	nc draw: [ :c | rast render: parts explode: exp on: c ].
 	nc draw: [ :c | nat render: parts explode: exp on: c ].
 	pure := (rast instVarNamed: 'bits') copy.
-	native := (nat instVarNamed: 'bitmap') copy.
+	native := nat frameWords.
 	self assert: rast drawn > 200000.
 	self assert: nat drawn = rast drawn.
 	diff := 0.
