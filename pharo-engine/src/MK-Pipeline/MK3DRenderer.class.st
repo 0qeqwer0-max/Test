@@ -197,11 +197,6 @@ MK3DRenderer >> centerOf: f verts: verts [
 ]
 
 { #category : 'shading' }
-MK3DRenderer >> shade: part normal: n center: ctr [
-	^ self shade: part normal: n center: ctr ao: 1.0
-]
-
-{ #category : 'shading' }
 MK3DRenderer >> shade: part normal: n center: ctr ao: a [
 	"ambient + Lambert + rim, a little specular; cached per part and brightness so one frame does not
 	build thousands of Color objects. a is this face's ambient occlusion and multiplies the ambient
@@ -240,11 +235,6 @@ MK3DRenderer >> lightingConstants [
 MK3DRenderer >> eyePosition [ ^ camera eye ]
 
 { #category : 'shading' }
-MK3DRenderer >> lightWord: n center: ctr [
-	^ self lightWord: n center: ctr ao: 1.0
-]
-
-{ #category : 'shading' }
 MK3DRenderer >> lightWord: n center: ctr ao: a [
 	"the light only, for textured parts: red = diffuse factor / 2 (it can exceed 1), green = specular term.
 	The rasteriser multiplies the texture colour by the first and adds the second per pixel. a is the
@@ -260,21 +250,6 @@ MK3DRenderer >> lightWord: n center: ctr ao: a [
 	^ 4278190080
 		+ (((k * 127.5) rounded min: 255 max: 0) bitShift: 16)
 		+ (((spec * 255) rounded min: 255 max: 0) bitShift: 8)
-]
-
-{ #category : 'shading' }
-MK3DRenderer >> shadeWord: part normal: n center: ctr [
-	^ self shadeWord: part normal: n center: ctr ao: 1.0 r: part color red g: part color green b: part color blue
-]
-
-{ #category : 'shading' }
-MK3DRenderer >> shadeWord: part normal: n center: ctr ao: a [
-	^ self shadeWord: part normal: n center: ctr ao: a r: part color red g: part color green b: part color blue
-]
-
-{ #category : 'shading' }
-MK3DRenderer >> shadeWord: part normal: n center: ctr r: br g: bg b: bb [
-	^ self shadeWord: part normal: n center: ctr ao: 1.0 r: br g: bg b: bb
 ]
 
 { #category : 'shading' }
