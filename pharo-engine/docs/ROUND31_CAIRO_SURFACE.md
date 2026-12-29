@@ -62,6 +62,13 @@ Two smaller findings, both worth recording:
 `studio_still` column is the reference path both times and is untouched; its 5% is run-to-run noise on
 a 1 vCPU box.
 
+The same six scenes at 1920x1080, before and after: **450 frames, 0 differing frame digests, every
+chain equal**, and the millisecond column there does not move (ao_pair 18.6 / 18.6, ao_pair_noao 16.5
+/ 17.3, camera_param 15.3 / 17.4, camera_light 10.8 / 11.5, camera_trellis 35.3 / 34.8, studio_still
+658.6 / 658.5). That is the expected answer: at 1080p the transform is the identity and the frame goes
+straight into the canvas surface, so the code this round replaced never ran there. **900 frames across
+both canvas sizes, 0 differing.**
+
 Suite: **286 tests, 0 failures, 0 errors**.
 
 ## 3. Supersampling, as an option a scene asks for by name
