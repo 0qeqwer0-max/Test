@@ -190,10 +190,12 @@ MK3DSceneTemplate >> choosePathFor: parts [
 	^ (MK3DPathSelection among: (classes collect: [ :cls | | p |
 			p := cls renderer: self renderer width: 1920 height: 1080 samples: (scene at: 'aa' ifAbsent: [ 1 ]).
 			p quality: quality.
-			"the frame composites through the canvas, as the reference path's always did: the template
-			paints at 1920x1080 into a canvas that may be scaled down, and a direct write into the surface
-			would ignore that transform"
-			p directWrite: false.
+			"the frame composites through the canvas, or writes the surface directly when that is the same
+			picture: the path decides per canvas (MK3DNativeRasterizer>>canWriteDirectOn:surface:), which
+			is the identity transform and a frame that fits the surface. Round 28 turned it off outright
+			because MKSpecRenderJob draws at 960x540 through a 0.5 scale; round 29 asks for it and lets
+			the path composite whenever the transform would move the pixels"
+			p directWrite: true.
 			p ])
 		strict: self strictPath) choose: parts
 ]

@@ -148,3 +148,80 @@ MK3DDirectTest >> testAPanelWrittenAtAnOriginLandsThereAndLeavesTheRestAlone [
 				ifFalse: [ outside := outside + 1 ] ] ] ].
 	self assert: outside = 0 description: outside printString, ' pixels outside the panel changed'
 ]
+
+{ #category : 'pipeline' }
+MK3DDirectTest >> lookSceneAt: w h: h [
+	"the real scene the round 29 measurement uses: the sphere and the torus with AO and the per pixel
+	band, through its own spec, so this is the shipping path and not a hand built one"
+	| spec |
+	spec := MKVideoSpec readFrom: (MKNativeLibrary engineRoot / 'examples' / 'look' / 'ao_pair_spec.json') fullName.
+	^ spec templateFor: (spec scenes at: 1)
+]
+
+{ #category : 'pipeline' }
+MK3DDirectTest >> drawPipeline: tmpl width: w height: h [
+	"one frame exactly as MKSpecRenderJob draws it: a canvas of w x h and the 1920x1080 authoring
+	transform on top, which is the identity at 1920x1080 and 0.5 at 960x540"
+	| sc nc |
+	sc := tmpl build.
+	nc := MKNCanvas width: w height: h.
+	nc draw: [ :c | c pathTransform restoreAfter: [
+		c pathTransform scaleX: w / 1920.0 Y: h / 1080.0.
+		sc paint value: c value: nc value: 0.5 ] ].
+	^ nc
+]
+
+{ #category : 'pipeline' }
+MK3DDirectTest >> testTheOneToOnePipelineFrameGoesDirect [
+	"round 29: the scene asks for the direct write, and at 1920x1080 the canvas transform is the
+	identity and the surface is the frame's own size, so the frame lands in the surface with no
+	composite at all"
+	| tmpl nc rast |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	tmpl := self lookSceneAt: 1920 h: 1080.
+	nc := self drawPipeline: tmpl width: 1920 height: 1080.
+	rast := tmpl rasterizer.
+	self assert: rast class = MK3DNativeRasterizer description: 'the look scene is inside the native path'.
+	self assert: rast wroteDirect description: 'a 1:1 frame has to take the direct write'.
+	self assert: rast drawn > 50000 description: 'a direct write of an empty frame proves nothing'.
+	self assert: nc surface extent = (1920 @ 1080)
+]
+
+{ #category : 'pipeline' }
+MK3DDirectTest >> testTheScaledPipelineFrameStillComposites [
+	"and at 960x540 the job draws through a 0.5 scale, which the direct write would ignore: the frame
+	has to composite instead, and the canvas has to be the scaled frame"
+	| tmpl nc rast |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	tmpl := self lookSceneAt: 1920 h: 1080.
+	nc := self drawPipeline: tmpl width: 960 height: 540.
+	rast := tmpl rasterizer.
+	self assert: rast class = MK3DNativeRasterizer.
+	self deny: rast wroteDirect description: 'a scaled frame must composite, not write the surface'.
+	self assert: rast drawn > 50000.
+	self assert: nc surface extent = (960 @ 540)
+]
+
+{ #category : 'pipeline' }
+MK3DDirectTest >> testDirectAndCompositeAreTheSameFrameAtOneToOne [
+	"the pixels, not the route: the same real scene drawn at 1920x1080 with the direct write and with
+	the composite has to leave the same canvas bytes, which is what lets the pipeline take the direct
+	write without a look change"
+	| a b ncA ncB diff |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	a := self lookSceneAt: 1920 h: 1080.
+	ncA := self drawPipeline: a width: 1920 height: 1080.
+	self assert: a rasterizer wroteDirect.
+	b := self lookSceneAt: 1920 h: 1080.
+	self drawPipeline: b width: 1920 height: 1080.
+	self assert: b rasterizer wroteDirect description: 'the first frame of the second scene goes direct too'.
+	"the same scene again, now through its own buffer and a blit"
+	b rasterizer direct: false.
+	ncB := self drawPipeline: b width: 1920 height: 1080.
+	self deny: b rasterizer wroteDirect.
+	self assert: a rasterizer drawn = b rasterizer drawn description: 'the two routes must cover the same pixels'.
+	diff := self differing: (self canvasBytes: ncA width: 1920 height: 1080)
+		with: (self canvasBytes: ncB width: 1920 height: 1080).
+	self assert: diff = 0 description: diff printString, ' of ', (1920 * 1080 * 4) printString,
+		' canvas bytes differ between the direct write and the composite'
+]

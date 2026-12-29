@@ -3,6 +3,9 @@
 # MK_CXX overrides the compiler, MK_ARCH overrides the macOS architecture.
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
+# the mkr2 record is generated from native/mkr2_layout.json (scripts/gen_abi.py): refuse to compile a
+# header that is not what the definition says, so a hand edit fails the build and not a frame
+python3 "$here/scripts/gen_abi.py" --check
 src="$here/native/mkraster.cpp $here/native/mkrnative.cpp"
 cxx=${MK_CXX:-}
 case "$(uname -s)" in

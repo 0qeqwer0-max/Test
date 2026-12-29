@@ -68,8 +68,16 @@ MK3DNativeRasterizer >> direct: aBoolean [
 MK3DNativeRasterizer >> directWrite: aBoolean [
 	"the protocol's name for direct:. A scene that composites through the canvas asks for this, because
 	the direct write lands at the surface origin and ignores the canvas transform, which a scaled frame
-	needs; the two produce the same canvas bytes at 1:1 (MK3DDirectTest)"
+	needs; the two produce the same canvas bytes at 1:1 (MK3DDirectTest). Since round 29 the scene
+	asks for it and the path itself checks the canvas: canWriteDirectOn:surface: is false when the
+	transform is not the identity or the frame does not fit the surface, and the frame then composites"
 	self direct: aBoolean
+]
+
+{ #category : 'testing' }
+MK3DNativeRasterizer >> wroteDirect [
+	"did the last frame go straight into the canvas surface, or through its own buffer and a blit?"
+	^ surface notNil
 ]
 
 { #category : 'accessing' }
@@ -133,7 +141,7 @@ MK3DNativeRasterizer >> ensureOpen [
 		out := ByteArray new: self w * self h * 4.
 		bitmap := Bitmap new: self w * self h ].
 	statsBuf := ByteArray new: 24.
-	frameBuf := ByteArray new: 280
+	frameBuf := ByteArray new: MKRasterLayout frameSize
 ]
 
 { #category : 'releasing' }
@@ -205,99 +213,102 @@ MK3DNativeRasterizer >> buffersFor: m [
 
 { #category : 'private' }
 MK3DNativeRasterizer >> writePart: p at: base explode: amount [
+	"one Mkr2Part at base: every offset comes from MKRasterLayout, which is generated from
+	native/mkr2_layout.json, so this method no longer carries the record's layout as literals"
 	| b m bufs rot g |
 	b := partBuf.
 	m := p mesh.
 	bufs := self buffersFor: m.
 	rot := p rotation.
 	g := p grain.
-	b unsignedLongLongAt: base + 1 put: (self addrOf: (bufs at: 1)).
-	b unsignedLongLongAt: base + 9 put: (rot isZero ifTrue: [ self addrOf: (bufs at: 2) ] ifFalse: [ 0 ]).
-	b unsignedLongLongAt: base + 17 put: (self addrOf: (bufs at: 3)).
-	b unsignedLongLongAt: base + 25 put: (self addrOf: (bufs at: 4)).
-	b unsignedLongLongAt: base + 33 put: (self addrOf: (bufs at: 5)).
-	b unsignedLongAt: base + 41 put: m vertices size bigEndian: false.
-	b unsignedLongAt: base + 45 put: m faces size bigEndian: false.
-	b unsignedLongAt: base + 49 put: (rot isZero ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
-	b unsignedLongAt: base + 53 put: 0 bigEndian: false.
-	b doubleAt: base + 57 put: rot x cos asFloat.
-	b doubleAt: base + 65 put: rot y cos asFloat.
-	b doubleAt: base + 73 put: rot z cos asFloat.
-	b doubleAt: base + 81 put: rot x sin asFloat.
-	b doubleAt: base + 89 put: rot y sin asFloat.
-	b doubleAt: base + 97 put: rot z sin asFloat.
-	b doubleAt: base + 105 put: p position x asFloat.
-	b doubleAt: base + 113 put: p position y asFloat.
-	b doubleAt: base + 121 put: p position z asFloat.
-	b doubleAt: base + 129 put: p explodeDir x asFloat.
-	b doubleAt: base + 137 put: p explodeDir y asFloat.
-	b doubleAt: base + 145 put: p explodeDir z asFloat.
-	b doubleAt: base + 153 put: amount asFloat.
-	b doubleAt: base + 161 put: p color red asFloat.
-	b doubleAt: base + 169 put: p color green asFloat.
-	b doubleAt: base + 177 put: p color blue asFloat.
-	b doubleAt: base + 185 put: p alpha asFloat.
-	b doubleAt: base + 193 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 1) asFloat ]).
-	b doubleAt: base + 201 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 2) asFloat ]).
-	b doubleAt: base + 209 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 3) asFloat ]).
-	b doubleAt: base + 217 put: p roughness asFloat.
+	b unsignedLongLongAt: base + MKRasterLayout partVerts + 1 put: (self addrOf: (bufs at: 1)).
+	b unsignedLongLongAt: base + MKRasterLayout partNormals + 1 put: (rot isZero ifTrue: [ self addrOf: (bufs at: 2) ] ifFalse: [ 0 ]).
+	b unsignedLongLongAt: base + MKRasterLayout partColors + 1 put: (self addrOf: (bufs at: 3)).
+	b unsignedLongLongAt: base + MKRasterLayout partFaceStart + 1 put: (self addrOf: (bufs at: 4)).
+	b unsignedLongLongAt: base + MKRasterLayout partFaceIdx + 1 put: (self addrOf: (bufs at: 5)).
+	b unsignedLongAt: base + MKRasterLayout partNverts + 1 put: m vertices size bigEndian: false.
+	b unsignedLongAt: base + MKRasterLayout partNfaces + 1 put: m faces size bigEndian: false.
+	b unsignedLongAt: base + MKRasterLayout partSmooth + 1 put: (rot isZero ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
+	b unsignedLongAt: base + MKRasterLayout partPad0 + 1 put: 0 bigEndian: false.
+	b doubleAt: base + MKRasterLayout partRotCos + 1 put: rot x cos asFloat.
+	b doubleAt: base + MKRasterLayout partRotCos + 9 put: rot y cos asFloat.
+	b doubleAt: base + MKRasterLayout partRotCos + 17 put: rot z cos asFloat.
+	b doubleAt: base + MKRasterLayout partRotSin + 1 put: rot x sin asFloat.
+	b doubleAt: base + MKRasterLayout partRotSin + 9 put: rot y sin asFloat.
+	b doubleAt: base + MKRasterLayout partRotSin + 17 put: rot z sin asFloat.
+	b doubleAt: base + MKRasterLayout partPos + 1 put: p position x asFloat.
+	b doubleAt: base + MKRasterLayout partPos + 9 put: p position y asFloat.
+	b doubleAt: base + MKRasterLayout partPos + 17 put: p position z asFloat.
+	b doubleAt: base + MKRasterLayout partExplodeDir + 1 put: p explodeDir x asFloat.
+	b doubleAt: base + MKRasterLayout partExplodeDir + 9 put: p explodeDir y asFloat.
+	b doubleAt: base + MKRasterLayout partExplodeDir + 17 put: p explodeDir z asFloat.
+	b doubleAt: base + MKRasterLayout partExplodeAmount + 1 put: amount asFloat.
+	b doubleAt: base + MKRasterLayout partColor + 1 put: p color red asFloat.
+	b doubleAt: base + MKRasterLayout partColor + 9 put: p color green asFloat.
+	b doubleAt: base + MKRasterLayout partColor + 17 put: p color blue asFloat.
+	b doubleAt: base + MKRasterLayout partAlpha + 1 put: p alpha asFloat.
+	b doubleAt: base + MKRasterLayout partGrainAmp + 1 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 1) asFloat ]).
+	b doubleAt: base + MKRasterLayout partGrainFu + 1 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 2) asFloat ]).
+	b doubleAt: base + MKRasterLayout partGrainFv + 1 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 3) asFloat ]).
+	b doubleAt: base + MKRasterLayout partRoughness + 1 put: p roughness asFloat.
 	"round 26: the part's baked AO, one double per vertex, or a null pointer for 1.0 everywhere"
-	b unsignedLongLongAt: base + 225 put: ((renderer aoActive and: [ p ao ]) ifTrue: [ self addrOf: (bufs at: 6) ] ifFalse: [ 0 ])
+	b unsignedLongLongAt: base + MKRasterLayout partAo + 1 put: ((renderer aoActive and: [ p ao ]) ifTrue: [ self addrOf: (bufs at: 6) ] ifFalse: [ 0 ])
 ]
 
 { #category : 'private' }
 MK3DNativeRasterizer >> marshal: parts explode: amount [
-	"the whole scene record, every frame: the camera the image prepared, the light, one part each"
+	"the whole scene record, every frame: the camera the image prepared, the light, one part each.
+	Every offset is MKRasterLayout's, which is generated from native/mkr2_layout.json"
 	| b cam n lc |
 	b := frameBuf.
 	n := parts size.
-	partBuf := ByteArray new: 232 * (n max: 1).
-	parts withIndexDo: [ :p :i | self writePart: p at: (i - 1) * 232 explode: amount ].
+	partBuf := ByteArray new: MKRasterLayout partSize * (n max: 1).
+	parts withIndexDo: [ :p :i | self writePart: p at: (i - 1) * MKRasterLayout partSize explode: amount ].
 	cam := renderer camera.
-	b doubleAt: 1 put: cam eye x asFloat.
-	b doubleAt: 9 put: cam eye y asFloat.
-	b doubleAt: 17 put: cam eye z asFloat.
-	b doubleAt: 25 put: (cam instVarNamed: 'right') x asFloat.
-	b doubleAt: 33 put: (cam instVarNamed: 'right') y asFloat.
-	b doubleAt: 41 put: (cam instVarNamed: 'right') z asFloat.
-	b doubleAt: 49 put: (cam instVarNamed: 'up') x asFloat.
-	b doubleAt: 57 put: (cam instVarNamed: 'up') y asFloat.
-	b doubleAt: 65 put: (cam instVarNamed: 'up') z asFloat.
-	b doubleAt: 73 put: (cam instVarNamed: 'forward') x asFloat.
-	b doubleAt: 81 put: (cam instVarNamed: 'forward') y asFloat.
-	b doubleAt: 89 put: (cam instVarNamed: 'forward') z asFloat.
-	b doubleAt: 97 put: (cam instVarNamed: 'focal') asFloat.
-	b doubleAt: 105 put: (cam instVarNamed: 'cx') asFloat.
-	b doubleAt: 113 put: (cam instVarNamed: 'cy') asFloat.
-	b doubleAt: 121 put: 2.0.
+	b doubleAt: MKRasterLayout frameEye + 1 put: cam eye x asFloat.
+	b doubleAt: MKRasterLayout frameEye + 9 put: cam eye y asFloat.
+	b doubleAt: MKRasterLayout frameEye + 17 put: cam eye z asFloat.
+	b doubleAt: MKRasterLayout frameRight + 1 put: (cam instVarNamed: 'right') x asFloat.
+	b doubleAt: MKRasterLayout frameRight + 9 put: (cam instVarNamed: 'right') y asFloat.
+	b doubleAt: MKRasterLayout frameRight + 17 put: (cam instVarNamed: 'right') z asFloat.
+	b doubleAt: MKRasterLayout frameUp + 1 put: (cam instVarNamed: 'up') x asFloat.
+	b doubleAt: MKRasterLayout frameUp + 9 put: (cam instVarNamed: 'up') y asFloat.
+	b doubleAt: MKRasterLayout frameUp + 17 put: (cam instVarNamed: 'up') z asFloat.
+	b doubleAt: MKRasterLayout frameForward + 1 put: (cam instVarNamed: 'forward') x asFloat.
+	b doubleAt: MKRasterLayout frameForward + 9 put: (cam instVarNamed: 'forward') y asFloat.
+	b doubleAt: MKRasterLayout frameForward + 17 put: (cam instVarNamed: 'forward') z asFloat.
+	b doubleAt: MKRasterLayout frameFocal + 1 put: (cam instVarNamed: 'focal') asFloat.
+	b doubleAt: MKRasterLayout frameCx + 1 put: (cam instVarNamed: 'cx') asFloat.
+	b doubleAt: MKRasterLayout frameCy + 1 put: (cam instVarNamed: 'cy') asFloat.
+	b doubleAt: MKRasterLayout frameNearZ + 1 put: 2.0.
 	lc := renderer lightingConstants.
-	b doubleAt: 129 put: (lc at: 1) asFloat.
-	b doubleAt: 137 put: (lc at: 2) asFloat.
-	b doubleAt: 145 put: (lc at: 3) asFloat.
-	b doubleAt: 153 put: (lc at: 4) asFloat.
-	b doubleAt: 161 put: (lc at: 5) asFloat.
-	b doubleAt: 169 put: (lc at: 6) asFloat.
-	b doubleAt: 177 put: (lc at: 7) asFloat.
-	b doubleAt: 185 put: (lc at: 8) asFloat.
-	b doubleAt: 193 put: (lc at: 9) asFloat.
-	b doubleAt: 201 put: (lc at: 10) asFloat.
-	b doubleAt: 209 put: (lc at: 11) asFloat.
-	b unsignedLongAt: 217 put: (lc at: 12) asInteger bigEndian: false.
-	b unsignedLongAt: 221 put: self w bigEndian: false.
-	b unsignedLongAt: 225 put: self h bigEndian: false.
-	b unsignedLongAt: 229 put: 1 bigEndian: false.
-	b unsignedLongAt: 233 put: flags bigEndian: false.
-	b unsignedLongAt: 237 put: n bigEndian: false.
-	b unsignedLongLongAt: 241 put: (self addrOf: partBuf).
-	b unsignedLongLongAt: 249 put: outPtr.
-	b unsignedLongLongAt: 257 put: (self addrOf: statsBuf).
-	b unsignedLongAt: 265 put: (renderer studio ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
-	b unsignedLongAt: 269 put: (renderer aoActive ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
+	b doubleAt: MKRasterLayout frameLight + 1 put: (lc at: 1) asFloat.
+	b doubleAt: MKRasterLayout frameLight + 9 put: (lc at: 2) asFloat.
+	b doubleAt: MKRasterLayout frameLight + 17 put: (lc at: 3) asFloat.
+	b doubleAt: MKRasterLayout frameFill + 1 put: (lc at: 4) asFloat.
+	b doubleAt: MKRasterLayout frameFill + 9 put: (lc at: 5) asFloat.
+	b doubleAt: MKRasterLayout frameFill + 17 put: (lc at: 6) asFloat.
+	b doubleAt: MKRasterLayout frameAmbient + 1 put: (lc at: 7) asFloat.
+	b doubleAt: MKRasterLayout frameDiffuse + 1 put: (lc at: 8) asFloat.
+	b doubleAt: MKRasterLayout frameFillStrength + 1 put: (lc at: 9) asFloat.
+	b doubleAt: MKRasterLayout frameRimStrength + 1 put: (lc at: 10) asFloat.
+	b doubleAt: MKRasterLayout frameSpecular + 1 put: (lc at: 11) asFloat.
+	b unsignedLongAt: MKRasterLayout frameShininess + 1 put: (lc at: 12) asInteger bigEndian: false.
+	b unsignedLongAt: MKRasterLayout frameWidth + 1 put: self w bigEndian: false.
+	b unsignedLongAt: MKRasterLayout frameHeight + 1 put: self h bigEndian: false.
+	b unsignedLongAt: MKRasterLayout frameSamples + 1 put: 1 bigEndian: false.
+	b unsignedLongAt: MKRasterLayout frameFlags + 1 put: flags bigEndian: false.
+	b unsignedLongAt: MKRasterLayout frameNparts + 1 put: n bigEndian: false.
+	b unsignedLongLongAt: MKRasterLayout frameParts + 1 put: (self addrOf: partBuf).
+	b unsignedLongLongAt: MKRasterLayout frameOut + 1 put: outPtr.
+	b unsignedLongLongAt: MKRasterLayout frameStats + 1 put: (self addrOf: statsBuf).
+	b unsignedLongAt: MKRasterLayout frameStudio + 1 put: (renderer studio ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
+	b unsignedLongAt: MKRasterLayout frameAo + 1 put: (renderer aoActive ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
 	"round 27: where the band is evaluated, per vertex (0) or per pixel (1). Classic never carries a
 	 band, so the flag is only ever set for studio."
-	b unsignedLongAt: 273 put: (renderer bandPerPixel ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
+	b unsignedLongAt: MKRasterLayout frameBand + 1 put: (renderer bandPerPixel ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
 	"round 27: the row stride of the target, so a frame can be a panel of a wider surface"
-	b unsignedLongAt: 277 put: stride bigEndian: false
+	b unsignedLongAt: MKRasterLayout frameStride + 1 put: stride bigEndian: false
 ]
 
 { #category : 'rendering' }
@@ -371,22 +382,42 @@ MK3DNativeRasterizer >> prepareTarget: c [
 	"where this frame's pixels go. In direct mode that is the canvas surface's own memory at the
 	origin, with the surface's stride, in the premultiplied BGRA order cairo keeps; cairo has to be
 	flushed first, and marked dirty after, or it does not know the bytes changed underneath it. When
-	the canvas does not expose a surface, or direct is off, the frame goes to its own buffer and is
-	blitted."
+	the canvas does not expose a surface, when the canvas transform is not the identity or when the
+	frame does not fit the surface at the origin, the frame goes to its own buffer and is blitted.
+	Round 29 asks for the direct write from the scene template, so this check is what decides: the
+	direct write lands at the surface origin in surface pixels and ignores the canvas transform, which
+	is exactly the composite's result only when that transform is the identity and the frame's box
+	is inside the surface. MKSpecRenderJob draws at 960x540 through a 0.5 scale, so those frames
+	composite; at 1920x1080 the transform is the identity and they do not."
 	| s |
 	surface := nil.
 	outPtr := 0. stride := self w * 4. flags := 0.
-	self direct ifFalse: [ outPtr := self addrOf: out. ^ self ].
-	s := self surfaceOf: c.
-	s ifNil: [
-		"no surface to write into: fall back to the buffer and the blit, allocating it now"
-		out ifNil: [ out := ByteArray new: self w * self h * 4. bitmap := Bitmap new: self w * self h ].
-		outPtr := self addrOf: out. ^ self ].
-	s flush.
-	surface := s.
-	stride := s stride.
-	outPtr := (s getDataPtr asInteger + ((origin y) * stride) + ((origin x) * 4)) asInteger.
-	flags := 3   "MKR2_DIRECT | MKR2_OUT_BGRA: do not clear, and write cairo's own byte order"
+	self direct ifTrue: [
+		s := self surfaceOf: c.
+		s ifNotNil: [ :srf |
+			(self canWriteDirectOn: c surface: srf)
+				ifTrue: [
+					srf flush.
+					surface := srf.
+					stride := srf stride.
+					outPtr := (srf getDataPtr asInteger + ((origin y) * stride) + ((origin x) * 4)) asInteger.
+					flags := MKRasterLayout outBgra bitOr: MKRasterLayout directFlag.
+					^ self ] ] ].
+	"no usable surface, or a transform or size the direct write cannot honour: composite instead"
+	out ifNil: [ out := ByteArray new: self w * self h * 4. bitmap := Bitmap new: self w * self h ].
+	outPtr := self addrOf: out
+]
+
+{ #category : 'private' }
+MK3DNativeRasterizer >> canWriteDirectOn: c surface: s [
+	"may this frame be written straight into the canvas surface? Only when it would land where the
+	composite would put it: a 1:1 transform, and a frame whose box fits the surface at the origin.
+	One sample, because the composite path is what scales an aa frame down."
+	| t |
+	samples = 1 ifFalse: [ ^ false ].
+	t := c pathTransform.
+	t isIdentity ifFalse: [ ^ false ].
+	^ (origin x + self w) <= s width and: [ (origin y + self h) <= s height ]
 ]
 
 { #category : 'private' }

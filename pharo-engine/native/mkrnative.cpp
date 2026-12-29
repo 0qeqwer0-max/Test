@@ -21,77 +21,22 @@
 // The caller checks mkr2_abi first: a struct that moved is a load error, not a frame of noise.
 // Round 26 moved the part record (AO pointer at 224, 232 bytes) and took the frame's pad word for the
 // AO flag, so MKR2_VERSION was 3: a library built before that answers 2 and is refused at load.
-// Round 27 added the band switch (272), so MKR2_VERSION is 4.
+// Round 27 added the band switch (272) and the row stride (276), so MKR2_VERSION is 5.
+//
+// Round 29 left the record alone and moved its definition into native/mkr2_layout.json: the structs,
+// the offsets and the fourteen numbers below are generated from it (scripts/gen_abi.py), and
+// scripts/build_native.sh refuses to build when the generated header is stale.
 
-#include <cstdint>
-#include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <cmath>
 #include <new>
 
-#define MKR2_MAGIC 0x4D4B5232
-#define MKR2_VERSION 5
-#define MKR2_MAX_DIM 8192
-
-// flags
-#define MKR2_OUT_BGRA 1  // premultiplied B,G,R,A (cairo ARGB32) instead of the Form's A,R,G,B
-#define MKR2_DIRECT   2  // out points into a live surface: do not clear it, write only drawn pixels
-
-typedef struct {
-    double eye[3];        // 0    MK3DCamera>>prepareFor:height: answers these twelve doubles
-    double right[3];      // 24
-    double up[3];         // 48
-    double forward[3];    // 72
-    double focal;         // 96
-    double cx;            // 104
-    double cy;            // 112
-    double nearZ;         // 120
-    double light[3];      // 128  MK3DRenderer>>light, already normalized
-    double fill[3];       // 152  MK3DRenderer>>fill, already normalized
-    double ambient;       // 176
-    double diffuse;       // 184
-    double fillStrength;  // 192
-    double rimStrength;   // 200
-    double specular;      // 208
-    int32_t shininess;    // 216
-    int32_t width;        // 220
-    int32_t height;       // 224
-    int32_t samples;      // 228
-    int32_t flags;        // 232
-    int32_t nparts;       // 236
-    const void* parts;    // 240  Mkr2Part[]
-    uint8_t* out;         // 248  width*height*4 bytes
-    int32_t* stats;       // 256  [drawn, triangles, facesSkipped, partsSkipped, partsRefused, status]
-    int32_t studio;       // 264  1 = the round 26 studio shading, 0 = the classic shading
-    int32_t ao;           // 268  1 = multiply the ambient term by each vertex's baked AO
-    int32_t band;         // 272  1 = evaluate the studio band per pixel, 0 = per vertex
-    int32_t stride;       // 276  bytes per row of out; 0 means width * 4
-} Mkr2Frame;
-
-typedef struct {
-    const double* verts;       // 0    nverts*3, model space
-    const double* normals;     // 8    nverts*3, or NULL when the part is rotated
-    const double* colors;      // 16   nverts*3, or NULL
-    const int32_t* faceStart;  // 24   nfaces+1 offsets into faceIdx
-    const int32_t* faceIdx;    // 32   0-based vertex indices
-    int32_t nverts;            // 40
-    int32_t nfaces;            // 44
-    int32_t smooth;            // 48   1 = light the mesh normals, 0 = flat shade the face
-    int32_t pad0;              // 52
-    double rotCos[3];          // 56   MK3DPart>>rotation cos, from the image
-    double rotSin[3];          // 80   MK3DPart>>rotation sin, from the image
-    double pos[3];             // 104
-    double explodeDir[3];      // 128
-    double explodeAmount;      // 152
-    double color[3];           // 160  part colour as Color>>red/green/blue report it
-    double alpha;              // 184
-    double grainAmp;           // 192  MK3DPart>>grain first, 0 when the part has no grain
-    double grainFu;            // 200
-    double grainFv;            // 208
-    double roughness;          // 216  MK3DPart>>roughness, the studio band's width and strength
-    const double* ao;          // 224  per vertex ambient occlusion 0..1, or NULL for 1.0 everywhere
-} Mkr2Part;                    // 232
+// the record itself: Mkr2Frame, Mkr2Part, the flag bits, the magic, the version and the ABI list all
+// come from native/mkr2_layout.json through scripts/gen_abi.py. Round 29 made that the only place
+// they are written: the structs here used to be hand kept beside the image's byte writers and the
+// fourteen numbers MKRasterLib checks, and three hand copies of one layout is three chances to drift.
+#include "mkr2_layout.h"
 
 typedef struct {
     int32_t w, h;
@@ -113,21 +58,15 @@ typedef struct {
 extern "C" {
 
 uint32_t mkr2_abi(int32_t* out, int32_t n) {
-    if (!out || n < 14) return 0;
+    // the list itself is generated: magic, version, then MKR2_ABI_FIELDS, so the order the image
+    // reads and the order this answers cannot disagree
+    int32_t i = 2;
+    if (!out || n < MKR2_ABI_COUNT) return 0;
     out[0] = (int32_t)MKR2_MAGIC;
-    out[1] = MKR2_VERSION;
-    out[2] = (int32_t)sizeof(Mkr2Frame);
-    out[3] = (int32_t)sizeof(Mkr2Part);
-    out[4] = (int32_t)offsetof(Mkr2Frame, parts);
-    out[5] = (int32_t)offsetof(Mkr2Frame, out);
-    out[6] = (int32_t)offsetof(Mkr2Frame, stats);
-    out[7] = (int32_t)offsetof(Mkr2Part, rotCos);
-    out[8] = (int32_t)offsetof(Mkr2Part, color);
-    out[9] = (int32_t)offsetof(Mkr2Part, alpha);
-    out[10] = (int32_t)offsetof(Mkr2Part, ao);
-    out[11] = (int32_t)offsetof(Mkr2Frame, ao);
-    out[12] = (int32_t)offsetof(Mkr2Frame, band);
-    out[13] = (int32_t)offsetof(Mkr2Frame, stride);
+    out[1] = (int32_t)MKR2_VERSION;
+#define MKR2_ABI_EMIT(v) out[i++] = (int32_t)(v);
+    MKR2_ABI_FIELDS(MKR2_ABI_EMIT)
+#undef MKR2_ABI_EMIT
     return MKR2_MAGIC;
 }
 

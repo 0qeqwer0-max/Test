@@ -121,32 +121,33 @@ MKRasterLib >> win32LibraryName [
 { #category : 'abi' }
 MKRasterLib class >> magic2 [
 	"the round 25 entry points have their own structs, so they have their own magic"
-	^ 16r4D4B5232
+	^ MKRasterLayout magic
 ]
 
 { #category : 'abi' }
 MKRasterLib class >> version2 [
 	"round 26 moved the part record (AO pointer at 224, 232 bytes) and took the frame's pad word
-	for the AO flag; round 27 added the band switch at 272 and the row stride at 276: a library built
-	before either answers an older number and is refused at load"
-	^ 5
+	for the AO flag; round 27 added the band switch at 272 and the row stride at 276; round 29 moved
+	the definition itself into native/mkr2_layout.json. The number comes from there: a library built
+	before a field moved answers an older number and is refused at load."
+	^ MKRasterLayout version
 ]
 
 { #category : 'abi' }
 MKRasterLib class >> expectedAbi2 [
 	"what MK3DNativeRasterizer writes: magic, version, sizeof frame, sizeof part, offset of the
 	frame's parts/out/stats pointers, offset of the part's rotation, colour, alpha and AO pointer, and
-	offset of the frame's AO flag. mkr2_abi answers these twelve numbers so a moved field is a load
-	error, not a frame of noise. Round 26 grew the part record by the AO pointer (216 roughness ->
-	224 AO, 224 -> 232 bytes) and took the frame's pad word for the AO flag; round 27 added the band
-	switch, the thirteenth number, at 272, so the frame record is 280 bytes; round 27 also added the
-	row stride at 276, the fourteenth."
-	^ { self magic2. self version2. 280. 232. 240. 248. 256. 56. 160. 184. 224. 268. 272. 276 }
+	offset of the frame's AO flag, band switch and row stride. mkr2_abi answers these fourteen numbers
+	so a moved field is a load error, not a frame of noise.
+	The list is generated from native/mkr2_layout.json (scripts/gen_abi.py), which is also what the C
+	structs and the image's byte writers read: this method used to be a third hand copy of the
+	same layout."
+	^ MKRasterLayout abi2
 ]
 
 { #category : 'abi' }
 MKRasterLib class >> abiNames2 [
-	^ #('magic' 'version' 'sizeof frame' 'sizeof part' 'offset frame.parts' 'offset frame.out' 'offset frame.stats' 'offset part.rotCos' 'offset part.color' 'offset part.alpha' 'offset part.ao' 'offset frame.ao' 'offset frame.band' 'offset frame.stride')
+	^ MKRasterLayout abiNames2
 ]
 
 { #category : 'abi' }
@@ -156,10 +157,11 @@ MKRasterLib >> abi2Into: out n: n [
 
 { #category : 'abi' }
 MKRasterLib >> abi2 [
-	| out |
-	out := ByteArray new: 56.
-	self abi2Into: out n: 14.
-	^ (1 to: 14) collect: [ :i | out longAt: (i - 1) * 4 + 1 bigEndian: false ]
+	| out n |
+	n := self class expectedAbi2 size.
+	out := ByteArray new: n * 4.
+	self abi2Into: out n: n.
+	^ (1 to: n) collect: [ :i | out longAt: (i - 1) * 4 + 1 bigEndian: false ]
 ]
 
 { #category : 'abi' }
