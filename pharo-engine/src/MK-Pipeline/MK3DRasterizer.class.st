@@ -292,64 +292,89 @@ MK3DRasterizer >> triangleA: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb c
 		za: za zb: zb zc: zc
 		ca: wa cb: wb cc: wc
 		area: area ].
-	tri ifNotNil: [ ^ self fillRowsBand: tri rows: minY to: maxY cols: minX to: maxX area: area ].
-	self
-		fillRows: minY to: maxY cols: minX to: maxX
+	curTex notNil ifTrue: [ ^ self
+		fillRowsTex: minY to: maxY cols: minX to: maxX
 		a: pa b: pb c: pc
 		za: za zb: zb zc: zc
 		ca: wa cb: wb cc: wc
-		area: area
+		area: area ].
+	bPA := pa. bPB := pb. bPC := pc.
+	bZA := za. bZB := zb. bZC := zc.
+	bWA := wa. bWB := wb. bWC := wc.
+	self fillRows: minY to: maxY cols: minX to: maxX area: area band: tri
 ]
 
 { #category : 'rasterising' }
-MK3DRasterizer >> fillRows: y0 to: y1 cols: x0 to: x1 a: pa b: pb c: pc za: za zb: zb zc: zc ca: wa cb: wb cc: wc area: area [
-	"scanline fill with incremental edge functions: the edge values, the interpolated 1/z and the
-	three colour channels all move by a constant step per pixel, so the inner loop is adds only"
-	| inv x y py px e0 e1 e2 d0 d1 d2 zinv dzinv rNow gNow bNow dr dg db rF gF bF rr gg bb idx dbuf bbuf uNow vNow du dv amp fu fv nz mod |
+MK3DRasterizer >> fillRows: y0 to: y1 cols: x0 to: x1 area: area band: tri [
+	"scanline fill with incremental edge functions: the edge values, the interpolated 1/z and the three
+	 colour channels all move by a constant step per pixel, so the inner loop is adds only. One kernel for
+	 the flat fill and for the per-pixel band: tri is nil for the flat fill, and the 18 element array
+	 fanBand: builds when the band is on. The band is a term the kernel asks for per pixel rather than a
+	 second copy of the loop - bandTermR:g:b:e0:e1:e2:inv: answers the pixel's three channels with the band
+	 added, the way the textured kernel asks texelWordU:light:spec:blue: for its texel. The triangle's own
+	 nine values live in the instance variables triangleA: puts them in, which is what fillRowsBand: did:
+	 with the band term in place the method needs a frame small enough for the image to encode, and the
+	 arguments were what pushed it over. The flat call runs the arithmetic it ran before, expression for
+	 expression, and the band call adds exactly the term it added, in the same place: after the channel
+	 value and before the grain."
+	| inv x y py px e0 e1 e2 d0 d1 d2 zinv dzinv dr dg db rF gF bF rr gg bbv idx
+	  uNow vNow du dv amp fu fv nz |
+	tri ifNotNil: [
+		"the band's other nine values, hoisted once per triangle the way this fill always did"
+		pxN0x := (tri at: 10) x. pxN0y := (tri at: 10) y. pxN0z := (tri at: 10) z.
+		pxN1x := (tri at: 11) x. pxN1y := (tri at: 11) y. pxN1z := (tri at: 11) z.
+		pxN2x := (tri at: 12) x. pxN2y := (tri at: 12) y. pxN2z := (tri at: 12) z.
+		pxV0x := (tri at: 13) x. pxV0y := (tri at: 13) y. pxV0z := (tri at: 13) z.
+		pxV1x := (tri at: 14) x. pxV1y := (tri at: 14) y. pxV1z := (tri at: 14) z.
+		pxV2x := (tri at: 15) x. pxV2y := (tri at: 15) y. pxV2z := (tri at: 15) z.
+		pxB0r := ((tri at: 16) at: 1) asFloat. pxB0g := ((tri at: 16) at: 2) asFloat. pxB0b := ((tri at: 16) at: 3) asFloat.
+		pxB1r := ((tri at: 17) at: 1) asFloat. pxB1g := ((tri at: 17) at: 2) asFloat. pxB1b := ((tri at: 17) at: 3) asFloat.
+		pxB2r := ((tri at: 18) at: 1) asFloat. pxB2g := ((tri at: 18) at: 2) asFloat. pxB2b := ((tri at: 18) at: 3) asFloat ].
 	amp := gAmp. fu := gFu. fv := gFv.
 	inv := 1.0 / area.
-	d0 := (pb y) - (pc y).
-	d1 := (pc y) - (pa y).
-	d2 := (pa y) - (pb y).
-	dbuf := depth.
-	bbuf := bits.
+	d0 := (bPB y) - (bPC y).
+	d1 := (bPC y) - (bPA y).
+	d2 := (bPA y) - (bPB y).
 	y := y0.
 	[ y <= y1 ] whileTrue: [
 		py := y + 0.5.
 		px := x0 + 0.5.
-		e0 := (((pc x) - (pb x)) * (py - (pb y))) - (((pc y) - (pb y)) * (px - (pb x))).
-		e1 := (((pa x) - (pc x)) * (py - (pc y))) - (((pa y) - (pc y)) * (px - (pc x))).
-		e2 := (((pb x) - (pa x)) * (py - (pa y))) - (((pb y) - (pa y)) * (px - (pa x))).
-		zinv := ((e0 * za) + (e1 * zb) + (e2 * zc)) * inv.
-		dzinv := ((d0 * za) + (d1 * zb) + (d2 * zc)) * inv.
-		rNow := ((((wa bitShift: -16) bitAnd: 255) * e0) + (((wb bitShift: -16) bitAnd: 255) * e1) + (((wc bitShift: -16) bitAnd: 255) * e2)) * inv.
-		gNow := ((((wa bitShift: -8) bitAnd: 255) * e0) + (((wb bitShift: -8) bitAnd: 255) * e1) + (((wc bitShift: -8) bitAnd: 255) * e2)) * inv.
-		bNow := (((wa bitAnd: 255) * e0) + ((wb bitAnd: 255) * e1) + ((wc bitAnd: 255) * e2)) * inv.
-		dr := (((((wa bitShift: -16) bitAnd: 255) * d0) + (((wb bitShift: -16) bitAnd: 255) * d1) + (((wc bitShift: -16) bitAnd: 255) * d2)) * inv) * 65536.0.
-		dg := (((((wa bitShift: -8) bitAnd: 255) * d0) + (((wb bitShift: -8) bitAnd: 255) * d1) + (((wc bitShift: -8) bitAnd: 255) * d2)) * inv) * 65536.0.
-		db := ((((wa bitAnd: 255) * d0) + ((wb bitAnd: 255) * d1) + ((wc bitAnd: 255) * d2)) * inv) * 65536.0.
+		e0 := (((bPC x) - (bPB x)) * (py - (bPB y))) - (((bPC y) - (bPB y)) * (px - (bPB x))).
+		e1 := (((bPA x) - (bPC x)) * (py - (bPC y))) - (((bPA y) - (bPC y)) * (px - (bPC x))).
+		e2 := (((bPB x) - (bPA x)) * (py - (bPA y))) - (((bPB y) - (bPA y)) * (px - (bPA x))).
+		zinv := ((e0 * bZA) + (e1 * bZB) + (e2 * bZC)) * inv.
+		dzinv := ((d0 * bZA) + (d1 * bZB) + (d2 * bZC)) * inv.
+		dr := (((((bWA bitShift: -16) bitAnd: 255) * d0) + (((bWB bitShift: -16) bitAnd: 255) * d1) + (((bWC bitShift: -16) bitAnd: 255) * d2)) * inv) * 65536.0.
+		dg := (((((bWA bitShift: -8) bitAnd: 255) * d0) + (((bWB bitShift: -8) bitAnd: 255) * d1) + (((bWC bitShift: -8) bitAnd: 255) * d2)) * inv) * 65536.0.
+		db := ((((bWA bitAnd: 255) * d0) + ((bWB bitAnd: 255) * d1) + ((bWC bitAnd: 255) * d2)) * inv) * 65536.0.
 		amp > 0 ifTrue: [
 			uNow := ((tu0 * e0) + (tu1 * e1) + (tu2 * e2)) * inv.
 			vNow := ((tv0 * e0) + (tv1 * e1) + (tv2 * e2)) * inv.
 			du := ((tu0 * d0) + (tu1 * d1) + (tu2 * d2)) * inv.
 			dv := ((tv0 * d0) + (tv1 * d1) + (tv2 * d2)) * inv ].
-		rF := rNow * 65536.0. gF := gNow * 65536.0. bF := bNow * 65536.0.
+		rF := (((((bWA bitShift: -16) bitAnd: 255) * e0) + (((bWB bitShift: -16) bitAnd: 255) * e1) + (((bWC bitShift: -16) bitAnd: 255) * e2)) * inv) * 65536.0.
+		gF := (((((bWA bitShift: -8) bitAnd: 255) * e0) + (((bWB bitShift: -8) bitAnd: 255) * e1) + (((bWC bitShift: -8) bitAnd: 255) * e2)) * inv) * 65536.0.
+		bF := ((((bWA bitAnd: 255) * e0) + ((bWB bitAnd: 255) * e1) + ((bWC bitAnd: 255) * e2)) * inv) * 65536.0.
 		x := x0.
 		[ x <= x1 ] whileTrue: [
 			(e0 >= 0 and: [ e1 >= 0 and: [ e2 >= 0 ] ]) ifTrue: [
 				idx := (y * w) + x + 1.
-				(dbuf at: idx) < zinv ifTrue: [
-					dbuf at: idx put: zinv.
+				(depth at: idx) < zinv ifTrue: [
+					depth at: idx put: zinv.
 					rr := (rF asInteger bitShift: -16) min: 255 max: 0.
 					gg := (gF asInteger bitShift: -16) min: 255 max: 0.
-					bb := (bF asInteger bitShift: -16) min: 255 max: 0.
+					bbv := (bF asInteger bitShift: -16) min: 255 max: 0.
+					tri ifNotNil: [
+						rr := self bandTermR: rr g: gg b: bbv e0: e0 e1: e1 e2: e2 inv: inv.
+						gg := (rr bitShift: -8) bitAnd: 255.
+						bbv := rr bitAnd: 255.
+						rr := (rr bitShift: -16) bitAnd: 255 ].
 					amp > 0 ifTrue: [
 						nz := (((((uNow * fu) floor * 73856093) bitXor: (((vNow * fv) floor) * 19349663)) bitAnd: 1023)) / 1023.0.
-						mod := 1.0 + (amp * ((nz * 2.0) - 1.0)).
-						rr := (rr * mod) rounded min: 255 max: 0.
-						gg := (gg * mod) rounded min: 255 max: 0.
-						bb := (bb * mod) rounded min: 255 max: 0 ].
-					bbuf at: idx put: (4278190080 + (rr bitShift: 16) + (gg bitShift: 8) + bb).
+						rr := (rr * (1.0 + (amp * ((nz * 2.0) - 1.0)))) rounded min: 255 max: 0.
+						gg := (gg * (1.0 + (amp * ((nz * 2.0) - 1.0)))) rounded min: 255 max: 0.
+						bbv := (bbv * (1.0 + (amp * ((nz * 2.0) - 1.0)))) rounded min: 255 max: 0 ].
+					bits at: idx put: (4278190080 + (rr bitShift: 16) + (gg bitShift: 8) + bbv).
 					drawn := drawn + 1 ] ].
 			e0 := e0 + d0. e1 := e1 + d1. e2 := e2 + d2.
 			zinv := zinv + dzinv.
@@ -357,6 +382,49 @@ MK3DRasterizer >> fillRows: y0 to: y1 cols: x0 to: x1 a: pa b: pb c: pc za: za z
 			amp > 0 ifTrue: [ uNow := uNow + du. vNow := vNow + dv ].
 			x := x + 1 ].
 		y := y + 1 ]
+]
+
+{ #category : 'rasterising' }
+MK3DRasterizer >> bandTermR: rr g: gg b: bbv e0: e0 e1: e1 e2: e2 inv: inv [
+	"the per-pixel band, the one term the flat kernel does not evaluate itself. The smooth normal and the
+	 unit view direction are interpolated from the same edge functions the kernel uses, normalised, and put
+	 through the studio band term; the band is then added to each channel scaled by that channel's
+	 interpolated base colour, so a pixel outside the band keeps the value the flat fill gave it. Answers
+	 the three channels packed into one integer, all three already 0..255, so the kernel reads them back
+	 without an allocation per pixel: this is the shape fillRowsTex: uses for its texel, a term the kernel
+	 asks for rather than a copy of the loop. Every expression is in the order the native path uses,
+	 because the two have to agree word for word."
+	| nx ny nz nl vx vy vz vl ndv sc rdy t band br bg bb r g b |
+	r := rr. g := gg. b := bbv.
+	nx := (((pxN0x * e0) + (pxN1x * e1)) + (pxN2x * e2)) * inv.
+	ny := (((pxN0y * e0) + (pxN1y * e1)) + (pxN2y * e2)) * inv.
+	nz := (((pxN0z * e0) + (pxN1z * e1)) + (pxN2z * e2)) * inv.
+	nl := (((nx * nx) + (ny * ny)) + (nz * nz)) sqrt.
+	nl > 0.0 ifTrue: [ nx := nx / nl. ny := ny / nl. nz := nz / nl ].
+	vx := (((pxV0x * e0) + (pxV1x * e1)) + (pxV2x * e2)) * inv.
+	vy := (((pxV0y * e0) + (pxV1y * e1)) + (pxV2y * e2)) * inv.
+	vz := (((pxV0z * e0) + (pxV1z * e1)) + (pxV2z * e2)) * inv.
+	vl := (((vx * vx) + (vy * vy)) + (vz * vz)) sqrt.
+	vl > 0.0 ifTrue: [ vx := vx / vl. vy := vy / vl. vz := vz / vl ].
+	ndv := ((nx * vx) + (ny * vy)) + (nz * vz).
+	sc := 2.0 * ndv.
+	rdy := vy - (ny * sc).
+	t := (rdy - 0.10) / (0.015 + (pxRough * 0.20)).
+	t abs > 1.0
+		ifTrue: [ band := 0.0 ]
+		ifFalse: [ band := (0.6 * ((1.0 - (t * t)) squared)) * (1.0 - (0.6 * pxRough)) ].
+	band > 0.0 ifTrue: [
+		"the band is added to each channel scaled by that channel's interpolated base colour. All binary
+		 operators here have the same precedence and associate to the left, so every group below is
+		 explicit: rr + ((band * br) * 255), never rr + (band * br) * 255, which would read as
+		 (rr + (band * br)) * 255."
+		br := (((pxB0r * e0) + (pxB1r * e1)) + (pxB2r * e2)) * inv.
+		bg := (((pxB0g * e0) + (pxB1g * e1)) + (pxB2g * e2)) * inv.
+		bb := (((pxB0b * e0) + (pxB1b * e1)) + (pxB2b * e2)) * inv.
+		r := (r + ((band * br) * 255)) rounded min: 255 max: 0.
+		g := (g + ((band * bg) * 255)) rounded min: 255 max: 0.
+		b := (b + ((band * bb) * 255)) rounded min: 255 max: 0 ].
+	^ (r bitShift: 16) + (g bitShift: 8) + b
 ]
 
 { #category : 'rasterising' }
@@ -571,102 +639,3 @@ MK3DRasterizer >> fanBand: sp depth: dp face: f words: words [
 			band: tri ]
 ]
 
-{ #category : 'rasterising' }
-MK3DRasterizer >> fillRowsBand: tri rows: y0 to: y1 cols: x0 to: x1 area: area [
-	"the scanline fill with the reflection band evaluated per pixel. The colour channels interpolate
-	exactly as in fillRows:, and on top of each pixel the smooth normal and the unit view direction are
-	interpolated from the same edge functions, normalised, and put through the studio band term. The
-	band is added to the pixel's own channel value scaled by the interpolated base colour, so a pixel
-	outside the band keeps the classic value it would have had. Every expression is in the order the
-	native path uses, because the two have to agree word for word. The triangle's own attributes are
-	hoisted into instance variables once per triangle, the way fillRows: hoists its buffers."
-	| inv x y py px e0 e1 e2 d0 d1 d2 zinv dzinv dr dg db rF gF bF rr gg bbv idx
-	  uNow vNow du dv nx ny nz nl vx vy vz vl ndv sc rdy t band br bg bb nz2 mod |
-	bPA := tri at: 1. bPB := tri at: 2. bPC := tri at: 3.
-	bZA := tri at: 4. bZB := tri at: 5. bZC := tri at: 6.
-	bWA := tri at: 7. bWB := tri at: 8. bWC := tri at: 9.
-	pxN0x := (tri at: 10) x. pxN0y := (tri at: 10) y. pxN0z := (tri at: 10) z.
-	pxN1x := (tri at: 11) x. pxN1y := (tri at: 11) y. pxN1z := (tri at: 11) z.
-	pxN2x := (tri at: 12) x. pxN2y := (tri at: 12) y. pxN2z := (tri at: 12) z.
-	pxV0x := (tri at: 13) x. pxV0y := (tri at: 13) y. pxV0z := (tri at: 13) z.
-	pxV1x := (tri at: 14) x. pxV1y := (tri at: 14) y. pxV1z := (tri at: 14) z.
-	pxV2x := (tri at: 15) x. pxV2y := (tri at: 15) y. pxV2z := (tri at: 15) z.
-	pxB0r := ((tri at: 16) at: 1) asFloat. pxB0g := ((tri at: 16) at: 2) asFloat. pxB0b := ((tri at: 16) at: 3) asFloat.
-	pxB1r := ((tri at: 17) at: 1) asFloat. pxB1g := ((tri at: 17) at: 2) asFloat. pxB1b := ((tri at: 17) at: 3) asFloat.
-	pxB2r := ((tri at: 18) at: 1) asFloat. pxB2g := ((tri at: 18) at: 2) asFloat. pxB2b := ((tri at: 18) at: 3) asFloat.
-	inv := 1.0 / area.
-	d0 := (bPB y) - (bPC y).
-	d1 := (bPC y) - (bPA y).
-	d2 := (bPA y) - (bPB y).
-	y := y0.
-	[ y <= y1 ] whileTrue: [
-		py := y + 0.5.
-		px := x0 + 0.5.
-		e0 := (((bPC x) - (bPB x)) * (py - (bPB y))) - (((bPC y) - (bPB y)) * (px - (bPB x))).
-		e1 := (((bPA x) - (bPC x)) * (py - (bPC y))) - (((bPA y) - (bPC y)) * (px - (bPC x))).
-		e2 := (((bPB x) - (bPA x)) * (py - (bPA y))) - (((bPB y) - (bPA y)) * (px - (bPA x))).
-		zinv := ((e0 * bZA) + (e1 * bZB) + (e2 * bZC)) * inv.
-		dzinv := ((d0 * bZA) + (d1 * bZB) + (d2 * bZC)) * inv.
-		dr := (((((bWA bitShift: -16) bitAnd: 255) * d0) + (((bWB bitShift: -16) bitAnd: 255) * d1) + (((bWC bitShift: -16) bitAnd: 255) * d2)) * inv) * 65536.0.
-		dg := (((((bWA bitShift: -8) bitAnd: 255) * d0) + (((bWB bitShift: -8) bitAnd: 255) * d1) + (((bWC bitShift: -8) bitAnd: 255) * d2)) * inv) * 65536.0.
-		db := ((((bWA bitAnd: 255) * d0) + ((bWB bitAnd: 255) * d1) + ((bWC bitAnd: 255) * d2)) * inv) * 65536.0.
-		gAmp > 0 ifTrue: [
-			uNow := ((tu0 * e0) + (tu1 * e1) + (tu2 * e2)) * inv.
-			vNow := ((tv0 * e0) + (tv1 * e1) + (tv2 * e2)) * inv.
-			du := ((tu0 * d0) + (tu1 * d1) + (tu2 * d2)) * inv.
-			dv := ((tv0 * d0) + (tv1 * d1) + (tv2 * d2)) * inv ].
-		rF := (((((bWA bitShift: -16) bitAnd: 255) * e0) + (((bWB bitShift: -16) bitAnd: 255) * e1) + (((bWC bitShift: -16) bitAnd: 255) * e2)) * inv) * 65536.0.
-		gF := (((((bWA bitShift: -8) bitAnd: 255) * e0) + (((bWB bitShift: -8) bitAnd: 255) * e1) + (((bWC bitShift: -8) bitAnd: 255) * e2)) * inv) * 65536.0.
-		bF := ((((bWA bitAnd: 255) * e0) + ((bWB bitAnd: 255) * e1) + ((bWC bitAnd: 255) * e2)) * inv) * 65536.0.
-		x := x0.
-		[ x <= x1 ] whileTrue: [
-			(e0 >= 0 and: [ e1 >= 0 and: [ e2 >= 0 ] ]) ifTrue: [
-				idx := (y * w) + x + 1.
-				(depth at: idx) < zinv ifTrue: [
-					depth at: idx put: zinv.
-					rr := (rF asInteger bitShift: -16) min: 255 max: 0.
-					gg := (gF asInteger bitShift: -16) min: 255 max: 0.
-					bbv := (bF asInteger bitShift: -16) min: 255 max: 0.
-					nx := (((pxN0x * e0) + (pxN1x * e1)) + (pxN2x * e2)) * inv.
-					ny := (((pxN0y * e0) + (pxN1y * e1)) + (pxN2y * e2)) * inv.
-					nz := (((pxN0z * e0) + (pxN1z * e1)) + (pxN2z * e2)) * inv.
-					nl := (((nx * nx) + (ny * ny)) + (nz * nz)) sqrt.
-					nl > 0.0 ifTrue: [ nx := nx / nl. ny := ny / nl. nz := nz / nl ].
-					vx := (((pxV0x * e0) + (pxV1x * e1)) + (pxV2x * e2)) * inv.
-					vy := (((pxV0y * e0) + (pxV1y * e1)) + (pxV2y * e2)) * inv.
-					vz := (((pxV0z * e0) + (pxV1z * e1)) + (pxV2z * e2)) * inv.
-					vl := (((vx * vx) + (vy * vy)) + (vz * vz)) sqrt.
-					vl > 0.0 ifTrue: [ vx := vx / vl. vy := vy / vl. vz := vz / vl ].
-					ndv := ((nx * vx) + (ny * vy)) + (nz * vz).
-					sc := 2.0 * ndv.
-					rdy := vy - (ny * sc).
-					t := (rdy - 0.10) / (0.015 + (pxRough * 0.20)).
-					t abs > 1.0
-						ifTrue: [ band := 0.0 ]
-						ifFalse: [ band := (0.6 * ((1.0 - (t * t)) squared)) * (1.0 - (0.6 * pxRough)) ].
-					band > 0.0 ifTrue: [
-						"the band is added to each channel scaled by that channel's interpolated base
-						 colour. All binary operators here have the same precedence and associate to the
-						 left, so every group below is explicit: rr + ((band * br) * 255), never
-						 rr + (band * br) * 255, which would read as (rr + (band * br)) * 255."
-						br := (((pxB0r * e0) + (pxB1r * e1)) + (pxB2r * e2)) * inv.
-						bg := (((pxB0g * e0) + (pxB1g * e1)) + (pxB2g * e2)) * inv.
-						bb := (((pxB0b * e0) + (pxB1b * e1)) + (pxB2b * e2)) * inv.
-						rr := (rr + ((band * br) * 255)) rounded min: 255 max: 0.
-						gg := (gg + ((band * bg) * 255)) rounded min: 255 max: 0.
-						bbv := (bbv + ((band * bb) * 255)) rounded min: 255 max: 0 ].
-					gAmp > 0 ifTrue: [
-						nz2 := (((((uNow * gFu) floor * 73856093) bitXor: (((vNow * gFv) floor) * 19349663)) bitAnd: 1023)) / 1023.0.
-						mod := 1.0 + (gAmp * ((nz2 * 2.0) - 1.0)).
-						rr := (rr * mod) rounded min: 255 max: 0.
-						gg := (gg * mod) rounded min: 255 max: 0.
-						bbv := (bbv * mod) rounded min: 255 max: 0 ].
-					bits at: idx put: (4278190080 + (rr bitShift: 16) + (gg bitShift: 8) + bbv).
-					drawn := drawn + 1 ] ].
-			e0 := e0 + d0. e1 := e1 + d1. e2 := e2 + d2.
-			zinv := zinv + dzinv.
-			rF := rF + dr. gF := gF + dg. bF := bF + db.
-			gAmp > 0 ifTrue: [ uNow := uNow + du. vNow := vNow + dv ].
-			x := x + 1 ].
-		y := y + 1 ]
-]
