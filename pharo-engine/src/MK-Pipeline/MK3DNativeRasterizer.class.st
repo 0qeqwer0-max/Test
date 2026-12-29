@@ -15,48 +15,42 @@ hits), and one ulp there moves every projected vertex. Everything after those nu
 arithmetic in the same order.
 
 What it refuses, instead of approximating: textured parts (mip, bilinear, trilinear, metal and
-roughness), the phong and environment quality keys, and samples other than 1. canRender: answers nil
-when the scene is inside that scope, or the reason it is not.
+roughness), the phong and environment quality keys, and samples other than 1. refusalFor: answers nil
+when the scene is inside that scope, or {part. reason}; canRender: answers the reason alone, and
+MK3DPathSelection turns a refusal into the reference path rather than an error.
 
 Mesh data is uploaded once per mesh, identity keyed, and handed over as the address of the ByteArrays
 that hold it; the per-frame work is the scene record itself, a few kilobytes.
 "
 Class {
 	#name : 'MK3DNativeRasterizer',
-	#superclass : 'Object',
-	#instVars : [ 'renderer', 'width', 'height', 'samples', 'ctx', 'out', 'frameBuf', 'partBuf', 'statsBuf', 'meshes', 'bitmap', 'drawn', 'triangles', 'aoMode', 'direct', 'origin', 'stride', 'flags', 'outPtr', 'surface' ],
+	#superclass : 'MK3DRasterPath',
+	#instVars : [ 'ctx', 'out', 'frameBuf', 'partBuf', 'statsBuf', 'meshes', 'bitmap', 'aoMode', 'quality', 'direct', 'origin', 'stride', 'flags', 'outPtr', 'surface' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
 
-{ #category : 'instance creation' }
-MK3DNativeRasterizer class >> renderer: r width: w height: h samples: n [
-	^ self new setRenderer: r width: w height: h samples: n
-]
-
 { #category : 'initialization' }
-MK3DNativeRasterizer >> setRenderer: r width: aWidth height: aHeight samples: n [
-	renderer := r.
-	width := aWidth. height := aHeight. samples := n max: 1.
-	meshes := IdentityDictionary new. aoMode := nil.
-	drawn := 0. triangles := 0.
+MK3DNativeRasterizer >> setUp [
+	"the native path's own state: the mesh upload cache, the AO mode the upload was made for, and the
+	target of the last frame"
+	meshes := IdentityDictionary new. aoMode := nil. quality := nil.
 	direct := true. origin := 0 @ 0. surface := nil
 ]
 
-{ #category : 'accessing' }
-MK3DNativeRasterizer >> renderer [ ^ renderer ]
+{ #category : 'testing' }
+MK3DNativeRasterizer >> pathName [ ^ #native ]
 
 { #category : 'accessing' }
-MK3DNativeRasterizer >> width [ ^ width ]
+MK3DNativeRasterizer >> quality: aDictionary [
+	"the reference path's per-pixel keys. This path evaluates none of them, so it records them and
+	refuses the scene in refusalFor: rather than drawing something else: a scene that asks for phong,
+	env or trilinear falls back to the reference path."
+	quality := aDictionary
+]
 
 { #category : 'accessing' }
-MK3DNativeRasterizer >> height [ ^ height ]
-
-{ #category : 'accessing' }
-MK3DNativeRasterizer >> samples [ ^ samples ]
-
-{ #category : 'accessing' }
-MK3DNativeRasterizer >> drawn [ ^ drawn ]
+MK3DNativeRasterizer >> quality [ ^ quality ]
 
 { #category : 'accessing' }
 MK3DNativeRasterizer >> direct [ ^ direct ifNil: [ true ] ]
@@ -68,6 +62,14 @@ MK3DNativeRasterizer >> direct: aBoolean [
 	library fills a ByteArray, that becomes a Bitmap, and Athens draws it), which is what the parity
 	tests read. Both have to produce the same canvas."
 	direct := aBoolean
+]
+
+{ #category : 'accessing' }
+MK3DNativeRasterizer >> directWrite: aBoolean [
+	"the protocol's name for direct:. A scene that composites through the canvas asks for this, because
+	the direct write lands at the surface origin and ignores the canvas transform, which a scaled frame
+	needs; the two produce the same canvas bytes at 1:1 (MK3DDirectTest)"
+	self direct: aBoolean
 ]
 
 { #category : 'accessing' }
@@ -84,9 +86,6 @@ MK3DNativeRasterizer >> origin: aPoint [
 MK3DNativeRasterizer >> stride [ ^ stride ]
 
 { #category : 'accessing' }
-MK3DNativeRasterizer >> triangles [ ^ triangles ]
-
-{ #category : 'accessing' }
 MK3DNativeRasterizer >> w [ ^ width * samples ]
 
 { #category : 'accessing' }
@@ -98,18 +97,23 @@ MK3DNativeRasterizer >> available [
 ]
 
 { #category : 'testing' }
-MK3DNativeRasterizer >> canRender: parts [
-	"nil when this scene is inside the scope of the native path, else the reason it is not"
-	samples = 1 ifFalse: [ ^ 'samples ', samples printString, ' is not in the native path' ].
-	self available ifFalse: [ ^ 'libmkraster is not built or does not answer the round 25 ABI' ].
+MK3DNativeRasterizer >> refusalFor: parts [
+	"nil when this scene is inside the scope of the native path, else {part or nil. reason}: which part
+	refused it and why. canRender: answers the reason alone, from the superclass."
+	samples = 1 ifFalse: [ ^ { nil. 'samples ', samples printString, ' is not in the native path' } ].
+	self available ifFalse: [ ^ { nil. 'libmkraster is not built or does not answer the round 25 ABI' } ].
+	quality ifNotNil: [ :q |
+		#('trilinear' 'phong' 'env') do: [ :k |
+			(q at: k ifAbsent: [ false ]) == true ifTrue: [
+				^ { nil. 'quality ', k, ' is not in the native path' } ] ] ].
 	parts do: [ :p | | m |
 		m := p mesh.
 		p rotation isZero ifFalse: [
-			^ 'part ', p name, ' is rotated: the flat path shades through MK3DRenderer>>shade:,',
+			^ { p name. 'part ', p name, ' is rotated: the flat path shades through MK3DRenderer>>shade:,',
 			  ' which caches a colour per 1/48 of brightness, so the colour of a face depends on which',
-			  ' face filled that bucket first' ].
+			  ' face filled that bucket first' } ].
 		(m texture notNil and: [ m uvs notNil ])
-			ifTrue: [ ^ 'part ', p name, ' is textured' ] ].
+			ifTrue: [ ^ { p name. 'part ', p name, ' is textured' } ] ].
 	^ nil
 ]
 

@@ -13,7 +13,7 @@ Script/gallery -> MKTimeline (animations over MKMob trees) -> MKNScene/MKNCanvas
 - **MK-Layout** (6 classes): Layout strategy objects (MKLayout subclasses): flex, grid, tree, rank, force. Pure maths, no drawing.
 - **MK-Mobjects** (8 classes): Mobject tree (MKMob), state, graphics helpers, light and particle effect objects.
 - **MK-Native** (10 classes): FFI bindings to Cairo, Pango, the Av native library, libcrypto (SHA-256 for the render manifest) and libmkraster (the native rasteriser), plus `MKNativeLibrary`, which resolves a library name over MK_NATIVE_DIR, the image directory, `native/` and the legacy `/downloads/pharo`. `MKRasterLib` checks the library's ABI before the first call. Needs system libraries.
-- **MK-Pipeline** (38 classes): The 3D path: `MKVec3`, camera, parts, meshes, the painter's `MK3DRenderer`, the depth-buffer `MK3DRasterizer` (the reference), `MK3DNativeRasterizer` (the same frame through libmkraster), scene templates and the spec render job.
+- **MK-Pipeline** (40 classes): The 3D path: `MKVec3`, camera, parts, meshes, the painter's `MK3DRenderer`, the depth-buffer `MK3DRasterizer` (the reference), `MK3DNativeRasterizer` (the same frame through libmkraster), their shared protocol `MK3DRasterPath`, `MK3DPathSelection` (which path draws, and why), scene templates and the spec render job. The scene template asks the paths in `pathClasses` order and falls back rather than naming one.
 - **MK-Props** (19 classes): Prop classes for scenes (MKProp subclasses).
 - **MK-Render** (10 classes): Render pipeline: canvas, scene, render tool, encoder, mux and QA probes.
 - **MK-Script** (12 classes): Script, builder, text, scene classes and the Arabic video scene collection.
@@ -113,6 +113,7 @@ Other classes inherit from Object (class-side tool sets such as MKStagger, MKPac
 - **Toolkits.** `MKToolkit` (abstract, class side) holds the shared helpers; `MKDevVisuals`, `MKDiagrams`, `MKCharts`, `MKWidgets`, `MKTransitions`, `MKMathVisuals`, `MKSheets` extend it. They were named MKTech..MKTech7 (MKTech=MKDevVisuals, 2=MKDiagrams, 3=MKCharts, 4=MKWidgets, 5=MKTransitions, 6=MKMathVisuals, 7=MKSheets).
 - **Props and scenes.** `MKProp` subclasses (19), `MKScene` and 4 subclasses.
 - **Protocols.** Assigned by a rule set (scripts/export_tonel.st), then refined: hook protocols, printing, initialization. They are consistent, not reviewed method by method.
+- **Rasteriser paths.** `MK3DRasterPath` is abstract: `MK3DRasterizer` (the reference, Pharo) and `MK3DNativeRasterizer` (libmkraster) answer the same protocol, and a path that cannot draw a scene says so through `refusalFor:` (`{part. reason}`) instead of approximating. `MK3DPathSelection` walks the list it is given, takes the first that accepts, and reports the path, the fallback, the part and the reason. A third path starts by subclassing `MK3DRasterPath` and being added to `MK3DSceneTemplate>>pathClasses`.
 - **Tonel.** `src/` is now the source of truth.
 
 ## Known gaps

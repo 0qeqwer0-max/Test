@@ -6,11 +6,15 @@ mesh's smooth (area weighted) vertex normals and the colour is interpolated acro
 curved surface shades smoothly instead of in flat facets. With samples: 2 the buffer is drawn at
 twice the size and filtered down, which anti-aliases the polygon edges. The result is blitted onto
 the Athens canvas in one image draw, transparent where nothing was drawn.
+
+The reference path of MK3DRasterPath: it evaluates every quality key, every sample count and rotated
+and textured parts, so it keeps the superclass refusalFor: and answers nil - it accepts every scene,
+which is why MK3DPathSelection tries it last.
 "
 Class {
 	#name : 'MK3DRasterizer',
-	#superclass : 'Object',
-	#instVars : [ 'renderer', 'width', 'height', 'samples', 'w', 'h', 'bits', 'depth', 'paints', 'drawn', 'triangles', 'curTex', 'curLod', 'tBits', 'tMr', 'tBits2', 'tW2', 'tH2', 'lodFrac', 'qTri', 'qPhong', 'qEnv', 'lc', 'vX', 'vY', 'vZ', 'hX', 'hY', 'hZ', 'triCtr', 'pK', 'pS', 'pE', 'tW', 'tH', 'sR', 'sG', 'sB', 'sMetal', 'sRough', 'q00', 'q10', 'q01', 'q11', 'w00', 'w10', 'w01', 'w11', 'gU', 'gV', 'gAmp', 'gFu', 'gFv', 'tu0', 'tu1', 'tu2', 'tv0', 'tv1', 'tv2', 'pxBand', 'pxNormals', 'pxVD', 'pxBase', 'pxRough',
+	#superclass : 'MK3DRasterPath',
+	#instVars : [ 'w', 'h', 'bits', 'depth', 'paints', 'curTex', 'curLod', 'tBits', 'tMr', 'tBits2', 'tW2', 'tH2', 'lodFrac', 'qTri', 'qPhong', 'qEnv', 'lc', 'vX', 'vY', 'vZ', 'hX', 'hY', 'hZ', 'triCtr', 'pK', 'pS', 'pE', 'tW', 'tH', 'sR', 'sG', 'sB', 'sMetal', 'sRough', 'q00', 'q10', 'q01', 'q11', 'w00', 'w10', 'w01', 'w11', 'gU', 'gV', 'gAmp', 'gFu', 'gFv', 'tu0', 'tu1', 'tu2', 'tv0', 'tv1', 'tv2', 'pxBand', 'pxNormals', 'pxVD', 'pxBase', 'pxRough',
 		'pxN0x', 'pxN0y', 'pxN0z', 'pxN1x', 'pxN1y', 'pxN1z', 'pxN2x', 'pxN2y', 'pxN2z',
 		'pxV0x', 'pxV0y', 'pxV0z', 'pxV1x', 'pxV1y', 'pxV1z', 'pxV2x', 'pxV2y', 'pxV2z',
 		'pxB0r', 'pxB0g', 'pxB0b', 'pxB1r', 'pxB1g', 'pxB1b', 'pxB2r', 'pxB2g', 'pxB2b',
@@ -19,19 +23,15 @@ Class {
 	#package : 'MK-Pipeline'
 }
 
-{ #category : 'instance creation' }
-MK3DRasterizer class >> renderer: r width: w height: h samples: n [
-	^ self new setRenderer: r width: w height: h samples: n
+{ #category : 'initialization' }
+MK3DRasterizer >> setUp [
+	"the reference path's own state: the buffer at the supersampled size, and the paint cache"
+	w := width * samples. h := height * samples.
+	paints := Dictionary new
 ]
 
-{ #category : 'initialization' }
-MK3DRasterizer >> setRenderer: r width: aWidth height: aHeight samples: n [
-	renderer := r.
-	width := aWidth. height := aHeight. samples := n max: 1.
-	w := width * samples. h := height * samples.
-	paints := Dictionary new.
-	drawn := 0. triangles := 0
-]
+{ #category : 'testing' }
+MK3DRasterizer >> pathName [ ^ #pure ]
 
 { #category : 'accessing' }
 MK3DRasterizer >> quality: aDictionary [
@@ -42,21 +42,6 @@ MK3DRasterizer >> quality: aDictionary [
 	qEnv := aDictionary at: 'env' ifAbsent: [ false ].
 	qEnv == true ifTrue: [ qPhong := true ]
 ]
-
-{ #category : 'accessing' }
-MK3DRasterizer >> width [ ^ width ]
-
-{ #category : 'accessing' }
-MK3DRasterizer >> height [ ^ height ]
-
-{ #category : 'accessing' }
-MK3DRasterizer >> samples [ ^ samples ]
-
-{ #category : 'accessing' }
-MK3DRasterizer >> drawn [ ^ drawn ]
-
-{ #category : 'accessing' }
-MK3DRasterizer >> triangles [ ^ triangles ]
 
 { #category : 'rendering' }
 MK3DRasterizer >> render: parts explode: amount on: c [

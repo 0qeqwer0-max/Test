@@ -8,6 +8,8 @@ when their time comes.
 Keys: model (camera), camera ([[t, yaw, pitch, distance], ...]), explode ([[t, amount], ...]),
 shell ([[t, alpha], ...]), shellParts ([names]), labels ([{text, part|point, at, from, size}]),
 fov, target ([x, y, z]), bgTop, bgBottom, shadow (true/false), shading ('studio'/'classic'),
+path ('auto'/'native'/'pure': which rasteriser path draws the depth scenes, see MK3DRasterPath),
+strictPath (true/false: raise instead of falling back),
 ao (true/false: the baked ambient occlusion, its own switch), band ('vertex'/'pixel': where the
 studio reflection band is evaluated), grid (true/false: the background grid), floor (the shadow plane's world y, default: the product's lowest point), plus the common
 heading/texts/caption.
@@ -15,7 +17,7 @@ heading/texts/caption.
 Class {
 	#name : 'MK3DSceneTemplate',
 	#superclass : 'MKSceneTemplate',
-	#instVars : [ 'model3D', 'renderer', 'rasterizer', 'textures' ],
+	#instVars : [ 'model3D', 'renderer', 'pathSelection', 'selectionParts', 'pathClass', 'strictPath', 'textures' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -128,9 +130,78 @@ MK3DSceneTemplate >> renderer [
 		renderer ]
 ]
 
-{ #category : 'accessing' }
+{ #category : 'paths' }
 MK3DSceneTemplate >> rasterizer [
-	^ rasterizer ifNil: [ rasterizer := MK3DRasterizer renderer: self renderer width: 1920 height: 1080 samples: (scene at: 'aa' ifAbsent: [ 1 ]) ]
+	"the path the last frame of a depth scene was drawn with, nil before the first one"
+	^ pathSelection ifNil: [ nil ] ifNotNil: [ :s | s rasterizer ]
+]
+
+{ #category : 'paths' }
+MK3DSceneTemplate >> pathClasses [
+	"the order the paths are tried in: the accelerated path first, the reference last, because the
+	reference accepts every scene. A new path is added here and nowhere else."
+	^ { MK3DNativeRasterizer. MK3DRasterizer }
+]
+
+{ #category : 'paths' }
+MK3DSceneTemplate >> pathClass [
+	"an explicit override, or nil for the automatic choice. Scene key path: 'native', 'pure' or 'auto'."
+	^ pathClass ifNil: [ | n |
+		n := scene at: 'path' ifAbsent: [ 'auto' ].
+		n = 'native' ifTrue: [ MK3DNativeRasterizer ] ifFalse: [ n = 'pure' ifTrue: [ MK3DRasterizer ] ifFalse: [ nil ] ] ]
+]
+
+{ #category : 'paths' }
+MK3DSceneTemplate >> pathClass: aClass [
+	"an explicit override wins over the automatic choice; a nil goes back to choosing"
+	pathClass := aClass.
+	pathSelection := nil
+]
+
+{ #category : 'paths' }
+MK3DSceneTemplate >> strictPath [
+	"strict: the first path's refusal is raised instead of falling back. Scene key strictPath."
+	^ strictPath ifNil: [ (scene at: 'strictPath' ifAbsent: [ false ]) == true ]
+]
+
+{ #category : 'paths' }
+MK3DSceneTemplate >> strictPath: aBoolean [
+	strictPath := aBoolean == true.
+	pathSelection := nil
+]
+
+{ #category : 'paths' }
+MK3DSceneTemplate >> pathSelectionFor: parts [
+	"one selection per scene: rotation, textures, the quality keys and the sample count do not change
+	between frames, and a new path every frame would throw away the native path's uploaded meshes"
+	(pathSelection notNil and: [ selectionParts == parts ]) ifTrue: [ ^ pathSelection ].
+	selectionParts := parts.
+	pathSelection := self choosePathFor: parts.
+	^ pathSelection
+]
+
+{ #category : 'paths' }
+MK3DSceneTemplate >> choosePathFor: parts [
+	| classes quality |
+	classes := self pathClass
+		ifNil: [ self pathClasses ]
+		ifNotNil: [ :c | (Array with: c), (self pathClasses reject: [ :e | e = c ]) ].
+	quality := scene at: 'quality' ifAbsent: [ Dictionary new ].
+	^ (MK3DPathSelection among: (classes collect: [ :cls | | p |
+			p := cls renderer: self renderer width: 1920 height: 1080 samples: (scene at: 'aa' ifAbsent: [ 1 ]).
+			p quality: quality.
+			"the frame composites through the canvas, as the reference path's always did: the template
+			paints at 1920x1080 into a canvas that may be scaled down, and a direct write into the surface
+			would ignore that transform"
+			p directWrite: false.
+			p ])
+		strict: self strictPath) choose: parts
+]
+
+{ #category : 'paths' }
+MK3DSceneTemplate >> pathReport [
+	"which path drew the last frame, and why, when a fallback happened"
+	^ pathSelection ifNil: [ 'painter' ] ifNotNil: [ :s | s report ]
 ]
 
 { #category : 'accessing' }
@@ -140,8 +211,10 @@ MK3DSceneTemplate >> usesDepthBuffer [
 
 { #category : 'drawing' }
 MK3DSceneTemplate >> render3D: parts explode: exp on: c [
+	"the depth path asks which rasteriser path can draw this scene and takes the first that accepts;
+	the painter path is a single renderer and names no path"
 	^ self usesDepthBuffer
-		ifTrue: [ self rasterizer quality: (scene at: 'quality' ifAbsent: [ Dictionary new ]); render: parts explode: exp on: c ]
+		ifTrue: [ (self pathSelectionFor: parts) rasterizer render: parts explode: exp on: c ]
 		ifFalse: [ self renderer render: parts explode: exp on: c ]
 ]
 
