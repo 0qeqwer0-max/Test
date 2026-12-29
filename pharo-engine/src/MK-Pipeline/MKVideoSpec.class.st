@@ -14,6 +14,8 @@ Class {
 		'width',
 		'height',
 		'fps',
+		'defaultPath',
+		'defaultAa',
 		'scenes',
 		'sourceDir'
 	],
@@ -149,7 +151,13 @@ MKVideoSpec >> sceneKindAt: i [
 
 { #category : 'building' }
 MKVideoSpec >> templateFor: aDictionary [
-	^ (MKSceneTemplate forKind: ((aDictionary at: 'kind' ifAbsent: [ 'title' ]) asSymbol)) spec: self scene: aDictionary
+	"the project's defaults are the scene's unless the scene names its own: `path` and `aa` at the top of
+	the spec are what a whole project renders with, and any scene dictionary overrides either one"
+	| d |
+	d := aDictionary.
+	defaultPath ifNotNil: [ d := d copy. d at: 'path' ifAbsent: [ d at: 'path' put: defaultPath ] ].
+	defaultAa ifNotNil: [ d := d copy. d at: 'aa' ifAbsent: [ d at: 'aa' put: defaultAa ] ].
+	^ (MKSceneTemplate forKind: ((d at: 'kind' ifAbsent: [ 'title' ]) asSymbol)) spec: self scene: d
 ]
 
 { #category : 'building' }
@@ -207,6 +215,8 @@ MKVideoSpec >> asDictionary [
 		at: 'width' put: width; at: 'height' put: height; at: 'fps' put: fps;
 		yourself.
 	model ifNotNil: [ d at: 'model' put: model asDictionary ].
+	defaultPath ifNotNil: [ d at: 'path' put: defaultPath ].
+	defaultAa ifNotNil: [ d at: 'aa' put: defaultAa ].
 	d at: 'scenes' put: scenes asArray.
 	^ d
 ]
@@ -237,6 +247,8 @@ MKVideoSpec class >> fromDictionary: d [
 	s outputPath: (d at: 'output' ifAbsent: [ 'erd_video.mp4' ]).
 	(d at: 'model' ifAbsent: [ nil ]) ifNotNil: [:md | s model: (MKErdModel fromDictionary: md) ].
 	s width: (d at: 'width' ifAbsent: [ 1920 ]); height: (d at: 'height' ifAbsent: [ 1080 ]); fps: (d at: 'fps' ifAbsent: [ 20 ]).
+	s path: (d at: 'path' ifAbsent: [ nil ]).
+	s aa: (d at: 'aa' ifAbsent: [ nil ]).
 	s scenes: (d at: 'scenes' ifAbsent: [ #() ]).
 	^ s
 ]
@@ -269,6 +281,28 @@ MKVideoSpec >> resolvePath: aString [
 MKVideoSpec class >> forScenes: aCollection [
 	"a video with no model: only the scenes that need none (title, outro, codeTour, diff, flow, table, terminal)"
 	^ self new scenes: aCollection; yourself
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> path [
+	"the project's path default ('native', 'pure', or nil for the automatic choice); a scene that names its own wins"
+	^ defaultPath
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> path: aString [
+	defaultPath := aString
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> aa [
+	"the project's sample count, inherited by every scene that does not name its own"
+	^ defaultAa
+]
+
+{ #category : 'accessing' }
+MKVideoSpec >> aa: n [
+	defaultAa := n
 ]
 
 { #category : 'accessing' }

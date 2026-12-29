@@ -108,6 +108,23 @@ MK3DPathTest >> testTheReferencePathRefusesNothingAndEachPathNamesItself [
 ]
 
 { #category : 'choosing' }
+MK3DPathTest >> testAProjectDefaultIsWhatASceneInherits [
+	| spec dict inherited overridden |
+	self requireNative.
+	spec := MKVideoSpec new.
+	spec path: 'pure'.
+	spec aa: 2.
+	dict := Dictionary new at: 'kind' put: 'scene3D'; at: 'seconds' put: 1; at: 'model' put: 'camera'; at: 'renderer' put: 'depth'; yourself.
+	spec scenes: { dict. dict copy at: 'path' put: 'native'; yourself }.
+	inherited := spec templateFor: (spec scenes at: 1).
+	self assert: inherited pathClass = MK3DRasterizer description: 'a scene that names no path takes the project default'.
+	inherited pathSelectionFor: self boxAndGrip.
+	self assert: inherited rasterizer samples = 2 description: 'the project sample count reached the scene'.
+	overridden := spec templateFor: (spec scenes at: 2).
+	self assert: overridden pathClass = MK3DNativeRasterizer description: 'a scene that names its own path wins over the project default'.
+]
+
+{ #category : 'choosing' }
 MK3DPathTest >> testTheNativePathIsChosenWhenItAccepts [
 	| tmpl sel |
 	self requireNative.

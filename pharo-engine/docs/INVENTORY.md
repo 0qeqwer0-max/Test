@@ -19,6 +19,7 @@ the record.
 | 29 | [`ROUND29_ONE_RECORD.md`](ROUND29_ONE_RECORD.md) | `native/mkr2_layout.json` as the one definition of the mkr2 record, `scripts/gen_abi.py`, the direct write where the transform is the identity, the pipeline measured. |
 | 30 | [`ROUND30_SCALED_COMPOSITE.md`](ROUND30_SCALED_COMPOSITE.md) | The round 24 record (the eight numbers `mkr_abi` answers and the three structs) generated from the same definition; the 0.5 composite measured and refused, with the rule table and the impulse response. |
 | 31 | [`ROUND31_CAIRO_SURFACE.md`](ROUND31_CAIRO_SURFACE.md) | The frame buffer wrapped as a cairo surface, so the composite's copy and Form are gone and cairo keeps the 0.5 scale (450 frames, 0 differing digests); native supersampling as an opt-in scene key, measured against pure `aa: 2`. |
+| 32 | [`ROUND32_FILTER_IN_MOTION.md`](ROUND32_FILTER_IN_MOTION.md) | The same filter question in motion at 1920x1080: 230 frame pairs, sign-flip rate 0.000, differing-pixel count autocorrelated 0.62-0.89, so the difference is stable and does not shimmer; the 1920x1080 half of the 900-frame record re-run at one head (450 frames, 0 differing digests); the project-level `path` and `aa` defaults a scene inherits. |
 
 Round 27 shipped without a note; round 30 compiled one from its three commits, so every round from 25 on
 now has a file and every file above is reachable from this table.

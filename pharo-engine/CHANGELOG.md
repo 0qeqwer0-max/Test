@@ -1,5 +1,12 @@
 # Changelog
 
+## Round 32 - the filter in motion, and a project-level default
+
+- `nativeSupersample: 2` measured against reference `aa: 2` in motion at 1920x1080, three scenes (the two round 31 used plus `camera_real` scene 2, a 66 degree camera orbit), 230 frame pairs. Differing pixels 4.23-6.48% of the frame, mean absolute difference 0.049-0.062 of a channel step, max channel step 65, and **sign-flip rate 0.000**: the difference never changes direction between frames. Differing-pixel count lag-1 autocorrelation 0.62 (camera scenes) and 0.89 (orbit), largest frame-to-frame jump 13.7% and 3.9% of the mean. It does not shimmer; it is a stable bias that moves with the geometry.
+- The 1920x1080 half of round 30's 900-frame claim re-run at the current head: `MKSpecRenderJob`, `memo 0`, fps 20, the six scenes, base `7afebbb` against head - **450 frames, 0 differing frame digests, all six manifest chains equal**. With round 31's 450 at 960x540, the 900-frame record rests on one head.
+- `MKVideoSpec` takes `path` and `aa` at the top of a spec file as the project's defaults; `templateFor:` merges them into every scene that does not name its own, so a project picks a path and a sample count once and a scene still overrides either. No default changed, no supersampling shipped.
+- Suite: 287 tests, 0 failures, 0 errors (286 plus `MK3DPathTest>>testAProjectDefaultIsWhatASceneInherits`).
+
 ## Round 31: the frame handed to cairo as a surface, and supersampling as an option
 - `MK3DNativeRasterizer>>blitOn:` no longer builds a `Bitmap` and a `Form`: the frame buffer is wrapped by `MKCairoLib>>imageSurfaceFor:w:h:pitch:format:` (`cairo_image_surface_create_for_data`, no copy), initialised, marked dirty and painted through the same Athens pattern and the same `drawShape:` the Form's paint used. The 8 MB copy, the Form, the second surface and the 2,073,600-pixel Smalltalk premultiply in `AthensCairoSurface class>>fromForm:` are gone; cairo still does the 0.5 scale.
 - The composite buffer is written in cairo's byte order (`outBgra`), the order the direct write already uses, because `ARGB32` reads `B,G,R,A` where a depth 32 `Form` wants `A,R,G,B`. Without that flag the wrap is a channel rotation - measured: 559,698 of 2,073,600 bytes wrong on `look/ao_pair` s1 at 960x540.
