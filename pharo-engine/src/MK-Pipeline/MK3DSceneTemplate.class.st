@@ -1,19 +1,3 @@
-"
-Spec scene kind scene3D: a product from MK3DModel, seen by an orbiting MK3DCamera, drawn by
-MK3DRenderer, with the camera, the explode amount and the transparency of the shell all keyed in
-time. Everything is optional except the model: a scene with no camera keys is a still orbit, a
-scene with no explode keys stays assembled. Labels hang off a part or a world point and fade in
-when their time comes.
-
-Keys: model (camera), camera ([[t, yaw, pitch, distance], ...]), explode ([[t, amount], ...]),
-shell ([[t, alpha], ...]), shellParts ([names]), labels ([{text, part|point, at, from, size}]),
-fov, target ([x, y, z]), bgTop, bgBottom, shadow (true/false), shading ('studio'/'classic'),
-path ('auto'/'native'/'pure': which rasteriser path draws the depth scenes, see MK3DRasterPath),
-strictPath (true/false: raise instead of falling back),
-ao (true/false: the baked ambient occlusion, its own switch), band ('vertex'/'pixel': where the
-studio reflection band is evaluated), grid (true/false: the background grid), floor (the shadow plane's world y, default: the product's lowest point), plus the common
-heading/texts/caption.
-"
 Class {
 	#name : 'MK3DSceneTemplate',
 	#superclass : 'MKSceneTemplate',
@@ -163,12 +147,6 @@ MK3DSceneTemplate >> pathClass: aClass [
 MK3DSceneTemplate >> strictPath [
 	"strict: the first path's refusal is raised instead of falling back. Scene key strictPath."
 	^ strictPath ifNil: [ (scene at: 'strictPath' ifAbsent: [ false ]) == true ]
-]
-
-{ #category : 'paths' }
-MK3DSceneTemplate >> strictPath: aBoolean [
-	strictPath := aBoolean == true.
-	pathSelection := nil
 ]
 
 { #category : 'paths' }

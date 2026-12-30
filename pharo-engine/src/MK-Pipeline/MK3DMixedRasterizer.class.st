@@ -1,25 +1,3 @@
-"
-The per part route: the parts the native path accepts drawn by it, the parts it refuses drawn by the
-reference path, into one frame and one depth buffer.
-
-Round 34 measured what a per scene fallback costs. One rotated ring on a 119,828 triangle scene sent
-the whole scene to the reference path: 566 ms a frame against 26 ms on the native path, 21x, for a
-refusal that was about one part. This path answers the refusal part by part instead.
-
-It is sound only because the two paths are the same arithmetic. Since round 25 the native path does
-every per vertex and per pixel computation in C in double, in the image's association order, with
--ffp-contract=off, and round 34 measured the two paths drawing whole scenes byte for byte identically
-at aa 1. So this path keeps the reference path's own two buffers - its WordArray of ARGB words and its
-Float64Array of 1/z doubles - and the native path writes into that memory through mkr2_frame_into: one
-depth buffer, one pixel buffer, one set of comparisons. The parts are drawn in scene order, a run of
-accepted ones per native call, so a tie in the depth test resolves the way it resolves when one path
-draws everything, and the frame is the frame the reference path alone draws.
-
-What it does not do, on purpose: a refusal that names no part - a sample count, a quality key, a
-library that is not built - is a property of the whole scene, and splitting it would draw the
-reference path's frame with extra steps, so this path refuses it too. A translucent part is dropped by
-both depth paths, so no route can mix one; the painter path is not part of this at all.
-"
 Class {
 	#name : 'MK3DMixedRasterizer',
 	#superclass : 'MK3DRasterPath',
@@ -111,12 +89,6 @@ MK3DMixedRasterizer >> render: parts explode: amount on: c [
 	triangles := native triangles + reference triangles.
 	^ drawn
 ]
-
-{ #category : 'accessing' }
-MK3DMixedRasterizer >> nativePath [ ^ native ]
-
-{ #category : 'accessing' }
-MK3DMixedRasterizer >> referencePath [ ^ reference ]
 
 { #category : 'accessing' }
 MK3DMixedRasterizer >> nativeParts [

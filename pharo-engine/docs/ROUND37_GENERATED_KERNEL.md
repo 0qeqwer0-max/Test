@@ -115,3 +115,20 @@ The per-frame record is 28 field entries and 40 scalars (six entries carry three
 up, forward, light, fill). The part record is 21 field entries and 31 scalars (five entries carry
 three each: rotCos, rotSin, pos, explodeDir, color). `native/mkr2_layout.json` is the source; an
 earlier summary's "34" matched neither reading and should not be used.
+
+## The dead-code trap, twice
+
+Round 36 recorded that a method with no textual sender is not proof that nothing sends it, and that
+`SystemNavigation allCallsOn:` is the check because it walks the image's literal symbols. Round 37
+found the same lesson from the other side: a send map built from `Smalltalk allClassesAndTraits do:
+[ :cls | cls methods ... ]` never visits class-side methods, because a class's `methods` are its
+instance-side methods and the metaclass is not in `allClassesAndTraits`. So every setter called from
+a class-side constructor - `MKVec3 class>>x:y:z:` calling `setX:y:z:`, and six more of the same
+shape - looked dead. Deleting them took 88 tests down. A sweep that walks the image must walk
+`cls` and `cls class` both, or it will call a constructor's callee dead.
+
+The corrected sweep, with both sides and literal symbols counted, leaves eleven dead methods in the
+render path (fifteen code lines): MK3DSceneTemplate>>strictPath:, MK3DMixedRasterizer>>nativePath and
+>>referencePath, MK3DRenderer>>ambient:diffuse:, >>aoOf:at:, >>behind and >>light:, MK3DCamera>>pitch,
+>>yaw and >>yaw:, and MK3DFace>>partName. MK3DNativeRasterizer>>project:explode: has no sender outside
+the tests and stays: it is the parity probe.

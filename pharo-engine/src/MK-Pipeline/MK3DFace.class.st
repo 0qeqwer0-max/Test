@@ -1,7 +1,3 @@
-"
-One painted polygon: its screen points, the depth its order was decided by, the colour the shader
-worked out for it (with alpha) and the name of the part it belongs to (for callouts and debugging).
-"
 Class {
 	#name : 'MK3DFace',
 	#superclass : 'Object',
@@ -31,9 +27,6 @@ MK3DFace >> color [ ^ color ]
 
 { #category : 'accessing' }
 MK3DFace >> color: c [ color := c ]
-
-{ #category : 'accessing' }
-MK3DFace >> partName [ ^ partName ]
 
 { #category : 'drawing' }
 MK3DFace >> drawOn: c [

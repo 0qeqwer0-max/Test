@@ -1,10 +1,3 @@
-"
-A software renderer: takes the parts of a model at one instant, projects their vertices through an
-MK3DCamera, drops the faces that turn away from the camera, shades the rest with a fixed world light
-(Lambert plus a rim term plus a small specular), sorts what is left by depth, farthest first, and
-paints the polygons with the Athens canvas. That is a painter's algorithm: there is no per-pixel
-depth buffer, so two faces that cut through each other can come out in the wrong order.
-"
 Class {
 	#name : 'MK3DRenderer',
 	#superclass : 'Object',
@@ -65,12 +58,6 @@ MK3DRenderer >> aoArrayFor: part [
 ]
 
 { #category : 'shading' }
-MK3DRenderer >> aoOf: part at: i [
-	"the AO of one vertex, for the flat path's smooth fallback"
-	^ self aoActive ifTrue: [ part aoArray ifNil: [ 1.0 ] ifNotNil: [ :a | a at: i ] ] ifFalse: [ 1.0 ]
-]
-
-{ #category : 'shading' }
 MK3DRenderer >> aoOf: part face: f [
 	"the AO of a flat face: the mean of its vertices' baked values, or 1.0 when AO is off"
 	^ self aoActive ifTrue: [ part aoForFace: f ] ifFalse: [ 1.0 ]
@@ -113,14 +100,6 @@ MK3DRenderer >> height [ ^ height ]
 MK3DRenderer >> height: h [ height := h ]
 
 { #category : 'accessing' }
-MK3DRenderer >> light: v [ light := v normalized ]
-
-{ #category : 'accessing' }
-MK3DRenderer >> ambient: a diffuse: d [
-	ambient := a. diffuse := d
-]
-
-{ #category : 'accessing' }
 MK3DRenderer >> faces [ ^ faces ]
 
 { #category : 'accessing' }
@@ -128,9 +107,6 @@ MK3DRenderer >> painted [ ^ painted ]
 
 { #category : 'accessing' }
 MK3DRenderer >> culled [ ^ culled ]
-
-{ #category : 'accessing' }
-MK3DRenderer >> behind [ ^ behind ]
 
 { #category : 'accessing' }
 MK3DRenderer >> stats [
