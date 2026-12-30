@@ -43,6 +43,27 @@ MK_BASE3D=/tmp/gate/base3d.manifest MK_BASE2D=/tmp/gate/base2d.manifest \
 `requires:` that names it, builds an image from that baseline, and runs the 3D gate, the 2D gate and
 the suite against it.
 
+## The specs, not only the gallery
+
+`examples/erd/erd_gate_spec.json` is the first spec that uses the four `erd` kinds (`erdBuildUp`,
+`erdHighlight`, `erdMove`, `erdPinned`). No spec in the repo used them before, so the erd path had no
+run at all. It renders at base and it is the one spec that tells the block cut apart from the 3D dump:
+under the ten-package cut it fails with `MKPositionsFile` undeclared, because the erd kinds read and
+write their positions through MK-Layout.
+
+Measured with this gate, ten-package cut (MK-Characters, MK-Props, MK-Filters, MK-Director, MK-Audio,
+MK-Script, MK-Tech, MK-Toolkit-Code, MK-Toolkit-Widgets, MK-Layout):
+
+| gate | result |
+|---|---|
+| 3D, 26 frames | identical |
+| 2D, sections 21 29 34 39 41 | 2 frames identical (section 21), 8 missing: 29 `MKCodeTour`, 34 `MKDevVisuals`, 39 and 41 `MKDiagrams` |
+| erd spec | fails, `MKPositionsFile` undeclared |
+| flow spec | fails, `MKDiagrams` undeclared |
+| tree spec | renders |
+| tsql spec | fails, `MKCodeTour` undeclared |
+| suite | 298 tests, 1 failure, 82 errors |
+
 ## The trap this gate exists to avoid
 
 Removing a package from a **loaded image** is not removing it from the build. Every compiled method

@@ -1,0 +1,104 @@
+{
+	"format": "mk-video-spec",
+	"version": 1,
+	"width": 1920,
+	"height": 1080,
+	"fps": 20,
+	"layout": "sfdp",
+	"positions": "/tmp/mk-erd-gate-positions.json",
+	"pinned": "/tmp/mk-erd-gate-positions-pinned.json",
+	"output": "/tmp/mk-erd-gate.mp4",
+	"model": {
+		"entities": [
+			{
+				"name": "Student",
+				"attributes": [
+					{
+						"name": "student_id",
+						"kind": "id"
+					},
+					{
+						"name": "first_name",
+						"kind": "single"
+					},
+					{
+						"name": "last_name",
+						"kind": "single"
+					}
+				]
+			},
+			{
+				"name": "Course",
+				"attributes": [
+					{
+						"name": "c_id",
+						"kind": "id"
+					},
+					{
+						"name": "title",
+						"kind": "single"
+					}
+				]
+			},
+			{
+				"name": "Result",
+				"attributes": [
+					{
+						"name": "result_id",
+						"kind": "id"
+					},
+					{
+						"name": "grade",
+						"kind": "single"
+					}
+				]
+			}
+		],
+		"relationships": [
+			{
+				"name": "enrollment",
+				"entities": [
+					"Student",
+					"Course",
+					"Result"
+				],
+				"cardinalities": [
+					"M",
+					"N",
+					"1"
+				]
+			}
+		]
+	},
+	"scenes": [
+		{
+			"kind": "erdBuildUp",
+			"heading": "ER gate: the diagram appears shape by shape",
+			"gap": 0.25
+		},
+		{
+			"kind": "erdHighlight",
+			"heading": "ER gate: a highlight ring",
+			"nodes": [
+				"Student"
+			]
+		},
+		{
+			"kind": "erdMove",
+			"heading": "ER gate: a node moves",
+			"moves": [
+				{
+					"node": "Course",
+					"by": [
+						120,
+						60
+					]
+				}
+			]
+		},
+		{
+			"kind": "erdPinned",
+			"heading": "ER gate: the pinned positions"
+		}
+	]
+}
