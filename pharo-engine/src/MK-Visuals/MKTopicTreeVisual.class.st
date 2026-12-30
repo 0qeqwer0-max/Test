@@ -237,9 +237,9 @@ MKTopicTreeVisual >> draw [
 		box := MKMob roundRect: sz x h: sz y r: 10. box at: p. box fill: f.
 		box stroke: (dim ifTrue: [ Color r: 0.4 g: 0.44 b: 0.55 ] ifFalse: [ Color r: 0.4 g: 0.8 b: 1 ]).
 		box width: 2. tl add: box.
-		(Smalltalk at: #MKDevVisuals) fade: box tl: tl from: t to: nil.
-		lb := (Smalltalk at: #MKDevVisuals) label: (self labelOf: id) size: self fontSize color: (dim ifTrue: [ Color r: 0.6 g: 0.64 b: 0.72 ] ifFalse: [ Color white ]) at: p.
-		tl add: lb. (Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: t to: nil ]
+		MKToolkit fade: box tl: tl from: t to: nil.
+		lb := MKToolkit label: (self labelOf: id) size: self fontSize color: (dim ifTrue: [ Color r: 0.6 g: 0.64 b: 0.72 ] ifFalse: [ Color white ]) at: p.
+		tl add: lb. MKToolkit fade: lb tl: tl from: t to: nil ]
 ]
 
 { #category : 'drawing' }
@@ -259,7 +259,7 @@ MKTopicTreeVisual >> drawEdgeTo: anId to: tl [
 	ln stroke: (dim ifTrue: [ Color r: 0.35 g: 0.4 b: 0.5 ] ifFalse: [ Color r: 0.5 g: 0.55 b: 0.7 ]). ln width: 2.
 	tl add: ln.
 	t := self timeOf: anId.
-	(Smalltalk at: #MKDevVisuals) fade: ln tl: tl from: t to: nil
+	MKToolkit fade: ln tl: tl from: t to: nil
 ]
 
 { #category : 'drawing' }

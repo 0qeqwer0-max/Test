@@ -226,8 +226,8 @@ MKFlowVisual >> drawNodes [
 	self nodes do: [:n | | f c b lb tt |
 		f := info at: n first. c := f first. tt := t + ((rank at: n first) * gp).
 		b := self shapeFor: n in: f.
-		tl add: b. (Smalltalk at: #MKDevVisuals) fade: b tl: tl from: tt to: nil.
-		lb := (Smalltalk at: #MKDevVisuals) label: (n at: 2) size: px color: Color white at: c. tl add: lb. (Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: tt to: nil ]
+		tl add: b. MKToolkit fade: b tl: tl from: tt to: nil.
+		lb := MKToolkit label: (n at: 2) size: px color: Color white at: c. tl add: lb. MKToolkit fade: lb tl: tl from: tt to: nil ]
 ]
 
 { #category : 'drawing' }
@@ -237,7 +237,7 @@ MKFlowVisual >> shapeFor: n in: f [
 	(n at: 3) = #diamond ifTrue: [ | d |
 		d := MKMob polyline: { c x @ (c y - ((f at: 3) / 2)). (c x + ((f at: 2) / 2)) @ c y. c x @ (c y + ((f at: 3) / 2)). (c x - ((f at: 2) / 2)) @ c y. c x @ (c y - ((f at: 3) / 2)) }.
 		d stroke: (Color r: 0.95 g: 0.78 b: 0.3). d width: 3. ^ d ].
-	^ (Smalltalk at: #MKDevVisuals) box: (f at: 2) h: (f at: 3) at: c stroke: ((n at: 3) = #round ifTrue: [ Color r: 0.5 g: 0.9 b: 0.6 ] ifFalse: [ Color r: 0.4 g: 0.8 b: 1 ]) fill: (Color r: 0.07 g: 0.09 b: 0.15)
+	^ MKToolkit box: (f at: 2) h: (f at: 3) at: c stroke: ((n at: 3) = #round ifTrue: [ Color r: 0.5 g: 0.9 b: 0.6 ] ifFalse: [ Color r: 0.4 g: 0.8 b: 1 ]) fill: (Color r: 0.07 g: 0.09 b: 0.15)
 ]
 
 { #category : 'drawing' }
@@ -295,8 +295,8 @@ MKFlowVisual >> placeLabel: text color: aColor at: aPoint from: tt [
 	tl := self timeline. sz := self fontSize * 0.75. w := (MKMob text: text size: sz) textWidth. p := aPoint.
 	[ placedLabels anySatisfy: [:r | ((r at: 3) ~= text) and: [ ((r first x - p x) abs < ((r at: 2) + w / 2 + 6)) and: [ (r first y - p y) abs < (sz * 1.1) ] ] ] ] whileTrue: [ p := (p x + 12) @ p y ].
 	placedLabels add: { p. w. text }.
-	l := (Smalltalk at: #MKDevVisuals) label: text size: sz color: aColor at: p.
-	tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: tt to: nil
+	l := MKToolkit label: text size: sz color: aColor at: p.
+	tl add: l. MKToolkit fade: l tl: tl from: tt to: nil
 ]
 
 { #category : 'parameters' }
@@ -348,21 +348,21 @@ MKFlowVisual >> drawFrames [
 			cx := (x0 + x1) / 2. cy := (y0 + y1) / 2. w := x1 - x0. h := y1 - y0.
 			b := MKMob roundRect: w h: h r: 18. b at: cx @ cy. b stroke: col. b fill: (col alpha: 0.06). b width: 2.
 			tl add: b.
-			(Smalltalk at: #MKDevVisuals) fade: b tl: tl from: t + 0.1 to: nil.
+			MKToolkit fade: b tl: tl from: t + 0.1 to: nil.
 			(f at: 'label' ifAbsent: [ nil ]) ifNotNil: [:s2 | | sz ly tab tw |
 				sz := f at: 'size' ifAbsent: [ 26 ].
 				"left of centre and clear of the arrows: above the top edge, or inside the bottom padding (labelSide bottom)"
 				ly := (f at: 'labelSide' ifAbsent: [ 'top' ]) = 'bottom'
 					ifTrue: [ y1 - (pad / 2) ]
 					ifFalse: [ y0 - (sz * 0.6) ].
-				lb := (Smalltalk at: #MKDevVisuals) label: s2 size: sz color: col at: cx @ ly.
+				lb := MKToolkit label: s2 size: sz color: col at: cx @ ly.
 				"a tab behind the label, so the frame border (and any arrow) does not run through the text"
 				tw := ((w * 0.42) max: 220) min: 460.
 				tab := MKMob roundRect: tw h: (sz * 1.45) r: 10. tab at: cx @ ly. tab stroke: (col alpha: 0.55). tab fill: (Color r: 0.07 g: 0.09 b: 0.15). tab width: 2.
 				tl add: tab.
-				(Smalltalk at: #MKDevVisuals) fade: tab tl: tl from: t + 0.3 to: nil.
+				MKToolkit fade: tab tl: tl from: t + 0.3 to: nil.
 				tl add: lb.
-				(Smalltalk at: #MKDevVisuals) fade: lb tl: tl from: t + 0.3 to: nil ] ] ]
+				MKToolkit fade: lb tl: tl from: t + 0.3 to: nil ] ] ]
 ]
 
 { #category : 'drawing' }

@@ -44,5 +44,5 @@ MKBracketsVisual >> brackets: tl at: p w: w h: h start: t [
 	"square brackets around a w x h block centred at p"
 	{ -1. 1 } do: [:sd | | bx pl |
 		bx := p x + (sd * ((w / 2) + 18)).
-		pl := MKMob polyline: { (bx - (sd * 14))@(p y - (h / 2) - 8). bx@(p y - (h / 2) - 8). bx@(p y + (h / 2) + 8). (bx - (sd * 14))@(p y + (h / 2) + 8) }. pl stroke: Color white. pl width: 4. tl add: pl. (Smalltalk at: #MKDevVisuals) fade: pl tl: tl from: t to: nil ]
+		pl := MKMob polyline: { (bx - (sd * 14))@(p y - (h / 2) - 8). bx@(p y - (h / 2) - 8). bx@(p y + (h / 2) + 8). (bx - (sd * 14))@(p y + (h / 2) + 8) }. pl stroke: Color white. pl width: 4. tl add: pl. MKToolkit fade: pl tl: tl from: t to: nil ]
 ]

@@ -55,8 +55,8 @@ MKNetworkVisual >> network: tl labels: ls edges: es at: c radius: r start: t gap
 	| snaps nodes now |
 	snaps := self forceLayout: ls size edges: es radius: r every: 4. nodes := OrderedCollection new.
 	ls doWithIndex: [:s :i | | d l g |
-		d := MKMob circle: 34. d stroke: (Color r: 0.4 g: 0.8 b: 1). d fill: (Color r: 0.1 g: 0.2 b: 0.35). d width: 3. d at: c + ((snaps first) at: i). tl add: d. (Smalltalk at: #MKDevVisuals) fade: d tl: tl from: t to: nil.
-		l := (Smalltalk at: #MKDevVisuals) label: s size: 26 color: Color white at: c + ((snaps first) at: i). tl add: l. (Smalltalk at: #MKDevVisuals) fade: l tl: tl from: t to: nil. nodes add: { d. l } ].
+		d := MKMob circle: 34. d stroke: (Color r: 0.4 g: 0.8 b: 1). d fill: (Color r: 0.1 g: 0.2 b: 0.35). d width: 3. d at: c + ((snaps first) at: i). tl add: d. MKToolkit fade: d tl: tl from: t to: nil.
+		l := MKToolkit label: s size: 26 color: Color white at: c + ((snaps first) at: i). tl add: l. MKToolkit fade: l tl: tl from: t to: nil. nodes add: { d. l } ].
 	now := t + 0.6.
 	2 to: snaps size do: [:k | nodes doWithIndex: [:nd :i | | dl |
 		dl := ((snaps at: k) at: i) - ((snaps at: k - 1) at: i).

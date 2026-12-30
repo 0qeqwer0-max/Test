@@ -276,14 +276,14 @@ MKErdVisual >> diamondPointsAt: c w: w h: h [
 
 { #category : 'drawing' }
 MKErdVisual >> addShape: m at: t [
-	self timeline add: m. (Smalltalk at: #MKDevVisuals) fade: m tl: self timeline from: t to: nil. ^ m
+	self timeline add: m. MKToolkit fade: m tl: self timeline from: t to: nil. ^ m
 ]
 
 { #category : 'drawing' }
 MKErdVisual >> drawEntity: n at: c time: t [
 	| s o |
 	s := n size. n isWeak ifTrue: [ s := s - (16 @ 16) ].
-	self addShape: ((Smalltalk at: #MKDevVisuals) box: s x h: s y at: c stroke: (Color r: 0.4 g: 0.8 b: 1) fill: self bg) at: t.
+	self addShape: (MKToolkit box: s x h: s y at: c stroke: (Color r: 0.4 g: 0.8 b: 1) fill: self bg) at: t.
 	n isWeak ifTrue: [ o := MKMob roundRect: s x + 16 h: s y + 16 r: 14. o at: c. o stroke: (Color r: 0.4 g: 0.8 b: 1). o width: 2. self addShape: o at: t ]
 ]
 
@@ -311,7 +311,7 @@ MKErdVisual >> drawRelationship: n at: c time: t [
 MKErdVisual >> drawLabelOf: n at: c time: t [
 	| lb col |
 	col := (n isAttribute and: [ n style = #derived ]) ifTrue: [ Color r: 0.75 g: 0.8 b: 0.9 ] ifFalse: [ Color white ].
-	lb := (Smalltalk at: #MKDevVisuals) label: n label size: self fontSize color: col at: c.
+	lb := MKToolkit label: n label size: self fontSize color: col at: c.
 	self addShape: lb at: t.
 	(n isAttribute and: [ n style = #id ]) ifTrue: [ | w y |
 		w := self estimatedWidthOf: n label. y := c y + (self fontSize * 0.62).
@@ -340,7 +340,7 @@ MKErdVisual >> drawEdgeLabel: e times: times [
 			tb := ((u x abs > 0.001 ifTrue: [ sz x / 2 / u x abs ] ifFalse: [ 99999 ]) min: (u y abs > 0.001 ifTrue: [ sz y / 2 / u y abs ] ifFalse: [ 99999 ])).
 			q := pb + (u * (tb + (self fontSize * 1.1))).
 			perp := (u y negated) @ u x.
-			self addShape: ((Smalltalk at: #MKDevVisuals) label: txt asString size: self fontSize color: (Color r: 0.95 g: 0.78 b: 0.3) at: q + (perp * (self fontSize * 0.7))) at: t ] ]
+			self addShape: (MKToolkit label: txt asString size: self fontSize color: (Color r: 0.95 g: 0.78 b: 0.3) at: q + (perp * (self fontSize * 0.7))) at: t ] ]
 ]
 
 { #category : 'drawing' }
