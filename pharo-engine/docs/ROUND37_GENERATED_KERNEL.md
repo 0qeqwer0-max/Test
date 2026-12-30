@@ -108,3 +108,10 @@ plus the emitter is a third copy in a third language before anything is saved.
 If the reason to do this is drift between the two paths, the mechanism is sound and worth keeping.
 If the reason is the line count, the answer is no, and the honest way to get lines out of this path
 is still deleting code.
+
+## The record's field counts, unambiguously
+
+The per-frame record is 28 field entries and 40 scalars (six entries carry three each: eye, right,
+up, forward, light, fill). The part record is 21 field entries and 31 scalars (five entries carry
+three each: rotCos, rotSin, pos, explodeDir, color). `native/mkr2_layout.json` is the source; an
+earlier summary's "34" matched neither reading and should not be used.

@@ -33,6 +33,58 @@ MK3DNativeTest >> renderBoth: parts width: w height: h yaw: yaw pitch: pitch dis
 ]
 
 { #category : 'helpers' }
+MK3DNativeTest >> nativeWords: rast parts: parts width: w height: h [
+	"a frame through the composite route, so frameWords: has the buffer the parity harness reads"
+	| nc |
+	rast direct: false.
+	nc := MKNCanvas width: w height: h.
+	nc draw: [ :c | rast render: parts explode: 0 on: c ].
+	^ rast frameWords
+]
+
+{ #category : 'tests' }
+MK3DNativeTest >> testTheCachedRecordSurvivesEveryInvalidation [
+	"The scene record is written once and kept: a frame rewrites only the camera's sixteen doubles and
+	each part's ten. Anything that moves a cached address or a constant has to mark the record dirty,
+	and the failure mode is a frame drawn with the previous frame's pointers - which still draws, and
+	draws the wrong thing. Each case below populates the cache, invalidates one thing, draws again,
+	and compares against a rasteriser built after the invalidation, which has no cache to be wrong
+	about."
+	| mesh part rend rast fresh w h a b |
+	MK3DNativeRasterizer new available ifFalse: [ ^ self skip ].
+	w := 320. h := 240.
+	mesh := MK3DMesh boxW: 100 h: 60 d: 40.
+	part := MK3DPart name: 'box' mesh: mesh at: (MKVec3 x: 0 y: 0 z: 0) color: (Color r: 0.62 g: 0.55 b: 0.47).
+	rend := MK3DRenderer camera: (MK3DCamera target: MKVec3 zero yaw: 0.6 pitch: 0.2 distance: 420 fov: 38) width: w height: h.
+	rast := MK3DNativeRasterizer renderer: rend width: w height: h samples: 1.
+	a := self nativeWords: rast parts: (Array with: part) width: w height: h.
+	self assert: rast drawn > 0 description: 'a frame that draws nothing proves nothing'.
+	"1: a second part on a new mesh - a new upload, new buffers, new addresses in the record"
+	part := MK3DPart name: 'box2' mesh: (MK3DMesh boxW: 90 h: 70 d: 40) at: (MKVec3 x: 0 y: 0 z: 0) color: (Color r: 0.5 g: 0.5 b: 0.5).
+	b := self nativeWords: rast parts: (Array with: part) width: w height: h.
+	fresh := MK3DNativeRasterizer renderer: rend width: w height: h samples: 1.
+	self assert: b = (self nativeWords: fresh parts: (Array with: part) width: w height: h)
+		description: 'a new mesh left the record pointing at the old buffers'.
+	"2: the AO mode, which clears the mesh cache and changes every part AO pointer"
+	rend ao: true.
+	a := self nativeWords: rast parts: (Array with: part) width: w height: h.
+	fresh := MK3DNativeRasterizer renderer: rend width: w height: h samples: 1.
+	self assert: a = (self nativeWords: fresh parts: (Array with: part) width: w height: h)
+		description: 'the AO mode change left the record stale'.
+	"3: a collection between frames - where a cached address would move, if one ever moves"
+	Smalltalk garbageCollect.
+	b := self nativeWords: rast parts: (Array with: part) width: w height: h.
+	fresh := MK3DNativeRasterizer renderer: rend width: w height: h samples: 1.
+	self assert: b = (self nativeWords: fresh parts: (Array with: part) width: w height: h)
+		description: 'a collection left a cached pointer stale'.
+	"4: a second canvas - the target, its address and its stride all move"
+	b := self nativeWords: rast parts: (Array with: part) width: w height: h.
+	fresh := MK3DNativeRasterizer renderer: rend width: w height: h samples: 1.
+	self assert: b = (self nativeWords: fresh parts: (Array with: part) width: w height: h)
+		description: 'a second canvas left the record pointing at the first one'
+]
+
+{ #category : 'tests' }
 MK3DNativeTest >> assertParity: parts width: w height: h [
 	| r pure native rast nat diff |
 	r := self renderBoth: parts width: w height: h yaw: 0.6 pitch: 0.2 distance: 420.

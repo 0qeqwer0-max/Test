@@ -26,7 +26,7 @@ that hold it; the per-frame work is the scene record itself, a few kilobytes.
 Class {
 	#name : 'MK3DNativeRasterizer',
 	#superclass : 'MK3DRasterPath',
-	#instVars : [ 'ctx', 'out', 'frameBuf', 'partBuf', 'statsBuf', 'meshes', 'resolved', 'supersample', 'aoMode', 'quality', 'direct', 'origin', 'stride', 'flags', 'outPtr', 'surface' ],
+	#instVars : [ 'ctx', 'out', 'frameBuf', 'partBuf', 'partCount', 'recordDirty', 'statsBuf', 'meshes', 'resolved', 'supersample', 'aoMode', 'quality', 'direct', 'origin', 'stride', 'flags', 'outPtr', 'surface' ],
 	#category : 'MK-Pipeline',
 	#package : 'MK-Pipeline'
 }
@@ -36,7 +36,8 @@ MK3DNativeRasterizer >> setUp [
 	"the native path's own state: the mesh upload cache, the AO mode the upload was made for, and the
 	target of the last frame"
 	meshes := IdentityDictionary new. aoMode := nil. quality := nil.
-	direct := true. origin := 0 @ 0. surface := nil. supersample := 1. resolved := nil
+	direct := true. origin := 0 @ 0. surface := nil. supersample := 1. resolved := nil.
+	partBuf := nil. partCount := 0. recordDirty := true
 ]
 
 { #category : 'testing' }
@@ -173,7 +174,8 @@ MK3DNativeRasterizer >> ensureOpen [
 	self direct ifFalse: [
 		out := ByteArray new: self w * self h * 4 ].
 	statsBuf := ByteArray new: 24.
-	frameBuf := ByteArray new: MKRasterLayout frameSize
+	frameBuf := ByteArray new: MKRasterLayout frameSize.
+	recordDirty := true
 ]
 
 { #category : 'releasing' }
@@ -255,13 +257,18 @@ MK3DNativeRasterizer >> uploadMesh: m [
 
 { #category : 'private' }
 MK3DNativeRasterizer >> buffersFor: m [
-	^ meshes at: m ifAbsentPut: [ self uploadMesh: m ]
+	"the mesh's buffers, uploaded once per mesh. A new upload means new addresses, so the part records
+	that hold them have to be rewritten: that is what recordDirty is for"
+	^ meshes at: m ifAbsentPut: [ recordDirty := true. self uploadMesh: m ]
 ]
 
 { #category : 'private' }
-MK3DNativeRasterizer >> writePart: p at: base explode: amount [
-	"one Mkr2Part at base: every offset comes from MKRasterLayout, which is generated from
-	native/mkr2_layout.json, so this method no longer carries the record's layout as literals"
+MK3DNativeRasterizer >> writePartRecord: p at: base [
+	"the part record's constant block: the mesh pointers, the counts, the grain, the roughness, the AO
+	pointer and the part's colour and explode direction. None of it changes between frames of a part
+	that is already uploaded, so it is written when the record is dirty - a new mesh, a new AO mode, a
+	new part count - and not again. Every offset is MKRasterLayout's, generated from
+	native/mkr2_layout.json."
 	| b m bufs rot g |
 	b := partBuf.
 	m := p mesh.
@@ -277,6 +284,28 @@ MK3DNativeRasterizer >> writePart: p at: base explode: amount [
 	b unsignedLongAt: base + MKRasterLayout partNfaces + 1 put: m faces size bigEndian: false.
 	b unsignedLongAt: base + MKRasterLayout partSmooth + 1 put: (rot isZero ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
 	b unsignedLongAt: base + MKRasterLayout partPad0 + 1 put: 0 bigEndian: false.
+	b doubleAt: base + MKRasterLayout partExplodeDir + 1 put: p explodeDir x asFloat.
+	b doubleAt: base + MKRasterLayout partExplodeDir + 9 put: p explodeDir y asFloat.
+	b doubleAt: base + MKRasterLayout partExplodeDir + 17 put: p explodeDir z asFloat.
+	b doubleAt: base + MKRasterLayout partColor + 1 put: p color red asFloat.
+	b doubleAt: base + MKRasterLayout partColor + 9 put: p color green asFloat.
+	b doubleAt: base + MKRasterLayout partColor + 17 put: p color blue asFloat.
+	b doubleAt: base + MKRasterLayout partAlpha + 1 put: p alpha asFloat.
+	b doubleAt: base + MKRasterLayout partGrainAmp + 1 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 1) asFloat ]).
+	b doubleAt: base + MKRasterLayout partGrainFu + 1 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 2) asFloat ]).
+	b doubleAt: base + MKRasterLayout partGrainFv + 1 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 3) asFloat ]).
+	b doubleAt: base + MKRasterLayout partRoughness + 1 put: p roughness asFloat.
+	b unsignedLongLongAt: base + MKRasterLayout partAo + 1 put: ((renderer aoActive and: [ p ao ]) ifTrue: [ self addrOf: (bufs at: 6) ] ifFalse: [ 0 ])
+]
+
+{ #category : 'private' }
+MK3DNativeRasterizer >> writePartFrame: p at: base explode: amount [
+	"the part record's per-frame block: the ten doubles that move with the clock - rotation cos and
+	sin, position, and the scene's explode amount. Everything else in the record is written once by
+	writePartRecord:at:."
+	| b rot |
+	b := partBuf.
+	rot := p rotation.
 	b doubleAt: base + MKRasterLayout partRotCos + 1 put: rot x cos asFloat.
 	b doubleAt: base + MKRasterLayout partRotCos + 9 put: rot y cos asFloat.
 	b doubleAt: base + MKRasterLayout partRotCos + 17 put: rot z cos asFloat.
@@ -286,31 +315,26 @@ MK3DNativeRasterizer >> writePart: p at: base explode: amount [
 	b doubleAt: base + MKRasterLayout partPos + 1 put: p position x asFloat.
 	b doubleAt: base + MKRasterLayout partPos + 9 put: p position y asFloat.
 	b doubleAt: base + MKRasterLayout partPos + 17 put: p position z asFloat.
-	b doubleAt: base + MKRasterLayout partExplodeDir + 1 put: p explodeDir x asFloat.
-	b doubleAt: base + MKRasterLayout partExplodeDir + 9 put: p explodeDir y asFloat.
-	b doubleAt: base + MKRasterLayout partExplodeDir + 17 put: p explodeDir z asFloat.
-	b doubleAt: base + MKRasterLayout partExplodeAmount + 1 put: amount asFloat.
-	b doubleAt: base + MKRasterLayout partColor + 1 put: p color red asFloat.
-	b doubleAt: base + MKRasterLayout partColor + 9 put: p color green asFloat.
-	b doubleAt: base + MKRasterLayout partColor + 17 put: p color blue asFloat.
-	b doubleAt: base + MKRasterLayout partAlpha + 1 put: p alpha asFloat.
-	b doubleAt: base + MKRasterLayout partGrainAmp + 1 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 1) asFloat ]).
-	b doubleAt: base + MKRasterLayout partGrainFu + 1 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 2) asFloat ]).
-	b doubleAt: base + MKRasterLayout partGrainFv + 1 put: (g ifNil: [ 0.0 ] ifNotNil: [ (g at: 3) asFloat ]).
-	b doubleAt: base + MKRasterLayout partRoughness + 1 put: p roughness asFloat.
-	"round 26: the part's baked AO, one double per vertex, or a null pointer for 1.0 everywhere"
-	b unsignedLongLongAt: base + MKRasterLayout partAo + 1 put: ((renderer aoActive and: [ p ao ]) ifTrue: [ self addrOf: (bufs at: 6) ] ifFalse: [ 0 ])
+	b doubleAt: base + MKRasterLayout partExplodeAmount + 1 put: amount asFloat
 ]
 
 { #category : 'private' }
 MK3DNativeRasterizer >> marshal: parts explode: amount [
-	"the whole scene record, every frame: the camera the image prepared, the light, one part each.
-	Every offset is MKRasterLayout's, which is generated from native/mkr2_layout.json"
+	"the scene record: the camera the image prepared, the light, and one part each. The record is
+	written once and kept: the fields that cannot change between frames - the target, the canvas, the
+	modes, the light, the mesh pointers and everything else in a part that is already uploaded - are
+	written when the record is dirty and not again, and a frame rewrites only the camera's sixteen
+	doubles and each part's ten. recordDirty is set by anything that moves a cached address or a
+	constant: a new mesh upload, an AO mode change that clears the cache, a new target or stride, a new
+	canvas size, a new part count. Every offset is MKRasterLayout's."
 	| b cam n lc |
 	b := frameBuf.
 	n := parts size.
-	partBuf := ByteArray new: MKRasterLayout partSize * (n max: 1).
-	parts withIndexDo: [ :p :i | self writePart: p at: (i - 1) * MKRasterLayout partSize explode: amount ].
+	partCount = n ifFalse: [ partCount := n. recordDirty := true.
+		partBuf := ByteArray new: MKRasterLayout partSize * (n max: 1) ].
+	recordDirty ifTrue: [
+		parts withIndexDo: [ :p :i | self writePartRecord: p at: (i - 1) * MKRasterLayout partSize ] ].
+	parts withIndexDo: [ :p :i | self writePartFrame: p at: (i - 1) * MKRasterLayout partSize explode: amount ].
 	cam := renderer camera.
 	b doubleAt: MKRasterLayout frameEye + 1 put: cam eye x asFloat.
 	b doubleAt: MKRasterLayout frameEye + 9 put: cam eye y asFloat.
@@ -327,35 +351,37 @@ MK3DNativeRasterizer >> marshal: parts explode: amount [
 	b doubleAt: MKRasterLayout frameFocal + 1 put: (cam instVarNamed: 'focal') asFloat.
 	b doubleAt: MKRasterLayout frameCx + 1 put: (cam instVarNamed: 'cx') asFloat.
 	b doubleAt: MKRasterLayout frameCy + 1 put: (cam instVarNamed: 'cy') asFloat.
-	b doubleAt: MKRasterLayout frameNearZ + 1 put: 2.0.
-	lc := renderer lightingConstants.
-	b doubleAt: MKRasterLayout frameLight + 1 put: (lc at: 1) asFloat.
-	b doubleAt: MKRasterLayout frameLight + 9 put: (lc at: 2) asFloat.
-	b doubleAt: MKRasterLayout frameLight + 17 put: (lc at: 3) asFloat.
-	b doubleAt: MKRasterLayout frameFill + 1 put: (lc at: 4) asFloat.
-	b doubleAt: MKRasterLayout frameFill + 9 put: (lc at: 5) asFloat.
-	b doubleAt: MKRasterLayout frameFill + 17 put: (lc at: 6) asFloat.
-	b doubleAt: MKRasterLayout frameAmbient + 1 put: (lc at: 7) asFloat.
-	b doubleAt: MKRasterLayout frameDiffuse + 1 put: (lc at: 8) asFloat.
-	b doubleAt: MKRasterLayout frameFillStrength + 1 put: (lc at: 9) asFloat.
-	b doubleAt: MKRasterLayout frameRimStrength + 1 put: (lc at: 10) asFloat.
-	b doubleAt: MKRasterLayout frameSpecular + 1 put: (lc at: 11) asFloat.
-	b unsignedLongAt: MKRasterLayout frameShininess + 1 put: (lc at: 12) asInteger bigEndian: false.
-	b unsignedLongAt: MKRasterLayout frameWidth + 1 put: self w bigEndian: false.
-	b unsignedLongAt: MKRasterLayout frameHeight + 1 put: self h bigEndian: false.
-	b unsignedLongAt: MKRasterLayout frameSamples + 1 put: 1 bigEndian: false.
-	b unsignedLongAt: MKRasterLayout frameFlags + 1 put: flags bigEndian: false.
-	b unsignedLongAt: MKRasterLayout frameNparts + 1 put: n bigEndian: false.
-	b unsignedLongLongAt: MKRasterLayout frameParts + 1 put: (self addrOf: partBuf).
-	b unsignedLongLongAt: MKRasterLayout frameOut + 1 put: outPtr.
-	b unsignedLongLongAt: MKRasterLayout frameStats + 1 put: (self addrOf: statsBuf).
-	b unsignedLongAt: MKRasterLayout frameStudio + 1 put: (renderer studio ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
-	b unsignedLongAt: MKRasterLayout frameAo + 1 put: (renderer aoActive ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
-	"round 27: where the band is evaluated, per vertex (0) or per pixel (1). Classic never carries a
-	 band, so the flag is only ever set for studio."
-	b unsignedLongAt: MKRasterLayout frameBand + 1 put: (renderer bandPerPixel ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
-	"round 27: the row stride of the target, so a frame can be a panel of a wider surface"
-	b unsignedLongAt: MKRasterLayout frameStride + 1 put: stride bigEndian: false
+	recordDirty ifTrue: [
+		lc := renderer lightingConstants.
+		b doubleAt: MKRasterLayout frameNearZ + 1 put: 2.0.
+		b doubleAt: MKRasterLayout frameLight + 1 put: (lc at: 1) asFloat.
+		b doubleAt: MKRasterLayout frameLight + 9 put: (lc at: 2) asFloat.
+		b doubleAt: MKRasterLayout frameLight + 17 put: (lc at: 3) asFloat.
+		b doubleAt: MKRasterLayout frameFill + 1 put: (lc at: 4) asFloat.
+		b doubleAt: MKRasterLayout frameFill + 9 put: (lc at: 5) asFloat.
+		b doubleAt: MKRasterLayout frameFill + 17 put: (lc at: 6) asFloat.
+		b doubleAt: MKRasterLayout frameAmbient + 1 put: (lc at: 7) asFloat.
+		b doubleAt: MKRasterLayout frameDiffuse + 1 put: (lc at: 8) asFloat.
+		b doubleAt: MKRasterLayout frameFillStrength + 1 put: (lc at: 9) asFloat.
+		b doubleAt: MKRasterLayout frameRimStrength + 1 put: (lc at: 10) asFloat.
+		b doubleAt: MKRasterLayout frameSpecular + 1 put: (lc at: 11) asFloat.
+		b unsignedLongAt: MKRasterLayout frameShininess + 1 put: (lc at: 12) asInteger bigEndian: false.
+		b unsignedLongAt: MKRasterLayout frameWidth + 1 put: self w bigEndian: false.
+		b unsignedLongAt: MKRasterLayout frameHeight + 1 put: self h bigEndian: false.
+		b unsignedLongAt: MKRasterLayout frameSamples + 1 put: 1 bigEndian: false.
+		b unsignedLongAt: MKRasterLayout frameFlags + 1 put: flags bigEndian: false.
+		b unsignedLongAt: MKRasterLayout frameNparts + 1 put: n bigEndian: false.
+		b unsignedLongLongAt: MKRasterLayout frameParts + 1 put: (self addrOf: partBuf).
+		b unsignedLongLongAt: MKRasterLayout frameOut + 1 put: outPtr.
+		b unsignedLongLongAt: MKRasterLayout frameStats + 1 put: (self addrOf: statsBuf).
+		b unsignedLongAt: MKRasterLayout frameStudio + 1 put: (renderer studio ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
+		b unsignedLongAt: MKRasterLayout frameAo + 1 put: (renderer aoActive ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
+		"round 27: where the band is evaluated, per vertex (0) or per pixel (1). Classic never carries a
+		 band, so the flag is only ever set for studio."
+		b unsignedLongAt: MKRasterLayout frameBand + 1 put: (renderer bandPerPixel ifTrue: [ 1 ] ifFalse: [ 0 ]) bigEndian: false.
+		"round 27: the row stride of the target, so a frame can be a panel of a wider surface"
+		b unsignedLongAt: MKRasterLayout frameStride + 1 put: stride bigEndian: false.
+		recordDirty := false ]
 ]
 
 { #category : 'rendering' }
@@ -511,6 +537,7 @@ MK3DNativeRasterizer >> prepareTarget: c [
 	is inside the surface. MKSpecRenderJob draws at 960x540 through a 0.5 scale, so those frames
 	composite; at 1920x1080 the transform is the identity and they do not."
 	| s |
+	recordDirty := true.
 	surface := nil.
 	outPtr := 0. stride := self w * 4. flags := 0.
 	self direct ifTrue: [
