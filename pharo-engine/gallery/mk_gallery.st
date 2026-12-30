@@ -1,5 +1,5 @@
 "MK gallery: one section per tool family (1..54, 99). env MK_SECTION (or MKT_SECTION) = section, MKT_FPS = fps, MKT_OUT = output file. Run with scripts/run_gallery.sh"
-[ | showObj tri mk M an tx col sel tl secs out titleBlock sections n |
+[ | showObj tri mk M an tx col sel tl secs out stillAt titleBlock sections n |
 [ | repo |
 (Smalltalk globals includesKey: #MKMob) ifFalse: [ "a preloaded image (scripts/build_snapshot.sh, fresh_snap.sh) already has the engine: skip the load"
 repo := OSEnvironment current at: 'MK_REPO' ifAbsent: [ FileSystem workingDirectory fullName ].
@@ -710,7 +710,23 @@ sections at: 54 put: [ | T7 mk sa sb sc |
 	((Smalltalk globals at: #MKTransitions) stitch: tl scenes: { sa. sb. sc } kinds: #(#push #fade) hold: #(2.5 2.5 2) dur: 1 start: 0) + 1 ].
 secs := (sections at: sel) value.
 out := (OSEnvironment current at: 'MK_REPO' ifAbsent: [ FileSystem workingDirectory fullName ]), '/out/gallery_s', sel printString, '.mp4'.
-(Smalltalk globals at: #MKNRenderTool) new render: { showObj isNil ifTrue: [ tl sceneSeconds: secs ] ifFalse: [ showObj sceneSeconds ] } w: 1920 h: 1080 fps: ((OSEnvironment current at: 'MKT_FPS' ifAbsent: [ '20' ]) asNumber) to: ((OSEnvironment current at: 'MKT_OUT' ifAbsent: [ out ])).
-Stdio stdout nextPutAll: 'DONE ', out; lf; flush
+stillAt := OSEnvironment current at: 'MK_STILL_AT' ifAbsent: [ nil ].
+stillAt isNil ifTrue: [
+	(Smalltalk globals at: #MKNRenderTool) new render: { showObj isNil ifTrue: [ tl sceneSeconds: secs ] ifFalse: [ showObj sceneSeconds ] } w: 1920 h: 1080 fps: ((OSEnvironment current at: 'MKT_FPS' ifAbsent: [ '20' ]) asNumber) to: ((OSEnvironment current at: 'MKT_OUT' ifAbsent: [ out ])).
+	Stdio stdout nextPutAll: 'DONE ', out; lf; flush ]
+ifFalse: [
+	"frame gate: draw the section at each fraction in MK_STILL_AT and write the canvas bytes, no encoder,
+	so a change in the 2D path shows as a different digest and not as a build error (scripts/frame_gate.sh 2d)"
+	| scene nc base |
+	scene := showObj isNil ifTrue: [ tl sceneSeconds: secs ] ifFalse: [ showObj sceneSeconds ].
+	nc := (Smalltalk globals at: #MKNCanvas) width: 1920 height: 1080.
+	base := OSEnvironment current at: 'MKT_OUT' ifAbsent: [ out ].
+	(stillAt substrings: ',') do: [:u | | ba f |
+		ba := ByteArray new: 1920 * 1080 * 4.
+		nc draw: [ :c | scene paint value: c value: nc value: u asNumber ].
+		LibC uniqueInstance memCopy: nc surface getDataPtr to: ba size: ba size.
+		f := base, '-', u, '.bgra'.
+		f asFileReference binaryWriteStreamDo: [:s2 | s2 nextPutAll: ba ].
+		Stdio stdout nextPutAll: 'STILL ', sel printString, ' ', u, ' ', f; lf; flush ] ]
 ] on: Error do: [:e | Stdio stdout nextPutAll: 'ERR ', e messageText printString, ' ', e class name; lf; nextPutAll: (e signalerContext shortStack); flush ].
 Smalltalk snapshot: false andQuit: true.

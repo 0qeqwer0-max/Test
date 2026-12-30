@@ -1,0 +1,63 @@
+# The frame gate
+
+A digest per frame, for the 3D path and for the 2D path. A change that moves a pixel fails here
+instead of passing silently, and a cut can be judged by what it actually costs instead of by what a
+call graph says it should cost.
+
+## Why it exists
+
+The 26 reference frames are 3D, title and outro. The 2D vocabulary - codeTour, terminal, table,
+flow, diff, charts, widgets - has no frame gate at all, so a regression there shows up as a build
+error or not at all. Round 38 found the gap the hard way: the ten-package block (MK-Characters,
+MK-Props, MK-Filters, MK-Director, MK-Audio, MK-Script, MK-Tech, MK-Toolkit-Code,
+MK-Toolkit-Widgets, MK-Layout) passes all 26 reference frames and still breaks
+`examples/tsql/tsql_review_spec.json` with `key #MKCodeTour not found`.
+
+## Run it
+
+```
+scripts/build_snapshot.sh                      # once per source change
+scripts/frame_gate.sh 3d /tmp/gate/base3d      # 26 frames, sha256 each
+scripts/frame_gate.sh 2d /tmp/gate/base2d      # gallery sections, 2 stills each
+scripts/frame_gate.sh 2d /tmp/gate/base2d 29 34 39 41 21   # only these sections
+scripts/frame_gate.sh compare /tmp/gate/base3d.manifest /tmp/gate/after.manifest
+```
+
+`3d` and `2d` each write raw canvas bytes plus a `.manifest` of sha256 digests. `compare` prints the
+frames that differ and exits 1.
+
+The default 2D section list is the set whose tools the ten-package block would remove: 6, 7, 21, 26,
+28 (diff and table), 29-32 (codeTour), 34-38 (dev visuals, terminal), 39-42 (diagrams, flow, table),
+43-49 (charts, widgets).
+
+## Cut a package out of the build
+
+```
+scripts/frame_gate.sh 3d /tmp/gate/base3d
+scripts/frame_gate.sh 2d /tmp/gate/base2d
+MK_BASE3D=/tmp/gate/base3d.manifest MK_BASE2D=/tmp/gate/base2d.manifest \
+  scripts/cut_package.sh /tmp/gate/cut MK-Characters MK-Props
+```
+
+`cut_package.sh` makes a detached worktree, drops the package from `BaselineOfMK` and from every
+`requires:` that names it, builds an image from that baseline, and runs the 3D gate, the 2D gate and
+the suite against it.
+
+## The trap this gate exists to avoid
+
+Removing a package from a **loaded image** is not removing it from the build. Every compiled method
+holds a literal reference to the class object, so the code keeps running and the removal looks free.
+Measured in round 38: with MK-Core removed from a loaded image the suite reported 298 tests, 0
+failures, 0 errors, while a build that never loaded MK-Core fails on the first frame with
+`MKRateFunction undeclared`. This is the fourth costume of the same lesson as the other three in
+`docs/ROUND37_GENERATED_KERNEL.md`: the sender, the reference and the removal are not what a text
+search or an image edit says they are.
+
+## What it does not cover
+
+- The 2D gate draws stills at two fractions of each section. It is a pixel gate, not a motion gate:
+  an animation that runs at the wrong speed but lands on the same stills will pass.
+- The 3D gate is 13 scenes. A scene kind that no spec in `examples/` uses (the four `erd` kinds, for
+  instance) has no frame at all.
+- Both gates are single-machine and single-image: a different Cairo, Pango or font build will change
+  the digests. Compare against a manifest taken on the same box.
