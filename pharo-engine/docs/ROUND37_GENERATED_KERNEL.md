@@ -116,19 +116,88 @@ up, forward, light, fill). The part record is 21 field entries and 31 scalars (f
 three each: rotCos, rotSin, pos, explodeDir, color). `native/mkr2_layout.json` is the source; an
 earlier summary's "34" matched neither reading and should not be used.
 
-## The dead-code trap, twice
+## The trap, in three costumes
 
 Round 36 recorded that a method with no textual sender is not proof that nothing sends it, and that
-`SystemNavigation allCallsOn:` is the check because it walks the image's literal symbols. Round 37
-found the same lesson from the other side: a send map built from `Smalltalk allClassesAndTraits do:
-[ :cls | cls methods ... ]` never visits class-side methods, because a class's `methods` are its
-instance-side methods and the metaclass is not in `allClassesAndTraits`. So every setter called from
-a class-side constructor - `MKVec3 class>>x:y:z:` calling `setX:y:z:`, and six more of the same
-shape - looked dead. Deleting them took 88 tests down. A sweep that walks the image must walk
-`cls` and `cls class` both, or it will call a constructor's callee dead.
+`SystemNavigation allCallsOn:` is the check because it walks the image's literal symbols. Round 37 met
+the same lesson twice more, and the three together are one rule: in this image the sender of a message
+is not what a message scan says it is.
 
-The corrected sweep, with both sides and literal symbols counted, leaves eleven dead methods in the
-render path (fifteen code lines): MK3DSceneTemplate>>strictPath:, MK3DMixedRasterizer>>nativePath and
->>referencePath, MK3DRenderer>>ambient:diffuse:, >>aoOf:at:, >>behind and >>light:, MK3DCamera>>pitch,
->>yaw and >>yaw:, and MK3DFace>>partName. MK3DNativeRasterizer>>project:explode: has no sender outside
-the tests and stays: it is the parity probe.
+1. **A textual send.** `perform:` with a symbol literal is a send that a selector search does not see.
+   `SystemNavigation allCallsOn:` walks the literals, so it does.
+
+2. **A metaclass send.** A send map built from `Smalltalk allClassesAndTraits do: [ :cls | cls methods
+   ... ]` never visits class-side methods: a class's `methods` are its instance-side methods and the
+   metaclass is not in `allClassesAndTraits`. So every setter behind a class-side constructor -
+   `MKVec3 class>>x:y:z:` calling `setX:y:z:`, and six more of that shape - looked dead, and deleting
+   them took 88 tests down. A sweep must walk `cls` and `cls class` both.
+
+3. **A symbol literal inside `Smalltalk at:`.** The visuals drew through the facade layer with
+   `(Smalltalk at: #MKDevVisuals) box: ...` - a layer edge from MK-Visuals back to MK-Tech that runs
+   every frame and that no call graph shows, because the class is not named, only a symbol. 130 of
+   those calls were asking for MKToolkit methods all along and now say so; the 25 that remain are the
+   `home` accessors, which `MKVisual>>doesNotUnderstand:` needs to run a builder's shared helpers.
+
+The corrected sweep, with both sides of every class and literal symbols counted, leaves eleven dead
+methods in the render path (fifteen code lines): MK3DSceneTemplate>>strictPath:,
+MK3DMixedRasterizer>>nativePath and >>referencePath, MK3DRenderer>>ambient:diffuse:, >>aoOf:at:,
+>>behind and >>light:, MK3DCamera>>pitch, >>yaw and >>yaw:, and MK3DFace>>partName. They are deleted in
+the commit after this one. MK3DNativeRasterizer>>project:explode: has no sender outside the tests and
+stays: it is the parity probe.
+
+## The `home` accessors: a decision, with its evidence
+
+Twenty-five one-line class-side `home` methods answer the theme facade (`^ Smalltalk at: #MKDevVisuals`
+for 23, `#MKDiagrams` for MKErdVisual and MKFlowVisual, `#MKMathVisuals` for MKVennVisual). They are
+load-bearing: `MKVisual>>doesNotUnderstand:` forwards an unknown message to `self class home`, which is
+how a fluent builder runs the shared helpers it does not define. So they cannot be deleted as sugar.
+
+The decision, stated so it can be answered: `home` could answer MKToolkit for the twenty visuals whose
+helpers all live there - MKToolkit already carries box:, label:, fade:, show: and mono:, and MK-Visuals
+already requires MK-Toolkit-Base - while MKVennVisual and any visual whose helpers live on a themed
+toolkit keep a themed answer. The cost of that answer is two assertions in MKVisualTest (lines 32-33,
+`MKTerminalVisual home equals: MKDevVisuals` and `MKVennVisual home equals: MKMathVisuals`) and a
+change in what the fluent API answers. It is not done here: it is the owner's API to change.
+
+## The census, and the gallery question
+
+Measured on this tree, code lines with blanks and comments excluded:
+
+| | code lines |
+|---|---|
+| MK-Pipeline | 5,729 (the render path is 3,334 of it) |
+| MK-Visuals | 5,228 |
+| MK-Tests | 4,188 |
+| MK-Animation | 1,187 |
+| MK-Mobjects | 1,081 |
+| MK-Characters | 916 |
+| MK-Layout | 902 |
+| MK-Toolkit-Code | 761 |
+| MK-Native | 641 |
+| MK-Core | 606 |
+| MK-Script | 524 |
+| MK-Props | 523 |
+| MK-Render | 514 |
+| the rest (MK-Tech, MK-Audio, MK-Director, the toolkits, MK-Filters, Baseline) | 1,125 |
+| **Smalltalk src/ total** | **23,720** |
+| native/ | 1,236 |
+| scripts/ | 1,809 |
+| **repo total** | **26,765** |
+
+The render path is 12.5% of the repo. Two scenarios were built and measured, not estimated:
+
+**As it is.** 26,765 code lines, 298 tests, the 26-frame dump identical. The product renders the whole
+3D pipeline and demonstrates the 2D vocabulary: 55 gallery sections, every chart, diagram, code and
+layout visual.
+
+**With the gallery-only block gone.** MK-Visuals cut to the six classes the engine names (MKVisual,
+MKErdVisual, MKErdNode, MKTerminalVisual, MKTopicTreeVisual, MKFlowVisual - 1,200 lines) and the two
+facade packages removed. Built on a branch, loaded, and run: the first 21 of 26 frames came back
+byte-identical (the run hit a timeout at 21, not a difference), and the suite gave 298 tests, 0
+failures, 54 errors - the tests of the removed layer. That is 4,028 lines of visuals plus 352 of
+facades, about 4,380, against 54 tests.
+
+The split is not yet clean, and that is the point of the `home` decision above: the six kept visuals
+call the facades back through `Smalltalk at:`, so removing the facades breaks the erd, flow, terminal
+and tree visuals at runtime. 130 of those calls are gone (they now name MKToolkit); the 25 `home`
+accessors are what remains between the two layers.
