@@ -28,7 +28,7 @@ case "${1:-}" in
   3d)
     out=${2:?usage: frame_gate.sh 3d OUTDIR}
     rm -rf "$out"; mkdir -p "$out"
-    MK_OUTDIR=$out "$root/scripts/fresh_snap.sh" "$root/scripts/frame_gate_3d.st" | grep -a '^GATE\|^FRAME'
+    MK_OUTDIR=$out bash "$root/scripts/fresh_snap.sh" "$root/scripts/frame_gate_3d.st" | grep -a '^GATE\|^FRAME'
     manifest "$out" "$out.manifest"
     echo "GATE-3D manifest $out.manifest frames $(wc -l < "$out.manifest")"
     ;;
@@ -40,7 +40,7 @@ case "${1:-}" in
     rm -rf "$out"; mkdir -p "$out"
     for s in $secs; do
       MK_SECTION=$s MK_STILL_AT=$still MKT_OUT="$out/s$s" \
-        "$root/scripts/fresh_snap.sh" "$root/gallery/mk_gallery.st" 2>&1 | grep -a '^STILL\|^ERR' | sed "s/^/section $s: /"
+        bash "$root/scripts/fresh_snap.sh" "$root/gallery/mk_gallery.st" 2>&1 | grep -a '^STILL\|^ERR' | sed "s/^/section $s: /"
     done
     manifest "$out" "$out.manifest"
     echo "GATE-2D manifest $out.manifest frames $(wc -l < "$out.manifest")"

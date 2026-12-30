@@ -16,11 +16,11 @@ MK-Toolkit-Widgets, MK-Layout) passes all 26 reference frames and still breaks
 ## Run it
 
 ```
-scripts/build_snapshot.sh                      # once per source change
-scripts/frame_gate.sh 3d /tmp/gate/base3d      # 26 frames, sha256 each
-scripts/frame_gate.sh 2d /tmp/gate/base2d      # gallery sections, 2 stills each
-scripts/frame_gate.sh 2d /tmp/gate/base2d 29 34 39 41 21   # only these sections
-scripts/frame_gate.sh compare /tmp/gate/base3d.manifest /tmp/gate/after.manifest
+bash scripts/build_snapshot.sh                   # once per source change
+bash scripts/frame_gate.sh 3d /tmp/gate/base3d      # 26 frames, sha256 each
+bash scripts/frame_gate.sh 2d /tmp/gate/base2d      # gallery sections, 2 stills each
+bash scripts/frame_gate.sh 2d /tmp/gate/base2d 29 34 39 41 21   # only these sections
+bash scripts/frame_gate.sh compare /tmp/gate/base3d.manifest /tmp/gate/after.manifest
 ```
 
 `3d` and `2d` each write raw canvas bytes plus a `.manifest` of sha256 digests. `compare` prints the
@@ -33,10 +33,10 @@ The default 2D section list is the set whose tools the ten-package block would r
 ## Cut a package out of the build
 
 ```
-scripts/frame_gate.sh 3d /tmp/gate/base3d
-scripts/frame_gate.sh 2d /tmp/gate/base2d
+bash scripts/frame_gate.sh 3d /tmp/gate/base3d
+bash scripts/frame_gate.sh 2d /tmp/gate/base2d
 MK_BASE3D=/tmp/gate/base3d.manifest MK_BASE2D=/tmp/gate/base2d.manifest \
-  scripts/cut_package.sh /tmp/gate/cut MK-Characters MK-Props
+  bash scripts/cut_package.sh /tmp/gate/cut MK-Characters MK-Props
 ```
 
 `cut_package.sh` makes a detached worktree, drops the package from `BaselineOfMK` and from every
@@ -52,6 +52,18 @@ failures, 0 errors, while a build that never loaded MK-Core fails on the first f
 `MKRateFunction undeclared`. This is the fourth costume of the same lesson as the other three in
 `docs/ROUND37_GENERATED_KERNEL.md`: the sender, the reference and the removal are not what a text
 search or an image edit says they are.
+
+## The fifth costume: the gate fell into the trap
+
+The first version of `frame_gate_3d.st` named its classes directly - `MKVideoSpec`, `MKNCanvas`,
+`MKSpecRenderJob` - and it died with `Syntax Error on line 38: Undeclared variable` in the first cut
+image it was run in. The harness built to prove that a package can be cut was itself uncompilable in
+the cut, which would have silently invalidated every future cut: the gate would have reported
+"nothing ran" and the cut would have looked free.
+
+It now reaches every MK class by symbol (`Smalltalk at: #MKNCanvas ifAbsent: [ nil ]`) and sends by
+`perform:`, never by name. Any tool that has to run inside a cut image has to do the same, and that is
+the general form of the rule: code that must survive the removal cannot name what is removed.
 
 ## What it does not cover
 

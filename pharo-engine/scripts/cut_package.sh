@@ -48,10 +48,10 @@ MK_REPO=$wt/pharo-engine MK_SNAP=$snap bash "$wt/pharo-engine/scripts/build_snap
 echo "CUT image $snap"
 
 cd "$wt/pharo-engine" || exit 1
-MK_SNAP=$snap PHARO_DIR=$PHARO_DIR MK_NATIVE_DIR=$root/native scripts/frame_gate.sh 3d "$out/3d" | grep -a '^GATE\|^FRAME'
-MK_SNAP=$snap PHARO_DIR=$PHARO_DIR MK_NATIVE_DIR=$root/native scripts/frame_gate.sh 2d "$out/2d" $sections | grep -a '^section\|^GATE'
+MK_SNAP=$snap PHARO_DIR=$PHARO_DIR MK_NATIVE_DIR=$root/native bash scripts/frame_gate.sh 3d "$out/3d" | grep -a '^GATE\|^FRAME'
+MK_SNAP=$snap PHARO_DIR=$PHARO_DIR MK_NATIVE_DIR=$root/native bash scripts/frame_gate.sh 2d "$out/2d" $sections | grep -a '^section\|^GATE'
 MK_SNAP=$snap PHARO_DIR=$PHARO_DIR MK_NATIVE_DIR=$root/native scripts/fresh_snap.sh scripts/run_tests.st 2>&1 | grep -a '^TESTS\|^FAIL' | head -6
 
-[ -n "${MK_BASE3D:-}" ] && { scripts/frame_gate.sh compare "$MK_BASE3D" "$out/3d.manifest" | sed 's/^/3D /'; }
-[ -n "${MK_BASE2D:-}" ] && { scripts/frame_gate.sh compare "$MK_BASE2D" "$out/2d.manifest" | sed 's/^/2D /'; }
+[ -n "${MK_BASE3D:-}" ] && { bash scripts/frame_gate.sh compare "$MK_BASE3D" "$out/3d.manifest" | sed 's/^/3D /'; }
+[ -n "${MK_BASE2D:-}" ] && { bash scripts/frame_gate.sh compare "$MK_BASE2D" "$out/2d.manifest" | sed 's/^/2D /'; }
 echo "CUT-DONE $tag -> $out"
