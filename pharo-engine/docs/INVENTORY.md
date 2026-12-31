@@ -4,7 +4,7 @@
 
 Built from CHANGELOG.md, NOTICE, DESIGN_*.md, the .cls/.st sources and the gallery file (mkt/mk_tk_gallery.st), counted by script on the final tree. Status words: DONE = works and was rendered and looked at; PARTIAL = works with stated gaps; MINIMAL = thin or unproven. Nothing here is a claim from memory that I could check in the files; where I could not check, it says so.
 
-## 0a. Round notes index (25 to 35)
+## 0a. Round notes index (25 to 39)
 
 The rounds after the pre-refactor inventory below. Each note is the record of what shipped, what was
 measured and what was refused; this table is the index, so a note that is missing here is missing from
@@ -23,9 +23,42 @@ the record.
 | 33 | [`ROUND33_RECORD_AUDIT.md`](ROUND33_RECORD_AUDIT.md) | The record audited against the tree: the eight notes and this index, every commit hash a note names, every test count re-run at its own commit (287 at the head), three millisecond figures re-measured, and every file, class, selector, offset and ABI number checked. No code changed; the record defects it found are fixed. |
 | 34 | [`ROUND34_NEW_SCENES.md`](ROUND34_NEW_SCENES.md) | Eight new scenes on a new kit (`MK3DKit class>>rig`, 119,828 triangles in 15 parts), the whole measurement set re-run on them alone: native against pure at one sample (48 frames, 0 differing pixels, byte identical at both canvas sizes), the path and refusal each scene takes, ms per frame for both routes at 1920x1080 and 960x540, and the two filters at two samples on the heavy scene (2.9-7.7% of pixels, MAD 0.029-0.065, max step 65, zero sign flips, largest frame jump 26.1% of the mean). Three of the eight scenes never reach the native path, translucent parts are dropped by both depth paths, and 960x540 is not cheaper than 1920x1080 on either. |
 | 35 | [`ROUND35_MIXED_ROUTE.md`](ROUND35_MIXED_ROUTE.md) | The per part fallback: `MK3DMixedRasterizer`, `mkr2_frame_into` (version 6), one depth buffer shared by both paths, 24 of 24 frames byte identical, scene 4 2.1x and scene 5 3.2x faster. |
+| 36 | [`ROUND36_MINIMAL_LINES.md`](ROUND36_MINIMAL_LINES.md) | The render path measured and cut for the fewest lines: marshalling from 1,785 to 1,258 code lines, the path from 3,984 to 3,322 (-16.6%), the ABI record defined once. |
+| 37 | [`ROUND37_GENERATED_KERNEL.md`](ROUND37_GENERATED_KERNEL.md) | The fill kernel defined once and generated, measured and dropped: it works and costs 3.9x the lines it replaces, so it is not in the tree; the trap in three costumes. |
+| 38 | [`FRAME_GATE.md`](FRAME_GATE.md) (no `ROUND38_*.md`) | The frame gate itself - the 3D dump, the 2D stills, the package cut that builds an image without the package - the erd spec nobody had run, the fifth costume, and what the ten-package block costs: 26/26 frames identical, tsql failing on `#MKCodeTour`. |
+| 39 | [`ROUND39_EXTRAS.md`](ROUND39_EXTRAS.md) | The 2D and gallery layer moved to `extras/`: 7 packages whole and 40 classes out of 3 that stayed, `src/` 267 -> 177 class files and 24,919/22,682 -> 18,798/16,961 nonblank/code, 26/26 frames, 5/5 job stills and 37/37 spec stills identical, 255 tests in the engine and 43 with the extras loaded. |
 
 Round 27 shipped without a note; round 30 compiled one from its three commits, so every round from 25 on
-now has a file and every file above is reachable from this table.
+now has a file and every file above is reachable from this table. Round 38's record is `FRAME_GATE.md`,
+which is the document the round wrote; it has no `ROUND38_*.md` note of its own.
+
+## 0b. What the engine baseline loads (after round 39)
+
+Round 39 moved the 2D and gallery layer out of `BaselineOfMK` into `extras/` in the same repo. The
+sections below this one describe the pre-refactor tree and are kept as the record; this table is the
+build as it stands.
+
+| Item | Before round 39 | After round 39 |
+|---|---|---|
+| Packages in `BaselineOfMK` | 19 + `BaselineOfMK` | 12 + `BaselineOfMK` |
+| `src/` class files | 267 | 177 |
+| `src/` nonblank / code lines | 24,919 / 22,682 | 18,798 / 16,961 |
+| Engine suite | 298 tests, 0 failures, 0 errors | 255 tests, 0 failures, 0 errors |
+| Extras suite (`MK-Extras-Tests`, needs `extras/`) | - | 43 tests, 0 failures, 0 errors |
+| 3D gate | 26 frames | 26 of 26 identical |
+| Shipped job (`MKSpecRenderJob`, sheet) | 5 stills | 5 of 5 identical |
+| 2D spec gate (erd, tree, flow, tsql) | 37 stills | 37 of 37 identical |
+| Gallery 2D gate (24 sections, 2 stills each) | 50 stills | 50 of 50 identical with `extras/` loaded |
+
+What the baseline loads now: `MK-Core`, `MK-Layout` (9 of 12 classes), `MK-Visuals` (25 of 61 classes),
+`MK-Mobjects`, `MK-Animation`, `MK-Native`, `MK-Render`, `MK-Toolkit-Base`, `MK-Toolkit-Code`,
+`MK-Tech` (`MKDiagrams`, `MKDevVisuals`), `MK-Pipeline` and `MK-Tests`.
+
+What moved to `extras/src/`: `MK-Characters`, `MK-Props`, `MK-Filters`, `MK-Director`, `MK-Audio`,
+`MK-Script`, `MK-Toolkit-Widgets` (whole packages), `MK-Charts` (out of `MK-Tech`),
+`MK-Layout-Gallery` (out of `MK-Layout`), `MK-Visuals-Gallery` (out of `MK-Visuals`), and
+`MK-Extras-Tests`. `extras/README.md` is the per-package and per-class record with the exact line that
+brings each one back.
 
 ## 0. Numbers
 
