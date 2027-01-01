@@ -394,7 +394,14 @@ MKFlowVisual >> drawPlacedEdge: e [
 	tt := self startTime + ((rank at: (e at: 2)) * self stepSeconds) + 0.2.
 	lane isNil
 		ifTrue: [
-			pts := { fa first x @ (fa first y + ((fa at: 3) / 2)). fb first x @ (fb first y - ((fb at: 3) / 2)) } ]
+			"two ends on one row are joined side to side at the shared y; only a real vertical step
+			 leaves the bottom edge and enters the top edge"
+			(fa first y - fb first y) abs < 2
+				ifTrue: [ | side |
+					side := (fb first x - fa first x) sign.
+					pts := { (fa first x + (side * (fa at: 2) / 2)) @ (fa first y).
+					         (fb first x - (side * (fb at: 2) / 2)) @ (fb first y) } ]
+				ifFalse: [ pts := { fa first x @ (fa first y + ((fa at: 3) / 2)). fb first x @ (fb first y - ((fa at: 3) / 2)) } ] ]
 		ifFalse: [ | ex ey |
 			side := lane < fa first x ifTrue: [ -1 ] ifFalse: [ 1 ].
 			ex := (fa first x + ((side * (fa at: 2)) / 2)) @ fa first y.
