@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1986" height="828" viewBox="0 0 1986 828" font-family="DejaVu Sans, Segoe UI, Helvetica, Arial, sans-serif">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#4a5c80"/></marker>
+<marker id="ar2" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#c08a2e"/></marker>
+</defs>
+<rect width="1986" height="828" fill="#ffffff"/>
+<text x="76" y="52" font-size="28" font-weight="700" fill="#16233b">MK / pharo-engine - package ERD</text>
+<text x="76" y="82" font-size="14" fill="#4a5c80">branch round-23 | 25 packages | 269 classes | 538 files</text>
+<text x="76" y="106" font-size="13" fill="#7a879c">An arrow runs from a package to the package that needs it. Inside the engine band, left to right is the baseline load order.</text>
+<rect x="58" y="108" width="1810" height="334" rx="12" fill="#f4f8ff" stroke="#d7e3f7"/>
+<text x="72" y="130" font-size="12" font-weight="700" fill="#3d6bbf" letter-spacing="1.2">ENGINE  -  BaselineOfMK  -  12 packages, 177 classes</text>
+<rect x="58" y="466" width="1810" height="242" rx="12" fill="#fffaf0" stroke="#f0e0c0"/>
+<text x="72" y="488" font-size="12" font-weight="700" fill="#b8791c" letter-spacing="1.2">EXTRAS  -  BaselineOfMKExtras  -  11 packages, 92 classes, loaded on top of the engine</text>
+<text x="76" y="158" font-size="10.5" font-weight="600" fill="#a8b4c8">L0</text>
+<text x="338" y="158" font-size="10.5" font-weight="600" fill="#a8b4c8">L1</text>
+<text x="600" y="158" font-size="10.5" font-weight="600" fill="#a8b4c8">L2</text>
+<text x="862" y="158" font-size="10.5" font-weight="600" fill="#a8b4c8">L3</text>
+<text x="1124" y="158" font-size="10.5" font-weight="600" fill="#a8b4c8">L4</text>
+<text x="1386" y="158" font-size="10.5" font-weight="600" fill="#a8b4c8">L5</text>
+<text x="1648" y="158" font-size="10.5" font-weight="600" fill="#a8b4c8">L6</text>
+<path d="M288,650.0 C318,650.0 318,558.0 76,558.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M182.0,366.0 C182.0,494.0 1230.0,494.0 1230.0,622" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M550,558.0 C837.0,558.0 837.0,650.0 1124,650.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M1074,650.0 C1099.0,650.0 1099.0,650.0 1124,650.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M288,650.0 C706.0,650.0 706.0,650.0 1124,650.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M288,650.0 C313.0,650.0 313.0,650.0 338,650.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M706.0,274.0 C706.0,448.0 182.0,448.0 182.0,622" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M550,650.0 C580,650.0 580,650.0 76,650.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M288,246.0 C444.0,246.0 444.0,246.0 600,246.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M550,338.0 C968.0,338.0 968.0,292.0 1386,292.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M1336,292.0 C1361.0,292.0 1361.0,292.0 1386,292.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M1336,384.0 C1366,384.0 1366,200.0 1124,200.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M550,338.0 C1099.0,338.0 1099.0,292.0 1648,292.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M1336,292.0 C1492.0,292.0 1492.0,292.0 1648,292.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M1336,384.0 C1492.0,384.0 1492.0,292.0 1648,292.0" fill="none" stroke="#c08a2e" stroke-width="1.2" stroke-opacity="0.45" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<path d="M288,246.0 C313.0,246.0 313.0,338.0 338,338.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M288,246.0 C313.0,246.0 313.0,246.0 338,246.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M550,246.0 C575.0,246.0 575.0,246.0 600,246.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M550,338.0 C575.0,338.0 575.0,338.0 600,338.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M812,246.0 C837.0,246.0 837.0,292.0 862,292.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M1074,292.0 C1099.0,292.0 1099.0,384.0 1124,384.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M288,338.0 C706.0,338.0 706.0,384.0 1124,384.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M1074,292.0 C1099.0,292.0 1099.0,292.0 1124,292.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M1074,292.0 C1099.0,292.0 1099.0,200.0 1124,200.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M288,338.0 C706.0,338.0 706.0,200.0 1124,200.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M1336,384.0 C1361.0,384.0 1361.0,292.0 1386,292.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M288,338.0 C837.0,338.0 837.0,292.0 1386,292.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M812,338.0 C1099.0,338.0 1099.0,292.0 1386,292.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M1074,292.0 C1230.0,292.0 1230.0,292.0 1386,292.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M1336,200.0 C1492.0,200.0 1492.0,292.0 1648,292.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M288,246.0 C968.0,246.0 968.0,292.0 1648,292.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M812,246.0 C1230.0,246.0 1230.0,292.0 1648,292.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<path d="M1598,292.0 C1623.0,292.0 1623.0,292.0 1648,292.0" fill="none" stroke="#4a5c80" stroke-width="1.5" stroke-opacity="0.55" marker-end="url(#ar)"/>
+<rect x="76" y="218.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="89" y="242.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Core</text>
+<text x="89" y="260.0" font-size="11" fill="#5a6b8c">10 classes</text>
+<rect x="76" y="310.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="89" y="334.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Layout</text>
+<text x="89" y="352.0" font-size="11" fill="#5a6b8c">9 classes</text>
+<rect x="338" y="218.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="351" y="242.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Mobjects</text>
+<text x="351" y="260.0" font-size="11" fill="#5a6b8c">8 classes</text>
+<rect x="338" y="310.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="351" y="334.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Native</text>
+<text x="351" y="352.0" font-size="11" fill="#5a6b8c">11 classes</text>
+<rect x="600" y="218.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="613" y="242.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Animation</text>
+<text x="613" y="260.0" font-size="11" fill="#5a6b8c">32 classes</text>
+<rect x="600" y="310.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="613" y="334.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Render</text>
+<text x="613" y="352.0" font-size="11" fill="#5a6b8c">10 classes</text>
+<rect x="862" y="264.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="875" y="288.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Toolkit-Base</text>
+<text x="875" y="306.0" font-size="11" fill="#5a6b8c">1 class</text>
+<rect x="1124" y="172.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="1137" y="196.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Tech</text>
+<text x="1137" y="214.0" font-size="11" fill="#5a6b8c">2 classes</text>
+<rect x="1124" y="264.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="1137" y="288.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Toolkit-Code</text>
+<text x="1137" y="306.0" font-size="11" fill="#5a6b8c">3 classes</text>
+<rect x="1124" y="356.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="1137" y="380.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Visuals</text>
+<text x="1137" y="398.0" font-size="11" fill="#5a6b8c">25 classes</text>
+<rect x="1386" y="264.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="1399" y="288.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Pipeline</text>
+<text x="1399" y="306.0" font-size="11" fill="#5a6b8c">41 classes</text>
+<rect x="1648" y="264.0" width="212" height="56" rx="9" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.7"/>
+<text x="1661" y="288.0" font-size="14.5" font-weight="700" fill="#16233b">MK-Tests</text>
+<text x="1661" y="306.0" font-size="11" fill="#5a6b8c">24 classes</text>
+<rect x="76" y="530" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="89" y="554" font-size="14.5" font-weight="700" fill="#16233b">MK-Charts</text>
+<text x="89" y="572" font-size="11" fill="#5a6b8c">1 class</text>
+<rect x="338" y="530" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="351" y="554" font-size="14.5" font-weight="700" fill="#16233b">MK-Layout-Gallery</text>
+<text x="351" y="572" font-size="11" fill="#5a6b8c">3 classes</text>
+<rect x="600" y="530" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="613" y="554" font-size="14.5" font-weight="700" fill="#16233b">MK-Characters</text>
+<text x="613" y="572" font-size="11" fill="#5a6b8c">4 classes</text>
+<rect x="862" y="530" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="875" y="554" font-size="14.5" font-weight="700" fill="#16233b">MK-Props</text>
+<text x="875" y="572" font-size="11" fill="#5a6b8c">19 classes</text>
+<rect x="1124" y="530" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="1137" y="554" font-size="14.5" font-weight="700" fill="#16233b">MK-Filters</text>
+<text x="1137" y="572" font-size="11" fill="#5a6b8c">2 classes</text>
+<rect x="1386" y="530" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="1399" y="554" font-size="14.5" font-weight="700" fill="#16233b">MK-Audio</text>
+<text x="1399" y="572" font-size="11" fill="#5a6b8c">3 classes</text>
+<rect x="76" y="622" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="89" y="646" font-size="14.5" font-weight="700" fill="#16233b">MK-Visuals-Gallery</text>
+<text x="89" y="664" font-size="11" fill="#5a6b8c">36 classes</text>
+<rect x="338" y="622" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="351" y="646" font-size="14.5" font-weight="700" fill="#16233b">MK-Toolkit-Widgets</text>
+<text x="351" y="664" font-size="11" fill="#5a6b8c">4 classes</text>
+<rect x="600" y="622" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="613" y="646" font-size="14.5" font-weight="700" fill="#16233b">MK-Director</text>
+<text x="613" y="664" font-size="11" fill="#5a6b8c">1 class</text>
+<rect x="862" y="622" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="875" y="646" font-size="14.5" font-weight="700" fill="#16233b">MK-Script</text>
+<text x="875" y="664" font-size="11" fill="#5a6b8c">13 classes</text>
+<rect x="1124" y="622" width="212" height="56" rx="9" fill="#fff7e8" stroke="#b8791c" stroke-width="1.7"/>
+<text x="1137" y="646" font-size="14.5" font-weight="700" fill="#16233b">MK-Extras-Tests</text>
+<text x="1137" y="664" font-size="11" fill="#5a6b8c">5 classes</text>
+<rect x="58" y="744" width="1810" height="56" rx="8" fill="#f7f9fc" stroke="#dfe6f2"/>
+<text x="76" y="766" font-size="12.5" font-weight="700" fill="#16233b">Legend</text>
+<rect x="76" y="774" width="24" height="14" rx="3" fill="#eef4ff" stroke="#3d6bbf" stroke-width="1.6"/>
+<text x="108" y="785" font-size="11.5" fill="#33415c">engine package</text>
+<rect x="248" y="774" width="24" height="14" rx="3" fill="#fff7e8" stroke="#b8791c" stroke-width="1.6"/>
+<text x="280" y="785" font-size="11.5" fill="#33415c">extras package</text>
+<line x1="428" y1="781" x2="474" y2="781" stroke="#4a5c80" stroke-width="1.6" stroke-opacity="0.7" marker-end="url(#ar)"/>
+<text x="484" y="785" font-size="11.5" fill="#33415c">declared in the baseline (spec requires:)</text>
+<line x1="798" y1="781" x2="844" y2="781" stroke="#c08a2e" stroke-width="1.4" stroke-dasharray="5 4" marker-end="url(#ar2)"/>
+<text x="854" y="785" font-size="11.5" fill="#33415c">code reference found by scanning (3+ classes), not declared</text>
+</svg>
