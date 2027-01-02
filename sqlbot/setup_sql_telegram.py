@@ -13,6 +13,7 @@ import io
 import json
 import os
 import secrets
+import shlex
 import shutil
 import signal
 import subprocess
@@ -1839,6 +1840,51 @@ def wait_for_sql(password, timeout_seconds=150):
     raise RuntimeError(f"SQL Server did not accept a query within {timeout_seconds}s ({last_error or 'no connection'})")
 
 
+class DetachedProcess:
+    def __init__(self, pid, kind):
+        self.pid = pid
+        self.kind = kind
+
+    def poll(self):
+        for pid, entry in proc_entries():
+            if pid == self.pid and process_matches(pid, entry, self.kind):
+                return None
+        return 1
+
+
+def spawn_detached(command, env, log_path, pid_path, kind):
+    log_path.parent.mkdir(parents=True, exist_ok=True)
+    log_path.write_bytes(b"")
+    shell_command = (
+        "nohup setsid " + shlex.join(command)
+        + " </dev/null >> " + shlex.quote(str(log_path))
+        + " 2>&1 & echo $!"
+    )
+    result = subprocess.run(
+        ["bash", "-c", shell_command],
+        check=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+        timeout=8,
+    )
+    try:
+        pid = int(result.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise RuntimeError(f"could not capture detached {kind} PID") from None
+    pid_path.write_text(str(pid), encoding="ascii")
+    os.chmod(pid_path, 0o600)
+    process = DetachedProcess(pid, kind)
+    deadline = time.monotonic() + 2
+    while process.poll() is not None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    if process.poll() is not None:
+        raise RuntimeError(f"detached {kind} process exited immediately")
+    return process
+
+
 def start_sql(password):
     env = {
         "PATH": "/usr/sbin:/usr/bin:/sbin:/bin",
@@ -1846,25 +1892,17 @@ def start_sql(password):
         "ACCEPT_EULA": "Y",
         "MSSQL_PID": "Developer",
     }
-    log = SQL_LOG.open("wb", buffering=0)
     command = [
         "chroot", str(ROOTFS), "su", "-p", "-s", "/bin/bash", "mssql", "-c",
         "LD_PRELOAD=/opt/mssql/lib/libfake_mem.so ACCEPT_EULA=Y MSSQL_PID=Developer /opt/mssql/bin/sqlservr",
     ]
-    process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=env, start_new_session=True)
-    SQL_PID_PATH.write_text(str(process.pid), encoding="ascii")
-    os.chmod(SQL_PID_PATH, 0o600)
-    return process, log
+    return spawn_detached(command, env, SQL_LOG, SQL_PID_PATH, "sql")
 
 
 def start_bot(token):
     bot_env = {key: value for key, value in os.environ.items() if key not in {"TELEGRAM_BOT_TOKEN", "MSSQL_SA_PASSWORD"}}
     bot_env["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
-    log = BOT_LOG.open("wb", buffering=0)
-    process = subprocess.Popen([sys.executable, str(BOT_PATH)], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, env=bot_env, start_new_session=True)
-    BOT_PID_PATH.write_text(str(process.pid), encoding="ascii")
-    os.chmod(BOT_PID_PATH, 0o600)
-    return process, log
+    return spawn_detached([sys.executable, str(BOT_PATH)], bot_env, BOT_LOG, BOT_PID_PATH, "bot")
 
 
 def wait_for_polling(process, timeout_seconds=45):
@@ -1938,7 +1976,7 @@ def main():
     phases["extract/config"] = time.monotonic() - extract_start
 
     sql_start = time.monotonic()
-    sql_process, sql_log = start_sql(password)
+    sql_process = start_sql(password)
     try:
         wait_for_sql(password)
     except Exception:
@@ -1948,7 +1986,7 @@ def main():
     phases["SQL start to first query"] = time.monotonic() - sql_start
 
     bot_start = time.monotonic()
-    bot_process, bot_log = start_bot(token)
+    bot_process = start_bot(token)
     try:
         me = telegram_api(token, "getMe")
         if not me or not me.get("username"):
@@ -1981,9 +2019,6 @@ def main():
         BOT_PID_PATH.unlink(missing_ok=True)
         SQL_PID_PATH.unlink(missing_ok=True)
         raise
-    finally:
-        bot_log.close()
-        sql_log.close()
 
     elapsed = time.monotonic() - start
     print("Setup complete")
